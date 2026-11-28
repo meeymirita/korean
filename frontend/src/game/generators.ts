@@ -191,7 +191,12 @@ function tileGloss(tok: string): string{
   // лишняя плитка с неверной частицей (버스을) не разбирается: показываем основу и частицу, не выдавая, что она неверная
   if(out==='?'){
     const p=Object.keys(PART_ROLE).sort(function(x,y){return y.length-x.length;}).find(function(k){return tok.length>k.length&&tok.endsWith(k);});
-    if(p){const g=tileGloss(tok.slice(0,-p.length));if(g&&!g.includes('?'))out=g+' + '+p+' — '+PART_ROLE[p];}
+    if(p){
+      const stem=tok.slice(0,-p.length);
+      // основа глагола без -다 (먹를) не разбирается: пробуем словарную форму 먹다
+      let g=tileGloss(stem);if(!g||g.includes('?'))g=tileGloss(stem+'다');
+      if(g&&!g.includes('?'))out=g+' + '+p+' — '+PART_ROLE[p];
+    }
   }
   glossCache.set(tok,out);return out;
 }
