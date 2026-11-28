@@ -3,6 +3,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import Icon from '@/components/Icon.vue'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import MarkStar from '@/components/korean/MarkStar.vue'
+import PicCards from '@/components/korean/PicCards.vue'
+import { useQueryParam } from '@/composables/useQueryParam'
+import { picUrl } from '@/data/korean/word-pics'
 import { CATN, D } from '@/data/korean/words'
 import { STUDY } from '@/data/korean/study'
 import { PAIR_SETS, SETS, pool } from '@/data/korean/trainer'
@@ -11,6 +14,8 @@ import { burst, cascade, pop } from '@/lib/fx'
 import { newRound, useProgressStore } from '@/stores/progress'
 
 const progress = useProgressStore()
+/** Вкладка в адресе (`?tab=pics`): обычные карточки или «Картинки к словам». */
+const tab = useQueryParam('tab', 'cards', ['cards', 'pics'] as const)
 const cat = ref('')
 const open = ref(false)
 
@@ -67,6 +72,8 @@ const canMark = computed(() => !!card.value && !PAIR_SETS.some(s => s.id === cat
 const front = computed(() => (card.value ? ((card.value.word as { blank?: string }).blank ?? card.value.word.k) : ''))
 /** длинное (предложение) пишется мельче, чтобы помещалось на карточке */
 const long = computed(() => isSet(cat.value) && front.value.length > 8)
+/** картинка слова на карточке (только у слов, для которых она есть; у предложений и форм нет) */
+const pic = computed(() => (card.value && !isSet(cat.value) ? picUrl(card.value.word.k) : ''))
 const KIND = { due: 'пора повторить', new: 'новое слово', extra: 'закрепление' } as const
 
 const flipEl = ref<HTMLElement>()
@@ -121,6 +128,7 @@ function answer(ok: boolean) {
 
 function onKey(e: KeyboardEvent) {
   const tag = (e.target as HTMLElement).tagName
+  if (tab.value !== 'cards') return
   if (tag === 'SELECT' || tag === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return
   if (finished.value) {
     if (e.key === 'Enter') start()
@@ -150,6 +158,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 <template>
   <div class="wrap review-page">
     <SectionHead id="review" />
+    <div class="rv-tabs" role="tablist" aria-label="Режим повторения">
+      <button type="button" role="tab" class="chip" :class="{ on: tab === 'cards' }" :aria-selected="tab === 'cards'" @click="tab = 'cards'">Карточки</button>
+      <button type="button" role="tab" class="chip" :class="{ on: tab === 'pics' }" :aria-selected="tab === 'pics'" @click="tab = 'pics'">Картинки</button>
+    </div>
+    <PicCards v-if="tab === 'pics'" />
+    <template v-else>
     <div class="fcb">
       <select v-model="cat" aria-label="Группа слов" @change="start">
         <option value="">Все слова</option>
@@ -185,15 +199,21 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
           <!-- переворот: карточка стоит на месте и вращается вокруг вертикальной оси; ключ меняется на каждой карточке, чтобы новая появлялась лицом без вращения (иначе на миг виден ответ) -->
           <div class="rv-persp">
             <div :key="step" ref="flipEl" class="rv-flip" :class="{ flipped: open }" role="button" tabindex="0" :aria-pressed="open" aria-label="Перевернуть карточку" @click="open = !open" @keydown.enter.stop.prevent="open = !open">
-              <div class="fc rv-face rv-front" :aria-hidden="open">
-                <div class="big" :class="{ long }">{{ front }}</div>
-                <div class="hint">вспомни перевод и нажми, чтобы перевернуть</div>
-              </div>
-              <div class="fc rv-face rv-back" :aria-hidden="!open">
-                <div class="big" :class="{ long }">{{ card.word.k }}</div>
-                <div class="ans" :class="{ long }">
-                  {{ card.word.r }}<b>{{ card.word.t }}</b><small>{{ card.word.s }}</small>
+              <div class="fc rv-face rv-front" :class="{ 'has-pic': pic }" :aria-hidden="open">
+                <div class="rv-txt">
+                  <div class="big" :class="{ long }">{{ front }}</div>
+                  <div class="hint">вспомни перевод и нажми, чтобы перевернуть</div>
                 </div>
+                <img v-if="pic" class="rv-pic" :src="pic" alt="" />
+              </div>
+              <div class="fc rv-face rv-back" :class="{ 'has-pic': pic }" :aria-hidden="!open">
+                <div class="rv-txt">
+                  <div class="big" :class="{ long }">{{ card.word.k }}</div>
+                  <div class="ans" :class="{ long }">
+                    {{ card.word.r }}<b>{{ card.word.t }}</b><small>{{ card.word.s }}</small>
+                  </div>
+                </div>
+                <img v-if="pic" class="rv-pic" :src="pic" alt="" />
               </div>
             </div>
           </div>
@@ -215,12 +235,17 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         <button type="button" class="rv-no" @click="answer(false)">Не помню <kbd>2</kbd></button>
       </template>
     </div>
+    </template>
   </div>
 </template>
 
 <style>
 /* ===== Повторение: Юна и стопка карточек (двигай здесь) ===== */
-.review-page .rv-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); align-items: end; gap: 0; }
+.review-page .rv-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.review-page .rv-face.has-pic { display: grid; grid-template-columns: minmax(0, 1fr) clamp(170px, 34%, 300px); align-items: center; column-gap: 20px; }
+.review-page .rv-txt { min-width: 0; }
+.review-page .rv-pic { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 18px; }
+.review-page .rv-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.7fr); align-items: end; gap: 0; }
 .review-page .rv-deck { position: relative; z-index: 2; margin: 28px 22px 26px 0; }
 /* две «карточки» под верхней: смещены вправо и вниз */
 .review-page .rv-deck::before, .review-page .rv-deck::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 22px;

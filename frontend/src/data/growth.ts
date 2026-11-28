@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-11-28",
- "commits": 1131,
+ "generated": "2026-11-29",
+ "commits": 1134,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 110695,
+ "lines": 110971,
  "days": [
   {
    "d": "2026-10-21",
@@ -217,10 +217,17 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-11-28",
-   "n": 15,
-   "cum": 1131,
-   "add": 808,
-   "del": 2711
+   "n": 16,
+   "cum": 1132,
+   "add": 1105,
+   "del": 2725
+  },
+  {
+   "d": "2026-11-29",
+   "n": 2,
+   "cum": 1134,
+   "add": 6,
+   "del": 2
   }
  ],
  "marks": [
@@ -579,14 +586,21 @@ export const GROWTH: Growth = {
    "title": "Справочник: время, цены, прошедшее и будущее, новые диалоги",
    "summary": "Справочник пополнился разделами по пройденному.",
    "items": 4,
-   "cum": 1131
+   "cum": 1132
   },
   {
    "d": "2026-11-28",
    "title": "Тест влога «Эмоции»: три стиля речи, соедини пары",
    "summary": "У влога про эмоции на вкладке «Тест» три вкладки по стилям: вежливо, неформально, формально; в каждой нужно соединить слова с переводом.",
    "items": 3,
-   "cum": 1131
+   "cum": 1132
+  },
+  {
+   "d": "2026-11-29",
+   "title": "Картинки к словам: 582 рисунка на карточках и вкладка «Картинки»",
+   "summary": "К словам словаря нарисованы картинки: на карточке повторения справа от слова и на новой вкладке «Картинки» на странице «Повторение».",
+   "items": 3,
+   "cum": 1134
   }
  ]
 }
