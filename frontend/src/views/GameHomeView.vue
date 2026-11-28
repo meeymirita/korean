@@ -27,6 +27,7 @@ import PartOfSpeechView from '@/views/korean/PartOfSpeechView.vue'
 import ReadView from '@/views/korean/ReadView.vue'
 import SyllablesView from '@/views/korean/SyllablesView.vue'
 import KeyboardView from '@/views/korean/KeyboardView.vue'
+import PicQuizView from '@/views/korean/PicQuizView.vue'
 import RuleView from '@/views/korean/RuleView.vue'
 import { ICON } from '@/game/icons'
 import { newRound, useProgressStore } from '@/stores/progress'
@@ -50,8 +51,13 @@ const gameView = createGameView()
 
 /** Что открыто на странице: ничего (каталог), тренажёр (компонент Vue) или режим движка «Хлебушек». Выбор лежит в адресе ?game=… */
 const route = useRoute()
-const game = computed(() => (typeof route.query.game === 'string' ? route.query.game : ''))
-const TOOLS = { match: TrainersView, quick: QuickView, particles: ParticlesView, pairs: PairsView, translate: TranslateView, explain: ExplainTranslateView, speech: PartOfSpeechView, read: ReadView, syllables: SyllablesView, rule: RuleView, keyboard: KeyboardView }
+/** Запасные адреса игр: `?game=pic` ведёт в «Угадай по картинке» (`pics`). */
+const GAME_ALIAS: Record<string, string> = { pic: 'pics', picture: 'pics' }
+const game = computed(() => {
+  const g = typeof route.query.game === 'string' ? route.query.game : ''
+  return GAME_ALIAS[g] ?? g
+})
+const TOOLS = { match: TrainersView, quick: QuickView, particles: ParticlesView, pairs: PairsView, translate: TranslateView, explain: ExplainTranslateView, speech: PartOfSpeechView, read: ReadView, syllables: SyllablesView, rule: RuleView, keyboard: KeyboardView, pics: PicQuizView }
 const tool = computed(() => (TOOL_IDS as readonly string[]).includes(game.value) ? TOOLS[game.value as keyof typeof TOOLS] : null)
 const engineOn = computed(() => !!game.value && !tool.value && ALL_GAMES.some(g => g.id === game.value))
 const current = computed(() => ALL_GAMES.find(g => g.id === game.value))

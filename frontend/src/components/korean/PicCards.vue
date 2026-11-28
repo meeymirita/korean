@@ -4,7 +4,7 @@ import UiSearch from '@/components/ui/UiSearch.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import { CATN, D } from '@/data/korean/words'
 import { norm } from '@/data/korean/render'
-import { picUrl } from '@/data/korean/word-pics'
+import { picThumb } from '@/data/korean/word-pics'
 
 /**
  * Вкладка «Картинки» на странице повторения: все слова, у которых есть картинка. Лицо карточки рисунок, нажатие переворачивает на слово, чтение, перевод и пример.
@@ -14,7 +14,7 @@ const flipped = ref<Set<string>>(new Set())
 const q = ref('')
 const cat = ref('')
 
-const all = D.filter(w => picUrl(w.k)).map(w => ({ w, pic: picUrl(w.k) }))
+const all = D.filter(w => picThumb(w.k)).map(w => ({ w, pic: picThumb(w.k) }))
 const shown = computed(() => {
   const s = norm(q.value.trim())
   return all.filter(c => (!cat.value || c.w.c.includes(cat.value)) && (!s || c.w.k.includes(s) || c.w.fr.includes(s) || c.w.ft.includes(s)))
@@ -44,7 +44,7 @@ const flipAll = () => (flipped.value = allOpen.value ? new Set() : new Set(shown
     <div class="wp-grid">
       <button v-for="c in shown" :key="c.w.k" type="button" class="wp-card" :class="{ open: isOpen(c.w.k) }" :aria-pressed="isOpen(c.w.k)" :aria-label="isOpen(c.w.k) ? `${c.w.k}: ${c.w.t}` : 'Карточка с картинкой, нажми, чтобы увидеть слово'" @click="toggle(c.w.k)">
         <span class="wp-face wp-front" :aria-hidden="isOpen(c.w.k)">
-          <img :src="c.pic" alt="" loading="lazy" width="512" height="512" />
+          <img :src="c.pic" alt="" loading="lazy" width="256" height="256" />
         </span>
         <span class="wp-face wp-back" :aria-hidden="!isOpen(c.w.k)">
           <b lang="ko">{{ c.w.k }}</b>

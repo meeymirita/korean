@@ -81,6 +81,7 @@
 | speech | `korean/PartOfSpeechView.vue` | «Определи часть речи» (глагол, прилагательное, вопросительное слово; `data/korean/part-of-speech.ts`): [`speech.md`](trainers/speech.md) |
 | rule | `korean/RuleView.vue` | «Потренировать правило» (`&g=<id карточки>`): [`rule.md`](trainers/rule.md) |
 | syllables | `korean/SyllablesView.vue` | «Собери по слогам»: [`syllables.md`](trainers/syllables.md) |
+| pics | `korean/PicQuizView.vue` | «Угадай по картинке»: слово и шесть картинок, серия из 10, ответы в прогресс (`trainer`, режим `pics`): [`pic-quiz.md`](trainers/pic-quiz.md) |
 | keyboard | `korean/KeyboardView.vue` | «Печать на корейском»: [`keyboard.md`](trainers/keyboard.md) |
 
 **Общий UI для 15-вопросных серий** (particles / translate / quick / pairs — НЕ match, НЕ syllables, у них своя

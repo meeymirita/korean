@@ -26,6 +26,7 @@ export const EXTRA_MODES: Record<string, string> = {
   match: 'Найди пару',
   typing: 'Напиши перевод',
   syllables: 'Собери по слогам',
+  pics: 'Угадай по картинке',
   particles: 'Частицы и окончания',
   translate: 'Переведи предложение',
   pairs: 'Похожие, но разные',

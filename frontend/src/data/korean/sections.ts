@@ -37,6 +37,7 @@ export const sections: Section[] = [
   { id: 'pairs', num: '13', menu: 'Похожие слова', kicker: 'Тренажёр', title: 'Похожие, но разные', sub: 'выбери верное слово среди похожих', private: true, group: 'extra' },
   { id: 'translate', num: '14', menu: 'Перевод', kicker: 'Тренажёр', title: 'Переведи предложение', sub: 'целое предложение: на русский, на корейский или вперемешку', private: true, group: 'extra' },
   { id: 'syllables', num: '15', menu: 'Слоги', kicker: 'Тренажёр', title: 'Собери слово по слогам', sub: 'по переводу собери корейское слово из слогов', private: true, group: 'extra' },
+  { id: 'pics', num: '23', menu: 'Картинки', kicker: 'Тренажёр', title: 'Угадай по картинке', sub: 'слово и шесть картинок: найди подходящую', private: true, group: 'extra' },
   { id: 'forms', num: '16', menu: 'Формы', kicker: 'Глаголы и прилагательные', title: 'Слово в разных формах', sub: 'настоящее, прошедшее и отрицание у глаголов и прилагательных', private: true, group: 'extra' },
   { id: 'talks', num: '22', menu: 'Разговоры', kicker: 'История', title: 'Разговоры', sub: 'чаты с помощником и голосовые разговоры в одном списке с поиском по тексту', private: true, owner: true, group: 'extra' },
   { id: 'chat', num: '17', menu: 'Помощник', kicker: 'Вопросы по корейскому', title: 'Помощник', sub: 'спроси про слово или правило и проверь своё предложение', private: true, owner: true },

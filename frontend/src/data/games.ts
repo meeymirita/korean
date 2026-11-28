@@ -3,7 +3,7 @@
  * Режимы движка «Хлебушек» (word, rev, form…) и тренажёры (TOOL_IDS) показываются на месте каталога, сверху ссылка «К списку игр».
  */
 /** Игры-тренажёры (компоненты Vue); остальные id в каталоге это режимы движка «Хлебушек». */
-export const TOOL_IDS = ['match', 'quick', 'particles', 'pairs', 'translate', 'explain', 'speech', 'read', 'syllables', 'rule', 'keyboard'] as const
+export const TOOL_IDS = ['match', 'quick', 'particles', 'pairs', 'translate', 'explain', 'speech', 'read', 'syllables', 'rule', 'keyboard', 'pics'] as const
 
 export interface GameCard {
   id: string
@@ -32,6 +32,7 @@ export const GAME_GROUPS: GameGroup[] = [
       { id: 'rev', name: 'Перевод → слово', desc: 'Русское слово, выбери корейское', icon: 'card', to: '/game/home?game=rev' },
       { id: 'match', name: 'Найди пару', desc: 'Соедини слова и их переводы', icon: 'hearts', to: '/game/home?game=match' },
       { id: 'typewords', name: 'Напиши перевод', desc: 'Введи перевод с клавиатуры', icon: 'pencil', to: '/game/home?game=match&mode=type' },
+      { id: 'pics', name: 'Угадай по картинке', desc: 'Слово и шесть картинок: найди подходящую', icon: 'card', to: '/game/home?game=pics' },
       { id: 'pairs', name: 'Похожие, но разные', desc: 'Выбери верное из похожих слов', icon: 'book', to: '/game/home?game=pairs' },
       { id: 'speech', name: 'Определи часть речи', desc: 'Глагол, прилагательное или вопросительное слово', icon: 'grammar', to: '/game/home?game=speech' },
     ],
@@ -172,7 +173,7 @@ export interface CatalogSection {
   ids: string[]
 }
 export const CATALOG_SECTIONS: CatalogSection[] = [
-  { id: 'words', title: 'Слова', ko: '단어', icon: 'dict', bg: '#FCE3F0', fg: '#D6488E', ids: ['word', 'rev', 'match', 'pair', 'typewords', 'pairs', 'neg', 'speech'] },
+  { id: 'words', title: 'Слова', ko: '단어', icon: 'dict', bg: '#FCE3F0', fg: '#D6488E', ids: ['word', 'rev', 'match', 'pair', 'typewords', 'pics', 'pairs', 'neg', 'speech'] },
   { id: 'forms', title: 'Формы и правила', ko: '문법', icon: 'pen', bg: '#FFE9D6', fg: '#D9722A', ids: ['form', 'type', 'tenses', 'fut', 'polite', 'qw', 'dem', 'ptext', 'expert'] },
   { id: 'particles', title: 'Частицы', ko: '조사', icon: 'macaron', bg: '#D9F2E8', fg: '#2B9470', ids: ['particles', 'part', 'only', 'too', 'when', 'place'] },
   { id: 'sentences', title: 'Предложения', ko: '문장', icon: 'board', bg: '#E0ECFF', fg: '#4A6FE0', ids: ['build', 'ord', 'spot', 'err', 'translate', 'explain'] },

@@ -28,6 +28,7 @@
 | [`rule.md`](rule.md) | Потренировать правило | `?game=rule&g=<id карточки>` | `RuleView.vue` |
 | [`syllables.md`](syllables.md) | Собери по слогам | `?game=syllables` | `SyllablesView.vue` |
 | [`keyboard.md`](keyboard.md) | Печать на корейском | `?game=keyboard` | `KeyboardView.vue` |
+| [`pic-quiz.md`](pic-quiz.md) | Угадай по картинке | `?game=pics` | `PicQuizView.vue` |
 | [`mistakes.md`](mistakes.md) | Мои ошибки | `/korean/mistakes` | `MistakesView.vue` |
 
 Все пути `src/...` считаются от `frontend/`; все адреса `?game=` это `/game/home?game=...`.

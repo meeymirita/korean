@@ -143,6 +143,7 @@ const ruLinks = computed(() => [...new Set((main.value?.tr ?? []).filter(t => /^
         <h1 lang="ko">{{ main.word }}</h1>
         <span v-if="main.pron" class="pron">[{{ main.pron }}]</span>
         <span class="chip">{{ main.pos }}</span>
+        <span v-if="main.unit" class="chip unit">{{ main.unit }}</span>
         <span class="chip lvl">{{ main.level === 'нет' ? 'без уровня' : main.level }}</span>
         <span v-if="main.cat" class="cat" lang="ko">{{ main.cat }}</span>
         <DictStar :word="main.word" />

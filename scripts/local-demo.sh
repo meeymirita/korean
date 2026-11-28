@@ -20,6 +20,17 @@ mkdir -p "$RUN" "$DEMO_DIR/data"
 
 listening() { lsof -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
 stop_pid() { [ -f "$RUN/$1.pid" ] && kill "$(cat "$RUN/$1.pid")" 2>/dev/null || true; rm -f "$RUN/$1.pid"; }
+# pid-файл бывает от подоболочки: сервер и сайт останавливаем ещё и по своему порту (3011 и 5198), чужие процессы не трогаем
+stop_port() { local p; p="$(lsof -tiTCP:"$1" -sTCP:LISTEN 2>/dev/null || true)"; [ -n "$p" ] && kill $p 2>/dev/null || true; }
+# Docker Desktop не запущен (после перезагрузки): открыть его и подождать до трёх минут
+ensure_docker() {
+  docker info >/dev/null 2>&1 && return 0
+  echo "Docker не запущен, открываю Docker Desktop…"
+  open -a Docker 2>/dev/null || true
+  for _ in $(seq 1 60); do docker info >/dev/null 2>&1 && return 0; sleep 3; done
+  echo "Docker не поднялся за три минуты: открой Docker Desktop руками и повтори." >&2
+  exit 1
+}
 psql_db() { docker exec -i "$PG" psql -U postgres -d "$DB" -v ON_ERROR_STOP=1 "$@"; }
 restore() {
   [ -f "$DUMP" ] || { echo "Нет дампа $DUMP: база будет пустой (миграции накатятся)."; return 0; }
@@ -29,19 +40,22 @@ restore() {
 
 case "${1:-up}" in
   down)
-    stop_pid nuxt; stop_pid backend
+    stop_pid nuxt; stop_pid backend; stop_port 5198; stop_port 3011
     docker stop "$PG" >/dev/null 2>&1 || true
+    docker stop kt-meili-local >/dev/null 2>&1 || true
     echo "Остановлено (данные в томе kt-pg-local-data)."
     exit 0 ;;
   dump)
+    ensure_docker
     docker exec "$PG" pg_dump -U postgres --clean --if-exists --no-owner "$DB" > "$DUMP.tmp" && mv "$DUMP.tmp" "$DUMP"
     echo "Дамп сохранён: $DUMP ($(wc -c < "$DUMP") байт)"
     exit 0 ;;
   reset)
-    stop_pid nuxt; stop_pid backend
+    ensure_docker
+    stop_pid nuxt; stop_pid backend; stop_port 5198; stop_port 3011
     docker rm -f "$PG" >/dev/null 2>&1 || true
     docker volume rm kt-pg-local-data >/dev/null 2>&1 || true ;;
-  up) ;;
+  up) ensure_docker ;;
   *) echo "Команды: up | down | dump | reset"; exit 2 ;;
 esac
 
@@ -59,6 +73,21 @@ for _ in $(seq 1 30); do docker exec "$PG" pg_isready -U postgres >/dev/null 2>&
 if [ "$FRESH" = 1 ] || [ "$(psql_db -tAc "select to_regclass('public.days') is not null" 2>/dev/null || echo f)" != "t" ]; then restore; fi
 export DATABASE_URL="postgresql://postgres:postgres@localhost:5432/$DB"
 npm --prefix "$ROOT/backend" run db:migrate >/dev/null 2>&1 || echo "Миграции не накатились (смотри npm --prefix backend run db:migrate)"
+
+# --- поиск для большого словаря /dict (Meilisearch), свой контейнер kt-meili-local на порту 7700 ---
+MEILI=kt-meili-local
+MEILI_KEY="local-meili-key-2026-abcdefghijklmnop"
+DICT_SRC="${DICT_FILE:-$ROOT/материалы/словарь-krdict/krdict_ko_ru.json}"
+if [ -f "$DICT_SRC" ]; then
+  if ! docker ps -a --format '{{.Names}}' | grep -qx "$MEILI"; then
+    docker run -d --name "$MEILI" -e MEILI_ENV=development -e MEILI_MASTER_KEY="$MEILI_KEY" -v kt-meili-local-data:/meili_data -p 7700:7700 getmeili/meilisearch:v1.12.8 >/dev/null
+  else
+    docker start "$MEILI" >/dev/null 2>&1 || true
+  fi
+  export MEILISEARCH_URL="http://localhost:7700" MEILISEARCH_MASTER_KEY="$MEILI_KEY" DICT_FILE="$DICT_SRC"
+else
+  echo "Нет файла словаря $DICT_SRC: /dict локально не заработает (поиск словаря не поднимаю)."
+fi
 
 # --- сервер ---
 if ! listening 3011; then

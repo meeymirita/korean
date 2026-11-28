@@ -32,6 +32,7 @@ export const TRAINER: Record<string, { source: string; mode?: string }> = {
   pairs: { source: 'trainer', mode: 'pairs' },
   read: { source: 'trainer', mode: 'read' },
   syllables: { source: 'trainer', mode: 'syllables' },
+  pics: { source: 'trainer', mode: 'pics' },
   particles: { source: 'trainer', mode: 'particles' },
   rule: { source: 'trainer', mode: 'rule' },
   translate: { source: 'trainer', mode: 'translate' },

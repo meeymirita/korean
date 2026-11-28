@@ -597,3 +597,8 @@ export const picUrl = (k: string): string => {
   const id = picOf(k)
   return id ? `/word-pics/${id}.webp` : ''
 }
+/** Миниатюра 256×256 (в сетке «Картинок»: в 4 раза легче полной) */
+export const picThumb = (k: string): string => {
+  const id = picOf(k)
+  return id ? `/word-pics/s/${id}.webp` : ''
+}

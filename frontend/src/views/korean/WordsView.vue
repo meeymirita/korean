@@ -123,6 +123,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 const { share, busy: sharing } = useShareCard()
 const shareWord = (d: Word) =>
   share({ kicker: 'слово', title: d.k, sub: d.t, lines: [d.r, d.s, TRANSLATIONS[d.s] ?? ''].filter(Boolean), icon: 'sakura' }, `слово-${d.k}`)
+import { picThumb } from '@/data/korean/word-pics'
 </script>
 
 <template>
@@ -221,6 +222,7 @@ const shareWord = (d: Word) =>
           <div v-if="TENSES[d.k]" class="tn-pick" role="group" aria-label="Предложение в разном времени">
             <button v-for="(name, i) in TENSE_ORDER" :key="name" type="button" class="chip" :class="{ on: tenseN === i }" :aria-pressed="tenseN === i" @click="tenseN = i">{{ TENSE_NAMES[name] }}</button>
           </div>
+          <img v-if="picThumb(d.k)" class="wd-pic" :src="picThumb(d.k)" alt="" width="256" height="256" loading="lazy" />
           <SentenceBreakdown :sentence="shown(d).sentence" :translation="shown(d).translation" :extra="[`Слово из списка: ${d.k} (${d.r}) — ${d.t}`]" />
           <button class="share-btn" :disabled="sharing" @click="shareWord(d)"><Icon name="picture" /> Поделиться словом</button>
           <button class="share-btn" :aria-pressed="simN === d.n" @click="simN = simN === d.n ? null : d.n">≈ Похожие слова</button>
@@ -246,6 +248,7 @@ const shareWord = (d: Word) =>
 </template>
 
 <style>
+.words-page .wd-pic, .study .wd-pic { float: right; width: 150px; height: 150px; margin: 0 0 8px 16px; border-radius: 16px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
 /* выбор времени в разборе слова (формы глагола и предложения во всех временах: `data/korean/tenses.ts`) */
 .study .tn-pick { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 10px; }
 .study .tn-pick .chip { cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); }

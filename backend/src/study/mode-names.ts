@@ -34,6 +34,7 @@ export const MODE_NAMES: Record<string, string> = {
   "pairs": "Похожие, но разные",
   "part": "Частицы и счёт",
   "particles": "Частицы и окончания",
+  "pics": "Угадай по картинке",
   "place": "Куда, где",
   "polite": "Уровень вежливости",
   "price": "Сколько стоит?",

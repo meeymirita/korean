@@ -12,7 +12,7 @@ describe('Картинки к словам', () => {
     const w = await mountSuspended(PicCards)
     expect(w.findAll('.wp-card').length).toBe(withPic.length)
     expect(withPic.length).toBeGreaterThan(500)
-    expect(w.find('.wp-card img').attributes('src')).toMatch(/^\/word-pics\/w\d{3}(-b)?\.webp$/)
+    expect(w.find('.wp-card img').attributes('src')).toMatch(/^\/word-pics\/s\/w\d{3}(-b)?\.webp$/)
 
     const one = withPic[0]!
     await w.find('input[type="search"]').setValue(one.k)
