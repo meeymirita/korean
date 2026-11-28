@@ -5,12 +5,12 @@ export interface Growth { generated: string; commits: number; first: { d: string
 
 export const GROWTH: Growth = {
  "generated": "2026-11-29",
- "commits": 1138,
+ "commits": 1141,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 111878,
+ "lines": 112171,
  "days": [
   {
    "d": "2026-10-21",
@@ -224,10 +224,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-11-29",
-   "n": 6,
-   "cum": 1138,
-   "add": 848,
-   "del": 21
+   "n": 9,
+   "cum": 1141,
+   "add": 1210,
+   "del": 51
   }
  ],
  "marks": [
@@ -600,7 +600,7 @@ export const GROWTH: Growth = {
    "title": "Большой словарь: официальная выгрузка 2026 года, синонимы и антонимы",
    "summary": "Словарь обновлён с версии 2019 года до официальной выгрузки от 19 ноября 2026: новые слова, исправленные переводы, уровни у большинства слов; на странице слова появились синонимы, антонимы и образцы сочетаемости.",
    "items": 4,
-   "cum": 1138
+   "cum": 1141
   }
  ]
 }
