@@ -25,7 +25,24 @@ function answer(words: string[]) {
   }
   document.querySelector<HTMLButtonElement>('#chk')!.click()
 }
-const current = () => LONG_SENTENCES.find(s => growSteps(s).some(g => g.ru === document.querySelector('.prompt')!.textContent))!
+/** Предложение на экране: по номеру части и числу частей из подписи, переводу части и плиткам (у разных предложений части могут переводиться одинаково). */
+const current = () => {
+  const m = /часть (\d+) из (\d+)/.exec(label())!
+  const k = Number(m[1]) - 1
+  const n = Number(m[2])
+  const prompt = document.querySelector('.prompt')!.textContent
+  const have = tiles().map(word)
+  return LONG_SENTENCES.find(s => {
+    const st = growSteps(s)
+    if (st.length !== n || st[k]?.ru !== prompt) return false
+    const need = [...stepWords(s, st[k]!.ko)]
+    for (const t of have) {
+      const i = need.indexOf(t)
+      if (i >= 0) need.splice(i, 1)
+    }
+    return need.length === 0
+  })!
+}
 
 describe('growSteps: ступени предложений', () => {
   it('ступень на каждую часть, слова частей дают всё предложение, у каждой части свой перевод', () => {
