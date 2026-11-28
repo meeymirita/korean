@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AskAi from '@/components/korean/AskAi.vue'
 import DictShell from '@/components/dict/DictShell.vue'
 import DictSense from '@/components/dict/DictSense.vue'
+import UiSearch from '@/components/ui/UiSearch.vue'
 import DictStar from '@/components/dict/DictStar.vue'
 import { conjugate, withParticles } from '@/lib/conjugate'
 import { mainEntry, type DictWord } from '@/lib/dictApi'
@@ -124,7 +125,7 @@ const ruLinks = computed(() => [...new Set((main.value?.tr ?? []).filter(t => /^
   <DictShell>
     <template #top>
       <form class="tsearch" role="search" @submit.prevent="search">
-        <input v-model="q" type="search" lang="ko" autocomplete="off" placeholder="Введите слово на корейском или русском…" aria-label="Поиск по большому словарю">
+        <UiSearch v-model="q" lang="ko" autocomplete="off" placeholder="Слово по-корейски или по-русски" aria-label="Поиск по большому словарю" />
       </form>
     </template>
 
@@ -221,9 +222,9 @@ const ruLinks = computed(() => [...new Set((main.value?.tr ?? []).filter(t => /^
 </template>
 
 <style scoped>
-.tsearch { flex: 1; max-width: 560px; }
-.tsearch input { width: 100%; box-sizing: border-box; padding: 11px 20px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; outline: none; }
-.tsearch input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--pink); }
+/* поле в общем оформлении (UiSearch: рамка, лупа, заливка); переменные страницы словаря в шапке не определены, поэтому свои цвета здесь не годятся */
+.tsearch { width: min(420px, 42vw); min-width: 230px; }
+@media (max-width: 720px) { .tsearch { width: 100%; min-width: 0; } }
 .crumbs { display: flex; gap: 8px; align-items: center; width: fit-content; margin: 14px 0 12px; padding: 6px 16px; border-radius: 999px; background: rgba(255, 255, 255, .6); font-size: 12.5px; color: var(--muted); }
 .crumbs a:hover { color: var(--ink); }
 .crumbs b { color: var(--ink); font-weight: 600; }
