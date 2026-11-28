@@ -306,3 +306,40 @@ export function shuffledOrder(n: number): number[] {
 }
 
 export const isPassed = (score: number, total: number) => total > 0 && score / total >= PASS
+
+/**
+ * Влоги-уроки со списком слов и тремя стилями речи (вежливо, неформально, формально): вместо четырёх блоков теста три вкладки «соедини пары»,
+ * по одной на стиль (решение владельца 2026-11-28). Стиль берётся из пометки в скобках в конце перевода фразы: «Я рад(а) (вежливо)».
+ * Слова без такой пометки (начальные формы) попадают в каждую вкладку.
+ */
+export const MATCH_VLOGS = ['sony-emotions']
+export const hasMatch = (vlogId: string) => MATCH_VLOGS.includes(vlogId)
+
+export const STYLES = [
+  { id: 'polite', title: 'Вежливо', marker: 'вежливо' },
+  { id: 'casual', title: 'Неформально', marker: 'неформально' },
+  { id: 'formal', title: 'Формально', marker: 'формально' },
+] as const
+
+export interface MatchTab {
+  id: string
+  title: string
+  pairs: { k: string; t: string }[]
+}
+
+/** Вкладки пар из фраз влога: начальные формы (без пометки стиля) плюс фразы этого стиля, пометка из перевода убирается; пустые стили пропускаются. */
+export function styleTabs(lines: readonly VlogLine[]): MatchTab[] {
+  const base: { k: string; t: string }[] = []
+  const by = new Map<string, { k: string; t: string }[]>()
+  for (const l of lines) {
+    const m = l.ru.match(/^(.*?)\s*\((вежливо|неформально|формально)\)\s*$/)
+    if (!m) {
+      if (!base.some(b => b.k === l.ko)) base.push({ k: l.ko, t: l.ru })
+      continue
+    }
+    const list = by.get(m[2]!) ?? []
+    if (!list.some(b => b.k === l.ko)) list.push({ k: l.ko, t: m[1]! })
+    by.set(m[2]!, list)
+  }
+  return STYLES.flatMap(st => (by.get(st.marker)?.length ? [{ id: st.id, title: st.title, pairs: [...base, ...by.get(st.marker)!] }] : []))
+}

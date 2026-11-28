@@ -17,7 +17,8 @@ import WordInVlogs from '@/components/korean/WordInVlogs.vue'
 import VlogNote from '@/components/korean/VlogNote.vue'
 import VlogPoliteForms from '@/components/korean/VlogPoliteForms.vue'
 import VlogTest from '@/components/korean/VlogTest.vue'
-import { hasTest } from '@/data/korean/vlog-test'
+import VlogMatch from '@/components/korean/VlogMatch.vue'
+import { hasMatch, hasTest } from '@/data/korean/vlog-test'
 
 /**
  * «Разбор влога»: только текст (видео здесь нет, оно в «Влоге»): фразы одного прохода с переводом, справка по новой грамматике,
@@ -55,7 +56,7 @@ async function onFinish(r: { score: number; total: number; blocks: { id: string;
 }
 const mine = computed(() => attempts.value.filter(a => a.yt === vlog.value?.yt).sort((a, b) => b.at - a.at))
 const best = computed(() => mine.value.reduce<Attempt | null>((b, a) => (!b || a.score / a.total > b.score / b.total ? a : b), null))
-const BLOCK_NAME: Record<string, string> = { quiz: 'Понимание', words: 'Слова', story: 'Рассказ', order: 'Порядок' }
+const BLOCK_NAME: Record<string, string> = { quiz: 'Понимание', words: 'Слова', story: 'Рассказ', order: 'Порядок', polite: 'Вежливо', casual: 'Неформально', formal: 'Формально' }
 const when = (t: number) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 const pct = (a: { score: number; total: number }) => Math.round((a.score / a.total) * 100)
 const vlog = computed(() => VLOGS.find(v => v.id === cur.value))
@@ -314,6 +315,7 @@ const ownCount = computed(() => words.value.filter(w => w.own).length)
 
       <template v-else>
         <p v-if="!seen" class="vs-note">Тест откроется после отметки «просмотрено» у этого влога: отметь её в <NuxtLink to="/korean/vlog">списке влогов</NuxtLink>, когда посмотришь видео.</p>
+        <VlogMatch v-else-if="hasMatch(vlog.id)" :lines="lines" @finish="onFinish" />
         <p v-else-if="!hasTest(vlog.id)" class="vs-note">Задания для этого влога готовятся.</p>
         <VlogTest v-else :vlog-id="vlog.id" :lines="lines" :words="testWords" @finish="onFinish" />
       </template>
