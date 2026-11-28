@@ -17,7 +17,8 @@ describe('Связи и образец в значении слова больш
         },
       },
     })
-    expect(w.text()).toContain('Образец')
+    expect(w.text()).toContain('Как строится фраза')
+    expect(w.text()).toContain('1 — кто или что')
     expect(w.text()).toContain('1이 2에서 가깝다')
     const dts = w.findAll('dt').map(d => d.text())
     expect(dts.indexOf('Синонимы')).toBeGreaterThan(-1)
@@ -29,7 +30,7 @@ describe('Связи и образец в значении слова больш
 
     const plain = await mountSuspended(DictSense, { props: { sense: { ru: [{ t: 'банк', d: '' }], ko: '', sent: [] } } })
     expect(plain.find('.rel').exists()).toBe(false)
-    expect(plain.text()).not.toContain('Образец')
+    expect(plain.text()).not.toContain('Как строится фраза')
   })
 
   it('relRows: порядок подписей фиксирован, пустое и неизвестное пропускается', () => {

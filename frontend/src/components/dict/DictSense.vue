@@ -15,7 +15,7 @@ const defOf = computed(() => (ruList.value ? props.sense.ru[0]?.d ?? '' : props.
     <template v-if="defOf"><dt>Значение</dt><dd>{{ defOf }}</dd></template>
     <template v-if="sense.ko"><dt>Определение</dt><dd lang="ko">{{ sense.ko }}</dd></template>
     <template v-if="sense.sent[0]"><dt>Пример</dt><dd class="exv"><span lang="ko">{{ sense.sent[0] }}</span></dd></template>
-    <template v-if="sense.pat"><dt>Образец</dt><dd lang="ko" class="pat">{{ sense.pat }}</dd></template>
+    <template v-if="sense.pat"><dt>Как строится фраза</dt><dd class="pat"><span lang="ko">{{ sense.pat }}</span><small class="pat-h">1 — кто или что, 2 и 3 — другие участники (кого, где, с кем); после цифры стоит нужная частица, в скобках необязательная.</small></dd></template>
     <template v-for="r in rels" :key="r.label">
       <dt>{{ r.label }}</dt>
       <dd class="rel"><NuxtLink v-for="w in r.words" :key="w" :to="`/dict/${encodeURIComponent(w)}`" lang="ko">{{ w }}</NuxtLink></dd>
@@ -29,7 +29,8 @@ const defOf = computed(() => (ruList.value ? props.sense.ru[0]?.d ?? '' : props.
 .kv dd { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.55; }
 .kv dd.ru { font-size: 18px; font-weight: 700; color: var(--accent2); line-height: 1.4; }
 .exv { display: flex; flex-direction: column; gap: 4px; }
-.pat { color: var(--muted); }
+.pat { color: var(--ink); }
+.pat-h { display: block; margin-top: 3px; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 .rel { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .rel a { color: var(--accent); text-decoration: none; }
 .rel a:hover { text-decoration: underline; }
