@@ -15,15 +15,19 @@ export const LEVEL_RU: Record<string, { name: string; rank: number }> = {
   '': { name: 'нет', rank: 0 },
 }
 
+/** Вид единицы словаря по-русски (у обычных слов `단어` подписи нет). */
+export const UNIT_RU: Record<string, string> = { 속담: 'пословица', 관용구: 'идиома', 구: 'словосочетание', '문법‧표현': 'грамматическая конструкция' }
+
 export interface RawEntry {
   id?: string
   word: string
+  lexical_unit?: string
   homonym_number?: string
   part_of_speech?: string
   vocabulary_level?: string
   semantic_category?: string
   word_forms?: { type?: string; pronunciation?: string; writtenForm?: string }[]
-  senses?: { definition?: string; translations?: { translation?: string; definition?: string }[]; examples?: { type?: string; text?: string }[] }[]
+  senses?: { definition?: string; translations?: { translation?: string; definition?: string }[]; examples?: { type?: string; text?: string }[]; pattern?: string; relations?: { type?: string; word?: string }[] }[]
 }
 
 export interface DictSense {
@@ -33,6 +37,10 @@ export interface DictSense {
   sent: string[]
   phr: string[]
   dial: string[]
+  /** образец сочетаемости из словаря: «1이 2를 3-고 호평하다» (кто что делает) */
+  pat?: string
+  /** связи с другими словами: код вида (syn, ant, see…) → слова; подписи по-русски на сайте */
+  rel?: Record<string, string[]>
 }
 
 export interface DictDoc {
@@ -41,6 +49,8 @@ export interface DictDoc {
   hom: number
   posKo: string
   pos: string
+  /** пословица, идиома, словосочетание, грамматическая конструкция; у обычных слов нет */
+  unit?: string
   level: string
   levelRank: number
   pron: string
@@ -79,6 +89,23 @@ export function rankOf(d: { levelRank: number; posKo: string; wordLen: number; s
   return r
 }
 
+/** Образец сочетаемости и связи значения (синонимы, антонимы…): только если они есть в файле; старый файл без них работает как раньше. */
+function relOf(s: NonNullable<RawEntry['senses']>[number]): { pat?: string; rel?: Record<string, string[]> } {
+  const out: { pat?: string; rel?: Record<string, string[]> } = {}
+  const pat = (s.pattern ?? '').trim()
+  if (pat) out.pat = pat
+  const rel: Record<string, string[]> = {}
+  for (const r of s.relations ?? []) {
+    const t = (r.type ?? '').trim()
+    const w = (r.word ?? '').trim()
+    if (!/^[a-z]{2,6}$/.test(t) || !w) continue
+    const list = (rel[t] ??= [])
+    if (!list.includes(w) && list.length < 12) list.push(w)
+  }
+  if (Object.keys(rel).length) out.rel = rel
+  return out
+}
+
 /** Одна запись krdict → документ. Записи вообще без русского перевода не берём (словарь корейско-русский). */
 export function toDoc(e: RawEntry, index: number): DictDoc | null {
   const senses: DictSense[] = (e.senses ?? []).map(s => {
@@ -90,6 +117,7 @@ export function toDoc(e: RawEntry, index: number): DictDoc | null {
       sent: take('문장', MAX.sent),
       phr: take('구', MAX.phr),
       dial: take('대화', MAX.dial),
+      ...relOf(s),
     }
   })
   if (!senses.some(s => s.ru.length)) return null
@@ -116,6 +144,8 @@ export function toDoc(e: RawEntry, index: number): DictDoc | null {
     tr: [...new Set(senses.slice(0, 2).flatMap(s => s.ru.flatMap(r => r.t.split(';').map(t => t.toLowerCase().replace(/\s+/g, ' ').trim()))).filter(t => t && t.length <= 60))].slice(0, 40),
     senses,
   }
+  const unit = UNIT_RU[e.lexical_unit ?? '']
+  if (unit) doc.unit = unit
   doc.rank = rankOf({ ...doc, posKo })
   return doc
 }

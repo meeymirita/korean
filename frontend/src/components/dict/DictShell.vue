@@ -24,7 +24,7 @@ defineProps<{ side?: boolean; sideOpen?: boolean; lock?: boolean }>()
     </div>
     <footer class="src">
       <span>Данные: {{ DICT_SOURCE.title }}, {{ DICT_SOURCE.author }}.</span>
-      <span>Архив: {{ DICT_SOURCE.archive }}. Снимок {{ DICT_SOURCE.snapshot }} года, новых слов в нём может не быть.</span>
+      <span>Источник: {{ DICT_SOURCE.archive }}. Выгрузка от {{ DICT_SOURCE.snapshot }}: слова, добавленные позже, могут отсутствовать.</span>
       <span>Лицензия: <a :href="DICT_SOURCE.licenseUrl" target="_blank" rel="noopener noreferrer">{{ DICT_SOURCE.license }}</a>. Переводы и определения не изменены.</span>
     </footer>
   </PinkShell>

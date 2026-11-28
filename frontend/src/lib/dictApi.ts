@@ -2,7 +2,14 @@
 import { errText, fetchT } from '@/lib/http'
 
 export interface DictRu { t: string; d: string }
-export interface DictHitSense { ko: string; ru: DictRu[]; sent: string[] }
+export interface DictHitSense {
+  ko: string
+  ru: DictRu[]
+  sent: string[]
+  /** образец сочетаемости («1이 2를 …») и связи с другими словами (синонимы, антонимы…): только на странице слова */
+  pat?: string
+  rel?: Record<string, string[]>
+}
 export interface DictHit {
   id: string
   word: string
@@ -20,6 +27,8 @@ export interface DictHit {
   moreSenses: number
   /** переводы по одному, строчными (главные значения): по ним строятся страницы «X по-корейски» */
   tr?: string[]
+  /** пословица, идиома, словосочетание или грамматическая конструкция (у обычных слов нет) */
+  unit?: string
 }
 export interface DictSearch {
   query: string

@@ -55,7 +55,7 @@ function slim(d: DictDoc): DictHit {
 
 /** Пометка «индекс собран целиком» рядом с файлом словаря: размер и время файла и число документов. Без неё недостроенный индекс (сервер перезапустили на середине) считался бы готовым. */
 /** Версия формата документов и настроек индекса: поменял поля или настройки в dict.data.ts / reindex, подними число, и при следующем старте индекс соберётся заново. */
-export const INDEX_VERSION = 3
+export const INDEX_VERSION = 4
 export interface IndexMark { size: number; mtimeMs: number; documents: number; version?: number }
 export const markFile = (file: string) => file + '.indexed'
 export const isIndexFresh = (mark: IndexMark | null, file: { size: number; mtimeMs: number }, documents: number) =>

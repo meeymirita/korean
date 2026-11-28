@@ -1,8 +1,11 @@
 <script setup lang="ts">
 // Одно значение слова большого словаря: перевод, пояснение, определение и пример (карточка в поиске и страница слова).
-type Sense = { ru: { t: string; d: string }[]; ko: string; sent: string[] }
+import { relRows } from '@/data/korean/dictRel'
+
+type Sense = { ru: { t: string; d: string }[]; ko: string; sent: string[]; pat?: string; rel?: Record<string, string[]> }
 const props = defineProps<{ sense: Sense }>()
 const ruList = computed(() => props.sense.ru.map(r => r.t).filter(Boolean).join('; '))
+const rels = computed(() => relRows(props.sense.rel))
 const defOf = computed(() => (ruList.value ? props.sense.ru[0]?.d ?? '' : props.sense.ru.map(r => r.d).filter(Boolean).join(' ')))
 </script>
 
@@ -12,6 +15,11 @@ const defOf = computed(() => (ruList.value ? props.sense.ru[0]?.d ?? '' : props.
     <template v-if="defOf"><dt>Значение</dt><dd>{{ defOf }}</dd></template>
     <template v-if="sense.ko"><dt>Определение</dt><dd lang="ko">{{ sense.ko }}</dd></template>
     <template v-if="sense.sent[0]"><dt>Пример</dt><dd class="exv"><span lang="ko">{{ sense.sent[0] }}</span></dd></template>
+    <template v-if="sense.pat"><dt>Образец</dt><dd lang="ko" class="pat">{{ sense.pat }}</dd></template>
+    <template v-for="r in rels" :key="r.label">
+      <dt>{{ r.label }}</dt>
+      <dd class="rel"><NuxtLink v-for="w in r.words" :key="w" :to="`/dict/${encodeURIComponent(w)}`" lang="ko">{{ w }}</NuxtLink></dd>
+    </template>
   </dl>
 </template>
 
@@ -21,4 +29,8 @@ const defOf = computed(() => (ruList.value ? props.sense.ru[0]?.d ?? '' : props.
 .kv dd { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.55; }
 .kv dd.ru { font-size: 18px; font-weight: 700; color: var(--accent2); line-height: 1.4; }
 .exv { display: flex; flex-direction: column; gap: 4px; }
+.pat { color: var(--muted); }
+.rel { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.rel a { color: var(--accent); text-decoration: none; }
+.rel a:hover { text-decoration: underline; }
 </style>

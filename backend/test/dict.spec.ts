@@ -31,6 +31,26 @@ describe('большой словарь: документы для индекс�
     expect(d.senses[0]).toMatchObject({ sent: ['학생들은 강의실을 나갔다.'], phr: ['성실한 학생.'], dial: ['학생이에요?'] })
   })
 
+  it('связи значения (синонимы, антонимы), образец сочетаемости и вид единицы попадают в документ; без них документ прежний', () => {
+    const plain = toDoc(entry(), 0)!
+    expect(plain.unit).toBeUndefined()
+    expect(plain.senses[0]!.rel).toBeUndefined()
+    expect(plain.senses[0]!.pat).toBeUndefined()
+    const raw = entry({
+      lexical_unit: '속담',
+      senses: [{
+        definition: 'x',
+        translations: [{ translation: 'ученик', definition: '' }],
+        pattern: ' 1이 2를 학생하다 ',
+        relations: [{ type: 'syn', word: '제자' }, { type: 'syn', word: '제자' }, { type: 'ant', word: '선생' }, { type: 'bad type!', word: '무시' }, { type: 'see', word: '' }],
+      }],
+    })
+    const d = toDoc(raw, 0)!
+    expect(d.unit).toBe('пословица')
+    expect(d.senses[0]).toMatchObject({ pat: '1이 2를 학생하다', rel: { syn: ['제자'], ant: ['선생'] } })
+    expect(Object.keys(d.senses[0]!.rel!)).toEqual(['syn', 'ant'])
+  })
+
   it('берёт спряжённые формы из словаря и не дублирует их', () => {
     const d = toDoc(entry({ word_forms: [{ type: '발음', pronunciation: '가다' }, { type: '활용', writtenForm: '가는' }, { type: '활용', writtenForm: '가는' }, { type: '활용', writtenForm: '갑니다' }] }), 0)!
     expect(d.forms).toEqual(['가는', '갑니다'])
