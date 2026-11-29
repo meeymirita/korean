@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Icon from '@/components/Icon.vue'
+import MoodAsk from '@/components/korean/MoodAsk.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { shuffle } from '@/data/korean/tasks'
 import { matchDetail, shown, statKey, type TWord } from '@/data/korean/trainer'
@@ -322,6 +323,7 @@ const missedWords = computed(() => props.words.filter(w => missed.value.has(w.n)
         <button @click="emit('again')">Новый раунд</button>
       </div>
     </div>
+    <MoodAsk v-if="done" class="mg-mood" />
   </div>
 </template>
 
@@ -377,4 +379,6 @@ const missedWords = computed(() => props.words.filter(w => missed.value.has(w.n)
 .study .mg-actions button:active { transform: scale(.94); }
 .study .mg-actions button:first-child:not(:last-child) { background: transparent; color: var(--ink); }
 @media (max-width: 560px) { .study .mg-board { gap: 8px 40px; } .study .mg-card { padding: 8px 10px; font-size: 14px; } .study .mg-card.ko b { font-size: 18px; } }
+/* «Как прошло?» под итогом раунда */
+.study .mg-mood { margin: 12px 0 0; }
 </style>

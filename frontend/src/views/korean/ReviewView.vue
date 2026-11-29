@@ -14,6 +14,7 @@ import { GROUP_LISTS, glyphOf, groupWords, hasStats } from '@/data/reviewGroups'
 import { groupStats } from '@/data/review'
 import ReviewStats from '@/components/korean/ReviewStats.vue'
 import GroupIcon from '@/components/korean/GroupIcon.vue'
+import MoodAsk from '@/components/korean/MoodAsk.vue'
 import { SECTION_ICON, iconOf } from '@/lib/groupIcons'
 import { STUDY } from '@/data/korean/study'
 import { PAIR_SETS, SETS, pickRound, pool, type TWord } from '@/data/korean/trainer'
@@ -268,6 +269,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
             <template v-if="firstTry === total"><Icon name="sakura" /> Все карточки с первого раза!</template>
             <template v-else>Карточки с «Не помню» вернутся первыми в следующих раундах.</template>
           </p>
+          <MoodAsk class="rv-mood" />
         </div>
         <template v-else-if="card">
           <!-- переворот: карточка стоит на месте и вращается вокруг вертикальной оси; ключ меняется на каждой карточке, чтобы новая появлялась лицом без вращения (иначе на миг виден ответ) -->
@@ -407,6 +409,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .review-page .rv-score small { font-size: .38em; color: var(--muted); font-weight: 600; }
 .review-page .rv-end-t { margin: 8px 0 0; font-size: 18px; font-weight: 700; }
 .review-page .rv-end-s { margin: 10px 0 0; font-size: 15px; color: var(--muted); }
+.review-page .rv-mood { justify-content: center; margin: 16px 0 0; }
 @media (prefers-reduced-motion: reduce) { .review-page .rv-prog i { transition: none; } }
 /* предложения и длинные слова: мельче и с переносом, перевод тоже */
 .review-page .fc .big.long { font-size: clamp(26px, 3.6vw, 44px); line-height: 1.25; overflow-wrap: anywhere; }

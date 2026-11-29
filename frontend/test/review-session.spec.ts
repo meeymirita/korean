@@ -75,6 +75,7 @@ describe('«Повторение»: раунд «Помню / Не помню»'
 
     // итог: с первого раза одна из двух
     expect(w.find('.rv-score').text()).toBe('1 из 2')
+    expect(w.find('.rv-end .md').exists(), 'на итоге раунда есть вопрос «Как прошло?»').toBe(true)
     expect(w.find('.rv-prog i').attributes('style')).toContain('100%')
     // новых на сегодня больше нет (2 из 2), оба слова уже отвечены и ждут срока: следующий раунд из закрепления и тех, что пора
     await btn(w, 'button').trigger('click')

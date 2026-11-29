@@ -4,7 +4,7 @@ import Icon from '@/components/Icon.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ExplainBox from '@/components/korean/ExplainBox.vue'
 import SentenceBreakdown from '@/components/korean/SentenceBreakdown.vue'
-import { MOODS, type Mood } from '@/data/mood'
+import MoodAsk from '@/components/korean/MoodAsk.vue'
 import { clock, paceSummary, PACE_CAP } from '@/data/pace'
 import type { Task } from '@/data/korean/tasks'
 import { useGrammarModal } from '@/composables/useGrammarModal'
@@ -34,13 +34,6 @@ const right = ref(0)
 const size = ref(props.tasks.length)
 const scheduledRetries = new Set<number>()
 const completedTasks = new Set<number>()
-/** Отметка «как прошло»: одна на серию, после неё кнопки заменяются подтверждением. */
-const moodSet = ref<Mood | null>(null)
-function setMood(m: Mood) {
-  if (moodSet.value) return
-  moodSet.value = m
-  progress.addMood(m)
-}
 
 /** Секундомер: время на каждое задание, от показа вопроса до ответа. */
 const times = ref<number[]>([])
@@ -106,7 +99,6 @@ function restart(tasks: Task[]) {
   right.value = 0
   scheduledRetries.clear()
   completedTasks.clear()
-  moodSet.value = null
   times.value = []
   shownAt.value = Date.now()
   elapsed.value = 0
@@ -244,13 +236,7 @@ onBeforeUnmount(() => {
       <ul v-if="missed.length" class="qk-miss">
         <li v-for="t in missed" :key="t.id"><span class="ko">{{ t.prompt }}</span> → <b class="ko">{{ t.answer }}</b></li>
       </ul>
-      <div class="md" role="group" aria-label="Как прошло?">
-        <template v-if="!moodSet">
-          <span class="md-q">Как прошло?</span>
-          <button v-for="m in MOODS" :key="m.id" type="button" class="md-b" @click="setMood(m.id)"><Icon :name="m.icon" /> {{ m.label }}</button>
-        </template>
-        <span v-else class="md-q">Записано: {{ MOODS.find(m => m.id === moodSet)?.label.toLowerCase() }}</span>
-      </div>
+      <MoodAsk />
       <div class="pg-btns">
         <button class="rs-start" @click="emit('again')">{{ againLabel ?? 'Ещё раз' }}</button>
         <button v-if="missed.length" class="rs-start plain" type="button" @click="retryMissed">Ещё раз ошибки этой серии</button>
