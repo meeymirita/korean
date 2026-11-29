@@ -7,6 +7,7 @@ import { useProgressStore } from '@/stores/progress'
 import { errText, fetchT } from '@/lib/http'
 import { askConfirm } from '@/composables/useConfirm'
 import { usePersisted } from '@/composables/usePersisted'
+import InboxGroups from '@/components/korean/InboxGroups.vue'
 
 /**
  * «Входящие» на странице «Слова»: записанные слова, присланные материалы (тетради, учебник, задания Леры) и подсказка, как их отправлять.
@@ -110,6 +111,16 @@ async function toggleWord(w: { id: string; status?: 'new' | 'done' }) {
   } catch (e) {
     toast.error((e as Error).message)
   }
+}
+/** «Отметить всё за неделю / месяц»: по одной записи подряд, на первой ошибке останавливаемся (её покажет плашка) */
+async function markWords(list: { id: string }[], done: boolean) {
+  for (const w of list) await words.setStatus(w.id, done ? 'done' : 'new')
+}
+async function markSentences(list: { batch: string; index: number }[], done: boolean) {
+  for (const s of list) await mats.setItemDone(s.batch, s.index, done)
+}
+async function markBatches(list: { id: string }[], done: boolean) {
+  for (const b of list) await mats.setStatus(b.id, done ? 'done' : 'new')
 }
 async function toggleSentence(s: { batch: string; index: number; done: boolean }) {
   try {
@@ -220,7 +231,9 @@ const claudeAsk = computed(
     <!-- слова -->
     <div v-if="tab === 'words'" class="ib-list">
       <p v-if="!words.items.length" class="ib-empty">Записанных слов пока нет. Они появятся, когда Claude отправит их по токену (вкладка «Как отправить»).</p>
-      <article v-for="w in words.items" :key="w.id" class="ib-card" :class="{ done: w.status === 'done' }">
+      <InboxGroups v-if="words.items.length" scope="words" :items="words.items" :date-of="w => w.created" :is-done="w => w.status === 'done'" :mark="markWords">
+      <template #default="{ item: w }">
+      <article class="ib-card" :class="{ done: w.status === 'done' }">
         <header>
           <span class="ko">{{ w.ko || 'заметка' }}</span>
           <span v-if="w.reading" class="ib-muted">{{ w.reading }}</span>
@@ -235,12 +248,16 @@ const claudeAsk = computed(
           <button type="button" class="ib-btn ghost small" @click="toggleWord(w)">{{ w.status === 'done' ? 'Вернуть в новые' : 'Отметить разобранным' }}</button>
         </footer>
       </article>
+      </template>
+      </InboxGroups>
     </div>
 
     <!-- предложения -->
     <div v-else-if="tab === 'sentences'" class="ib-list">
       <p v-if="!sentences.length" class="ib-empty">Предложений пока нет. Они появятся, когда Claude отправит их (вкладка «Инструкция» → «Предложения»).</p>
-      <article v-for="s in sentences" :key="`${s.batch}-${s.index}`" class="ib-card ib-sent" :class="{ done: s.done }">
+      <InboxGroups v-if="sentences.length" scope="sentences" :items="sentences" :date-of="s => s.created" :is-done="s => s.done" :mark="markSentences">
+      <template #default="{ item: s }">
+      <article class="ib-card ib-sent" :class="{ done: s.done }">
         <header>
           <span class="ko">{{ s.ko }}</span>
           <span v-if="s.topic" class="ib-badge">{{ s.topic }}</span>
@@ -253,12 +270,16 @@ const claudeAsk = computed(
           <button type="button" class="ib-btn ghost small" @click="toggleSentence(s)">{{ s.done ? 'Вернуть в новые' : 'Отметить разобранным' }}</button>
         </footer>
       </article>
+      </template>
+      </InboxGroups>
     </div>
 
     <!-- материалы -->
     <div v-else-if="tab === 'materials'" class="ib-list">
       <p v-if="!mats.batches.length" class="ib-empty">Материалов пока нет. Они появятся, когда Claude отправит пачку (вкладка «Как отправить»).</p>
-      <article v-for="b in mats.batches" :key="b.id" class="ib-card" :class="{ done: b.status === 'done' }">
+      <InboxGroups v-if="mats.batches.length" scope="materials" :items="mats.batches" :date-of="b => b.created" :is-done="b => b.status === 'done'" :mark="markBatches">
+      <template #default="{ item: b }">
+      <article class="ib-card" :class="{ done: b.status === 'done' }">
         <header>
           <button type="button" class="ib-title" :aria-expanded="open === b.id" @click="open = open === b.id ? null : b.id">
             <span class="ib-arrow" :class="{ open: open === b.id }" aria-hidden="true">▸</span>{{ b.source }}
@@ -314,6 +335,8 @@ const claudeAsk = computed(
           <button type="button" class="ib-btn ghost danger" @click="removeBatch(b)">Удалить</button>
         </footer>
       </article>
+      </template>
+      </InboxGroups>
     </div>
 
     <!-- что изучено -->
