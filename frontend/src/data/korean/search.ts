@@ -62,7 +62,8 @@ export interface SearchReply {
 }
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
-const body = (html: string) => new DOMParser().parseFromString(html.replace(/></g, '> <'), 'text/html').body
+/** метки иконок `{ic:имя}` из текстов страниц (`RichView.vue` превращает их в картинки) в поиск не попадают */
+const body = (html: string) => new DOMParser().parseFromString(html.replace(/\{ic:[a-z-]+\} ?/g, '').replace(/></g, '> <'), 'text/html').body
 
 const PAGES: [string, () => string][] = [
   ['cheat', cheatHtml],

@@ -5,11 +5,14 @@ import SectionHead from '@/components/korean/SectionHead.vue'
 import { useGrammarModal } from '@/composables/useGrammarModal'
 import { parseQuery } from '@/data/korean/words'
 import { cheatHtml, hangulHtml, numbersHtml, readingHtml, talkHtml } from '@/data/korean/pages'
+import { ICONS } from '@/lib/icons'
 
 const props = defineProps<{ id: 'cheat' | 'talk' | 'hangul' | 'reading' | 'numbers' }>()
 
-const html = computed(
-  () => ({ cheat: cheatHtml, talk: talkHtml, hangul: () => hangulHtml, reading: () => readingHtml, numbers: numbersHtml })[props.id](),
+/** Метки `{ic:имя}` в текстах страниц становятся иконками платформы (вместо эмодзи). */
+const withIcons = (h: string) => h.replace(/\{ic:([a-z-]+)\}/g, (_, n: string) => (ICONS[n] ? `<img class="ic-img" src="${ICONS[n]}" alt="" aria-hidden="true" draggable="false" />` : ''))
+const html = computed(() =>
+  withIcons(({ cheat: cheatHtml, talk: talkHtml, hangul: () => hangulHtml, reading: () => readingHtml, numbers: numbersHtml })[props.id]()),
 )
 
 const route = useRoute()
