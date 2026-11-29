@@ -46,7 +46,8 @@ const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behav
 
     <section v-for="(s, n) in ABOUT_SLIDES" :id="s.id" :key="s.id" class="row" :class="{ flip: n % 2 === 1 }">
       <component :is="target(s).is" :to="target(s).to" :type="target(s).type" class="shot" :aria-label="`Открыть: ${s.title}`" @click="locked(s) && (ask = s)">
-        <img :src="shotUrl(s.to)" :alt="`Страница «${s.title}»`" loading="lazy" decoding="async" />
+        <span v-if="s.hideShot && !progress.unlocked" class="shot-lock"><Icon name="lock" /><span>Откроется после входа по токену</span></span>
+        <img v-else :src="shotUrl(s.to)" :alt="`Страница «${s.title}»`" loading="lazy" decoding="async" />
       </component>
       <div class="info">
         <div class="no">{{ String(n + 1).padStart(2, '0') }} / {{ ABOUT_SLIDES.length }}</div>
@@ -102,6 +103,8 @@ const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behav
 .shot { display: block; overflow: hidden; border: 1px solid var(--pk-line); border-radius: 24px; background: var(--pk-glass); box-shadow: 0 30px 70px -36px rgba(100, 87, 170, .45); aspect-ratio: 16 / 10; transition: transform .35s, border-color .35s; }
 button.shot { padding: 0; width: 100%; }
 .shot:hover { transform: translateY(-4px); border-color: rgba(214, 77, 169, .45); }
+.shot-lock { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; width: 100%; height: 100%; background: linear-gradient(135deg, #ffd6ea, #dfe6ff); color: var(--pk-label); font: 500 14px/1.4 var(--pk-mono); text-align: center; }
+.shot-lock .ic-img { width: 72px; height: 72px; }
 .shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .info { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .no { font: 400 12px/1 var(--pk-mono); letter-spacing: .16em; color: var(--pk-label); }

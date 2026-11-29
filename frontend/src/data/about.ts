@@ -6,6 +6,8 @@ export interface AboutSlide {
   to: string
   /** открывается только после входа по токену */
   private?: boolean
+  /** вместо скриншота показывать замок, пока нет входа по токену (на странице видно, что внутри, а показывать это не нужно) */
+  hideShot?: boolean
 }
 
 export const ABOUT_SLIDES: AboutSlide[] = [
@@ -61,6 +63,7 @@ export const ABOUT_SLIDES: AboutSlide[] = [
     text: 'Правила по урокам в виде карточек. Нажми на карточку: откроется объяснение с формулой, таблицей и примерами. Пройденные правила отмечены.',
     to: '/korean/grammar',
     private: true,
+    hideShot: true,
   },
   {
     id: 'cheat',

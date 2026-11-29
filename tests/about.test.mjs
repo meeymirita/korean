@@ -30,6 +30,11 @@ describe('«О платформе»: слайды', () => {
     assert.deepEqual(extra, [], 'лишние картинки: удали или запусти scripts/about-shots.mjs без KEEP')
   })
 
+  test('скриншот можно прятать за замком только у закрытых слайдов (грамматика прячется)', () => {
+    for (const s of ABOUT_SLIDES.filter(x => x.hideShot)) assert.ok(s.private, `${s.id}: hideShot без private`)
+    assert.ok(ABOUT_SLIDES.find(s => s.id === 'grammar')?.hideShot, 'скриншот грамматики должен быть за замком')
+  })
+
   test('имя скриншота выводится из адреса', () => {
     assert.equal(shotName('/'), 'home')
     assert.equal(shotName('/korean/ref/hangul'), 'korean-ref-hangul')
