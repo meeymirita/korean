@@ -15,19 +15,19 @@ describe('«Выражения»', () => {
     expect((w.find('.ex-chk input').element as HTMLInputElement).checked).toBe(true)
     const expected = EXPR_GROUPS.flatMap(g => g.items).filter(x => needMet(x, passed)).length
     expect(w.findAll('.ex-group').length).toBeGreaterThan(20)
-    expect(Number(w.find('.ex-count').text().match(/^(\d+)/)![1])).toBe(expected)
-    expect(w.find('.ex-item.later').exists()).toBe(false)
-    expect(w.find('.ex-count').text()).toContain('откроются позже')
+    expect(Number(w.find('.ex-stat.wide b').text().match(/^(\d+)/)![1])).toBe(expected)
+    expect(w.find('.ex-card.later').exists()).toBe(false)
+    expect(w.find('.ex-stat.wide').text()).toContain('откроются')
     w.unmount()
   })
 
   it('снятая галочка показывает и то, что впереди, с пометкой темы', async () => {
     sessionStorage.clear()
     const w = await open()
-    const before = w.findAll('.ex-item').length
+    const before = w.findAll('.ex-card').length
     await w.find('.ex-chk input').setValue(false)
-    expect(w.findAll('.ex-item').length).toBeGreaterThan(before)
-    const later = w.find('.ex-item.later')
+    expect(w.findAll('.ex-card').length).toBeGreaterThan(before)
+    const later = w.find('.ex-card.later')
     expect(later.exists()).toBe(true)
     expect(later.find('.ex-need').text()).toContain('впереди:')
     w.unmount()
@@ -39,6 +39,7 @@ describe('«Выражения»', () => {
     await w.find('.ex-q').setValue('настроение')
     expect(w.findAll('.ex-group').length).toBe(1)
     expect(w.find('.ex-core').text()).toBe('기분')
+    expect(w.find('.ex-card mark').exists(), 'слово-ядро выделено').toBe(true)
     await w.find('.ex-q').setValue('xyz-нет-такого')
     expect(w.find('.ex-none').exists()).toBe(true)
     w.unmount()
