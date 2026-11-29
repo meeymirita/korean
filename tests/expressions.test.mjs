@@ -34,10 +34,14 @@ describe('«Выражения»', () => {
     }
   })
 
-  test('`need` ссылается на карточки или на ожидаемые темы; открывается, когда пройдены все', () => {
+  test('дополнительные примеры (`more`) требуют непройденной темы и не пустые; `need` ссылается на карточки или ожидаемые темы', () => {
     const ids = new Set(G.map(c => c.id))
     const later = new Set(['myeon', 'jida'])
     for (const { x } of all.filter(a => a.x.need)) for (const id of x.need) assert.ok(ids.has(id) || later.has(id), `неизвестная тема ${id}`)
+    for (const { x } of all.filter(a => a.x.more)) for (const m of x.more) {
+      assert.ok(m.ex[0] && m.ex[1] && m.need.length, `${x.ko}: пустой дополнительный пример`)
+      for (const id of m.need) assert.ok(ids.has(id) || later.has(id), `неизвестная тема ${id}`)
+    }
     const passedNone = new Set()
     assert.ok(all.some(({ x }) => !needMet(x, passedNone)), 'есть то, что откроется позже')
     const every = new Set(['next_go', 'aseo', 'next_mot', 'ege', 'jima_seyo', 'nun', 'myeon', 'jida'])

@@ -122,6 +122,10 @@ const jump = (ko: string) => {
             <p class="ko"><template v-for="(p, k) in parts(x.ex[0], g.ko)" :key="k"><mark v-if="p.hit">{{ p.t }}</mark><template v-else>{{ p.t }}</template></template></p>
             <p class="ex-ru">{{ x.ex[1] }}</p>
           </div>
+          <div v-for="m in (x.more ?? []).filter(m => m.need.every(id => passed.has(id)))" :key="m.ex[0]" class="ex-sample more">
+            <p class="ko"><template v-for="(p, k) in parts(m.ex[0], g.ko)" :key="k"><mark v-if="p.hit">{{ p.t }}</mark><template v-else>{{ p.t }}</template></template></p>
+            <p class="ex-ru">{{ m.ex[1] }}</p>
+          </div>
           <small v-if="!needMet(x, passed)" class="ex-need" title="Откроется, когда эта тема будет пройдена">впереди: {{ needNames(x) }}</small>
         </article>
       </div>
@@ -175,6 +179,7 @@ const jump = (ko: string) => {
 .expr-page .ex-mean { margin: 0; font-size: 14.5px; font-weight: 600; }
 .expr-page .ex-sample { margin-top: auto; padding: 9px 11px; border-radius: 10px; background: rgba(150, 130, 230, .08); }
 .expr-page .ex-sample p { margin: 0; }
+.expr-page .ex-sample.more { margin-top: 0; background: rgba(214, 77, 169, .06); }
 .expr-page .ex-sample .ko { font-size: 15.5px; line-height: 1.4; }
 .expr-page .ex-ru { margin-top: 3px !important; font-size: 13.5px; color: var(--muted); }
 .expr-page .ex-need { align-self: flex-start; padding: 1px 9px; font-size: 11.5px; font-weight: 600; color: var(--muted); border: 1px dashed var(--line); border-radius: 99px; }
