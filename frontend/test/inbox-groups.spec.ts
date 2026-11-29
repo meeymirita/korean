@@ -58,6 +58,17 @@ describe('«Входящие»: группы по месяцам и неделя
     expect(w.findAll('.ig-month')[1]!.find('.ig-count').text()).toBe('1')
   })
 
+  it('в названиях вкладок только новое: 3 слова из 4, разобранное не считается', async () => {
+    const w = await open()
+    const chips = w.findAll('.ib-tabs .chip').map(c => c.text())
+    expect(chips[0]).toBe('Слова · 3')
+    expect(chips[1]).toBe('Предложения')
+    expect(chips[2]).toBe('Материалы')
+    await w.findAll('.ig-week')[0]!.find('.ig-btn').trigger('click')
+    await flushPromises()
+    expect(w.findAll('.ib-tabs .chip')[0]!.text()).toBe('Слова · 1')
+  })
+
   it('неделю и месяц можно раскрыть и свернуть', async () => {
     const w = await open()
     await w.findAll('.ig-week')[1]!.find('.ig-toggle').trigger('click')

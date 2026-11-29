@@ -104,6 +104,10 @@ onMounted(() => tab.value === 'learning' && loadLearning())
 const sentences = computed(() =>
   mats.batches.flatMap(b => b.items.flatMap((it, index) => (it.type === 'sentence' ? [{ ko: it.ko, ru: it.ru, topic: it.topic, source: b.source, created: b.created, batch: b.id, index, done: it.done === true }] : []))),
 )
+/** В названиях вкладок только новое: разобранное в число не входит */
+const newWords = computed(() => words.items.filter(w => w.status !== 'done').length)
+const newSentences = computed(() => sentences.value.filter(s => !s.done).length)
+const newBatches = computed(() => mats.batches.filter(b => b.status !== 'done').length)
 /** отметка «разобрано» у слова и у предложения: хранится на сервере, Claude видит её через API */
 async function toggleWord(w: { id: string; status?: 'new' | 'done' }) {
   try {
@@ -220,9 +224,9 @@ const claudeAsk = computed(
     </div>
 
     <div class="ib-tabs" role="tablist">
-      <button type="button" class="chip" :class="{ on: tab === 'words' }" role="tab" :aria-selected="tab === 'words'" @click="tab = 'words'">Слова · {{ words.items.length }}</button>
-      <button type="button" class="chip" :class="{ on: tab === 'sentences' }" role="tab" :aria-selected="tab === 'sentences'" @click="tab = 'sentences'">Предложения · {{ sentences.length }}</button>
-      <button type="button" class="chip" :class="{ on: tab === 'materials' }" role="tab" :aria-selected="tab === 'materials'" @click="tab = 'materials'">Материалы · {{ mats.batches.length }}</button>
+      <button type="button" class="chip" :class="{ on: tab === 'words' }" role="tab" :aria-selected="tab === 'words'" @click="tab = 'words'">Слова<template v-if="newWords"> · {{ newWords }}</template></button>
+      <button type="button" class="chip" :class="{ on: tab === 'sentences' }" role="tab" :aria-selected="tab === 'sentences'" @click="tab = 'sentences'">Предложения<template v-if="newSentences"> · {{ newSentences }}</template></button>
+      <button type="button" class="chip" :class="{ on: tab === 'materials' }" role="tab" :aria-selected="tab === 'materials'" @click="tab = 'materials'">Материалы<template v-if="newBatches"> · {{ newBatches }}</template></button>
       <button type="button" class="chip" :class="{ on: tab === 'learning' }" role="tab" :aria-selected="tab === 'learning'" @click="openLearning">Что изучено</button>
       <button type="button" class="chip" :class="{ on: tab === 'help' }" role="tab" :aria-selected="tab === 'help'" @click="tab = 'help'">Инструкция</button>
       <button type="button" class="chip" :class="{ on: tab === 'send' }" role="tab" :aria-selected="tab === 'send'" @click="tab = 'send'">Как отправить</button>
