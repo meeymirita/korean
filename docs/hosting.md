@@ -125,3 +125,6 @@ cp /var/sites/korean/docker/caddy/maintenance.html /var/www/maintenance/
 
 ## Яндекс.Диск, Telegram, вход на неделю
 Диск, раздача видео через Caddy, сеанс входа, поломки: `docs/disk-and-telegram.md`. Уведомления в Telegram: `docs/telegram.md`.
+
+## Проверка HTML (2026-11-29)
+Страницы `/dict` и `/ru` проверены валидатором W3C (Nu Html Checker). Исправлено: подсказки `<link rel="prefetch" as=…>` на этих страницах вырезает Nitro-плагин `nitro/plugins/strip-prefetch.ts` (около 200 штук, ~25 КБ разметки; остальные страницы сайта их сохраняют); у вкладок слова есть `role="tabpanel"` (`DictWordView.vue`); блок значений и панель вкладок больше не `article` / `section` без заголовка; уведомления (`ToastHost.vue`) выводятся только в браузере (`TransitionGroup` в SSR писал недопустимый атрибут `name`); ссылка-ловушка `rel="nofollow"` без `noindex`; счётчик Метрики в `noscript` без `/>`. Проверка: `https://validator.w3.org/nu/?doc=<адрес страницы>`.

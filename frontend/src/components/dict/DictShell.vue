@@ -22,7 +22,7 @@ defineProps<{ side?: boolean; sideOpen?: boolean; lock?: boolean }>()
       <aside v-if="side" class="dict-side" :class="{ open: sideOpen }"><slot name="side" /></aside>
       <main class="body"><slot /></main>
       <!-- ловушка для сборщиков: ссылку не видит и не нажимает человек, адрес запрещён в robots.txt (lib/scrapeGuard.ts) -->
-      <a class="trap" href="/dict/full-list" tabindex="-1" aria-hidden="true" rel="nofollow noindex">полный список слов</a>
+      <a class="trap" href="/dict/full-list" tabindex="-1" aria-hidden="true" rel="nofollow">полный список слов</a>
     </div>
     <footer class="src">
       <span>Данные: {{ DICT_SOURCE.title }}, {{ DICT_SOURCE.author }}.</span>

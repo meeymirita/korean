@@ -163,21 +163,21 @@ const ruLinks = computed(() => [...new Set((main.value?.tr ?? []).filter(t => /^
 
       <section class="meanings">
         <h2>Значения слова</h2>
-        <article v-for="e in entries" :key="e.id" class="entry">
+        <div v-for="e in entries" :key="e.id" class="entry">
           <p v-if="entries.length > 1" class="hom">Слово №{{ e.hom || 1 }} · {{ e.pos }}</p>
           <div v-for="(s, i) in (openAll ? e.senses : e.senses.slice(0, SHOWN))" :key="i" class="sense">
             <p v-if="e.senses.length > 1" class="sn"><span>{{ i + 1 }}</span>Значение {{ i + 1 }}</p>
             <DictSense :sense="s" />
           </div>
           <button v-if="!openAll && e.senses.length > SHOWN" type="button" class="allbtn" @click="openAll = true">Показать все значения ({{ e.senses.length }})</button>
-        </article>
+        </div>
       </section>
 
       <div v-if="TABS.length" class="tabs" role="tablist">
-        <button v-for="t in TABS" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" :class="{ cur: tab === t.id }" @click="setTab(t.id)">{{ t.label }}</button>
+        <button v-for="t in TABS" :key="t.id" type="button" role="tab" :id="`tab-${t.id}`" :aria-controls="`panel-${t.id}`" :aria-selected="tab === t.id" :class="{ cur: tab === t.id }" @click="setTab(t.id)">{{ t.label }}</button>
       </div>
 
-      <section v-if="TABS.length" class="panel">
+      <div v-if="TABS.length" :id="`panel-${tab}`" class="panel" role="tabpanel" :aria-labelledby="`tab-${tab}`">
         <!-- формы -->
         <template v-if="tab === 'forms' && forms">
           <table class="forms">
@@ -215,7 +215,7 @@ const ruLinks = computed(() => [...new Set((main.value?.tr ?? []).filter(t => /^
         <ul v-else-if="tab === 'dial'" class="exlist">
           <li v-for="x in uniq(dialogs)" :key="x"><span lang="ko">{{ x }}</span></li>
         </ul>
-      </section>
+      </div>
 
     </template>
   </DictShell>

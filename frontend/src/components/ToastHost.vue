@@ -33,12 +33,14 @@ const icon = { ok: '✓', info: '✳︎', error: '!' } as const
 
 <template>
   <Teleport to="body">
+    <ClientOnly>
     <TransitionGroup name="tst" tag="div" class="tst" role="status" aria-live="polite">
       <button v-for="t in toast.items" :key="t.id" class="tst-item" :class="t.kind" @click="onClick(t)">
         <span class="ic">{{ t.to ? '★' : icon[t.kind] }}</span>
         <span class="tx">{{ t.text }}<template v-if="t.to"> →</template></span>
       </button>
     </TransitionGroup>
+    </ClientOnly>
   </Teleport>
 </template>
 
