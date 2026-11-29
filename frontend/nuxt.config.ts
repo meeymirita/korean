@@ -102,7 +102,7 @@ export default defineNuxtConfig({
     groups: [{
       userAgent: '*',
       allow: ['/', '/dict', '/ru', '/about', '/history', '/me', '/korean/home', '/api/public/'],
-      disallow: ['/api/', '/game', '/upload', '/korean/', ...priv],
+      disallow: ['/api/', '/game', '/upload', '/korean/', '/dict/full-list', ...priv],
     }],
   },
   sitemap: {

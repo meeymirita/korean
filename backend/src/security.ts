@@ -17,6 +17,8 @@ const num = (name: string, fallback: number) => {
 export const LIMIT_PER_MIN = num('RATE_LIMIT_PER_MIN', 600)
 /** Тяжёлые маршруты (загрузка картинок, создание гостевых токенов) в минуту. */
 export const HEAVY_PER_MIN = num('RATE_HEAVY_PER_MIN', 40)
+/** Запросов в минуту к открытому API словаря (/api/dict/...) с одного адреса: человеку хватает с запасом, сборщику словаря нет. Запросы самого сайта (изнутри) не считаются. */
+export const DICT_PER_MIN = num('RATE_DICT_PER_MIN', 90)
 /** Неверных токенов подряд, после которых адрес блокируется. */
 export const BAD_LIMIT = num('RATE_BAD_LIMIT', 10)
 /** Сколько минут держится блокировка. */
@@ -87,6 +89,7 @@ const PREFIX = 'rl:'
 export class RateLimiter implements OnModuleInit, OnModuleDestroy {
   private readonly all = new Map<string, Bucket>()
   private readonly heavy = new Map<string, Bucket>()
+  private readonly dict = new Map<string, Bucket>()
   private readonly bad = new Map<string, Bad>()
   /** Redis: счётчики неверных токенов и блокировки переживают перезапуск сервера. Без него всё только в памяти. */
   private store?: BadStore
@@ -158,7 +161,7 @@ export class RateLimiter implements OnModuleInit, OnModuleDestroy {
 
   private sweep() {
     const now = Date.now()
-    for (const m of [this.all, this.heavy]) for (const [k, b] of m) if (now - b.start > MINUTE) m.delete(k)
+    for (const m of [this.all, this.heavy, this.dict]) for (const [k, b] of m) if (now - b.start > MINUTE) m.delete(k)
     for (const [k, b] of this.bad) if (b.until < now && now - b.first > LOCK_MIN * MINUTE) this.bad.delete(k)
   }
 
@@ -212,7 +215,8 @@ export class RateLimiter implements OnModuleInit, OnModuleDestroy {
       return void res.status(429).json({ error: 'locked' })
     }
     const heavy = req.method === 'POST' && /^\/api\/(images|guests|music)/.test(req.path)
-    if (!this.hit(this.all, ip, LIMIT_PER_MIN) || (heavy && !this.hit(this.heavy, ip, HEAVY_PER_MIN))) {
+    const dict = req.method === 'GET' && req.path.startsWith('/api/dict/') && !isInternal(req)
+    if (!this.hit(this.all, ip, LIMIT_PER_MIN) || (dict && !this.hit(this.dict, ip, DICT_PER_MIN)) || (heavy && !this.hit(this.heavy, ip, HEAVY_PER_MIN))) {
       res.setHeader('Retry-After', '60')
       return void res.status(429).json({ error: 'too many requests' })
     }

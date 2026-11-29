@@ -21,6 +21,8 @@ defineProps<{ side?: boolean; sideOpen?: boolean; lock?: boolean }>()
     <div class="dict-wrap" :class="{ 'has-side': side, locked: lock }">
       <aside v-if="side" class="dict-side" :class="{ open: sideOpen }"><slot name="side" /></aside>
       <main class="body"><slot /></main>
+      <!-- ловушка для сборщиков: ссылку не видит и не нажимает человек, адрес запрещён в robots.txt (lib/scrapeGuard.ts) -->
+      <a class="trap" href="/dict/full-list" tabindex="-1" aria-hidden="true" rel="nofollow noindex">полный список слов</a>
     </div>
     <footer class="src">
       <span>Данные: {{ DICT_SOURCE.title }}, {{ DICT_SOURCE.author }}.</span>
@@ -43,5 +45,6 @@ defineProps<{ side?: boolean; sideOpen?: boolean; lock?: boolean }>()
   .dict-side.open { display: block; }
 }
 .src { display: flex; flex-direction: column; gap: 2px; width: 100%; margin: 36px auto 0; padding-top: 18px; border-top: 1px solid var(--pk-line); font: 400 12px/1.6 var(--pk-mono); color: var(--pk-label); }
+.trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .src a { text-decoration: underline; text-underline-offset: 2px; }
 </style>

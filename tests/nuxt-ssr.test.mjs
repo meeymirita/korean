@@ -41,7 +41,9 @@ before(async () => {
 }, { timeout: 240_000 })
 after(() => web?.kill())
 
-const get = p => fetch(base + p, { redirect: 'manual' })
+const BROWSER = { 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36', cookie: 'kv=1' }
+// как браузер: защита словаря от сбора (nitro/middleware/scrape-guard.ts) пускает только запросы с настоящим User-Agent и меткой браузера
+const get = (p, headers = BROWSER) => fetch(base + p, { redirect: 'manual', headers })
 const page = async p => (await get(p)).text()
 /** Содержимое <meta name="robots"> (слово noindex встречается и в служебных данных страницы, поэтому смотрим только тег). */
 const robotsMeta = html => html.match(/<meta name="robots" content="([^"]+)"/)?.[1] ?? ''
@@ -192,5 +194,32 @@ describe('Nuxt: robots.txt, sitemap.xml, визитка', () => {
     }
     assert.ok(html.includes('Тестовый ученик'), 'имя из визитки в готовом HTML')
     assert.match(robotsMeta(html), /^index, follow/, 'открытая визитка индексируется')
+  })
+})
+
+describe('Nuxt: защита словаря от сбора', () => {
+  test('браузер пускают, программу для скачивания нет, ответ отказа без подробностей', async () => {
+    const ok = await get('/dict/물', { ...BROWSER, 'x-forwarded-for': '10.1.1.1' })
+    assert.notEqual(ok.status, 429)
+    assert.notEqual(ok.headers.get('x-robots-tag'), 'noindex, nofollow')
+    const tool = await get('/dict/물', { 'user-agent': 'curl/8.4.0', 'x-forwarded-for': '10.1.1.2' })
+    assert.equal(tool.headers.get('x-robots-tag'), 'noindex, nofollow')
+    if (tool.status === 429) assert.ok(!/User-Agent|curl|лимит/i.test(await tool.text()), 'в отказе не должно быть подсказки, чем выдал себя сборщик')
+  })
+
+  test('ловушка из robots.txt: после захода адрес получает подмену, а настоящий браузер с другого адреса нет', async () => {
+    assert.ok((await page('/robots.txt')).includes('Disallow: /dict/full-list'))
+    await get('/dict/full-list', { ...BROWSER, 'x-forwarded-for': '10.2.2.2' })
+    const after = await get('/dict/물', { ...BROWSER, 'x-forwarded-for': '10.2.2.2' })
+    assert.equal(after.headers.get('x-robots-tag'), 'noindex, nofollow')
+    const other = await get('/dict/물', { ...BROWSER, 'x-forwarded-for': '10.3.3.3' })
+    assert.notEqual(other.headers.get('x-robots-tag'), 'noindex, nofollow')
+  })
+
+  test('ссылка-ловушка есть в HTML словаря, а страницы без слов (подборки, указатель) не подменяются', async () => {
+    const html = await page('/dict')
+    assert.ok(html.includes('href="/dict/full-list"') && html.includes('aria-hidden="true"'))
+    const r = await get('/dict/podborki', { 'user-agent': 'curl/8.4.0', 'x-forwarded-for': '10.4.4.4' })
+    assert.notEqual(r.status, 429)
   })
 })
