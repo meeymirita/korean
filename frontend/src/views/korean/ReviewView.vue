@@ -301,7 +301,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
 <style>
 /* ===== Повторение: Юна и стопка карточек (двигай здесь) ===== */
-.review-page .rv-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.review-page .rv-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 14px; }
 .review-page .rv-face.has-pic { display: grid; grid-template-columns: minmax(0, 1fr) clamp(170px, 34%, 300px); align-items: center; column-gap: 20px; }
 .review-page .rv-txt { min-width: 0; }
 .review-page .rv-pic { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 18px; }
