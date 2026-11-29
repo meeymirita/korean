@@ -129,6 +129,8 @@ export default defineNuxtConfig({
 
   nitro: {
     preset: 'node-server',
+    // words.json лежит не в public/ (статика идёт мимо middleware и лимит выгрузок не сработал бы), а в серверных ресурсах: маршрут nitro/routes/words.json.get.ts
+    serverAssets: [{ baseName: 'words', dir: './src/nitro/assets' }],
     devProxy: { '/api': { target: `${API}/api`, changeOrigin: true } },
     prerender: { crawlLinks: false, routes: STATIC },
     // compressPublicAssets не включать: готовые страницы (/about, /history) пошли бы сжатыми файлами, а плагин CSP (nitro/plugins/csp.ts) читает тело как текст и не нашёл бы в нём скриптов для хэшей

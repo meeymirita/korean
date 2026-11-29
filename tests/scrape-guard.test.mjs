@@ -91,3 +91,15 @@ describe('защита словаря от сбора', () => {
     assert.equal(g.state.size, 0)
   })
 })
+
+describe('ограничение крупных выгрузок', () => {
+  test('/words.json: сверх лимита за окно отказ, в новом окне снова можно, адреса считаются отдельно', async () => {
+    const { BulkLimit } = await load('/src/lib/scrapeGuard.ts')
+    let t = 0
+    const b = new BulkLimit(3, 3600_000, () => t)
+    assert.deepEqual([1, 2, 3, 4].map(() => b.check('1.1.1.1')), [true, true, true, false])
+    assert.equal(b.check('2.2.2.2'), true)
+    t += 3600_001
+    assert.equal(b.check('1.1.1.1'), true)
+  })
+})

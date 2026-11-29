@@ -124,6 +124,22 @@ export class ScrapeGuard {
   }
 }
 
+/** Счётчик выгрузок за окно с одного адреса (для больших открытых файлов вроде /words.json): `check` возвращает false, когда выгрузок стало больше лимита. */
+export class BulkLimit {
+  private readonly hits = new Map<string, { start: number; n: number }>()
+  constructor(private readonly limit: number, private readonly windowMs: number, private readonly now: () => number = Date.now) {}
+  check(ip: string): boolean {
+    const t = this.now()
+    let h = this.hits.get(ip)
+    if (!h || t - h.start >= this.windowMs) {
+      if (this.hits.size > 5000) this.hits.clear()
+      h = { start: t, n: 0 }
+      this.hits.set(ip, h)
+    }
+    return ++h.n <= this.limit
+  }
+}
+
 /** Простой хеш строки (FNV-1a): из него выбирается слово для подмены, одно и то же для одного адреса и страницы, чтобы повторный запрос не выдавал подмену разными ответами. */
 export const hash = (s: string) => {
   let h = 0x811c9dc5

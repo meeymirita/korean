@@ -2,12 +2,13 @@ import { BadRequestException, Body, Controller, Get, Header, HttpCode, NotFoundE
 import type { Request } from 'express'
 import { Owner, Public } from '../auth/auth.js'
 import { isInternal } from '../security.js'
+import { DictGuard } from './dict.guard.service.js'
 import { DictService } from './dict.service.js'
 import { DictVisits } from './dict.visits.service.js'
 
 @Controller('dict')
 export class DictController {
-  constructor(private readonly dict: DictService, private readonly visits: DictVisits) {}
+  constructor(private readonly dict: DictService, private readonly visits: DictVisits, private readonly guard: DictGuard) {}
 
   /** Открытый поиск по большому словарю (корейский, русский, спряжённые формы). */
   @Public()
@@ -110,6 +111,23 @@ export class DictController {
   async visit(@Req() req: Request, @Body() body: { path?: unknown; ua?: unknown; ref?: unknown }) {
     if (!isInternal(req)) throw new NotFoundException()
     await this.visits.record(body ?? {}).catch(() => false)
+  }
+
+  /** Срабатывание защиты от сбора: зовёт только серверная часть сайта из внутренней сети (nitro/middleware/scrape-guard.ts), снаружи 404. Ошибки не ломают страницу: ответ 204. */
+  @Public()
+  @HttpCode(204)
+  @Post('guard')
+  async guardEvent(@Req() req: Request, @Body() body: { kind?: unknown; ip?: unknown; path?: unknown; ua?: unknown }) {
+    if (!isInternal(req)) throw new NotFoundException()
+    await this.guard.record(body ?? {}).catch(() => false)
+  }
+
+  /** Итоги защиты от сбора за последние дни (по умолчанию 7): срабатывания по видам, число адресов, последние события. Только владелец. */
+  @Owner()
+  @Get('guard')
+  guardSummary(@Query('days') days = '7') {
+    if (!/^\d{1,3}$/.test(days)) throw new BadRequestException({ error: 'неверное число дней' })
+    return this.guard.summary(Number(days))
   }
 
   /** Итоги заходов за период (по умолчанию 30 дней): люди и роботы, по дням, страницы, источники. Только владелец. */

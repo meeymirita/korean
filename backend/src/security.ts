@@ -19,6 +19,10 @@ export const LIMIT_PER_MIN = num('RATE_LIMIT_PER_MIN', 600)
 export const HEAVY_PER_MIN = num('RATE_HEAVY_PER_MIN', 40)
 /** Запросов в минуту к открытому API словаря (/api/dict/...) с одного адреса: человеку хватает с запасом, сборщику словаря нет. Запросы самого сайта (изнутри) не считаются. */
 export const DICT_PER_MIN = num('RATE_DICT_PER_MIN', 90)
+/** Запросов в минуту от самого сайта (серверная часть Nuxt ходит в API с одного внутреннего адреса за всех посетителей): во столько раз больше обычного лимита. */
+export const INTERNAL_FACTOR = num('RATE_INTERNAL_FACTOR', 10)
+/** Крупные открытые выгрузки (/api/public/grammar, /sentences) в час с одного адреса: человеку и приложению Claude хватает с запасом, сборщику повторять незачем. */
+export const BULK_PER_HOUR = num('RATE_BULK_PER_HOUR', 20)
 /** Неверных токенов подряд, после которых адрес блокируется. */
 export const BAD_LIMIT = num('RATE_BAD_LIMIT', 10)
 /** Сколько минут держится блокировка. */
@@ -28,6 +32,7 @@ export const RESPONSE_TIMEOUT = 30_000
 export const UPLOAD_TIMEOUT = 180_000
 
 const MINUTE = 60_000
+const HOUR = 60 * MINUTE
 const MAX_TRACKED = 20_000
 
 interface Bucket {
@@ -90,6 +95,9 @@ export class RateLimiter implements OnModuleInit, OnModuleDestroy {
   private readonly all = new Map<string, Bucket>()
   private readonly heavy = new Map<string, Bucket>()
   private readonly dict = new Map<string, Bucket>()
+  private readonly bulk = new Map<string, Bucket>()
+  /** Когда последний раз предупредили, что запросы самого сайта подбираются к лимиту. */
+  private warnedAt = 0
   private readonly bad = new Map<string, Bad>()
   /** Redis: счётчики неверных токенов и блокировки переживают перезапуск сервера. Без него всё только в памяти. */
   private store?: BadStore
@@ -162,18 +170,25 @@ export class RateLimiter implements OnModuleInit, OnModuleDestroy {
   private sweep() {
     const now = Date.now()
     for (const m of [this.all, this.heavy, this.dict]) for (const [k, b] of m) if (now - b.start > MINUTE) m.delete(k)
+    for (const [k, b] of this.bulk) if (now - b.start > HOUR) this.bulk.delete(k)
     for (const [k, b] of this.bad) if (b.until < now && now - b.first > LOCK_MIN * MINUTE) this.bad.delete(k)
   }
 
-  private hit(map: Map<string, Bucket>, ip: string, limit: number): boolean {
+  private hit(map: Map<string, Bucket>, ip: string, limit: number, window = MINUTE): boolean {
     const now = Date.now()
     let b = map.get(ip)
-    if (!b || now - b.start >= MINUTE) {
+    if (!b || now - b.start >= window) {
       if (map.size >= MAX_TRACKED) map.clear() // защита самой памяти: при потопе адресов начинаем заново
       b = { start: now, n: 0 }
       map.set(ip, b)
     }
-    return ++b.n <= limit
+    const n = ++b.n
+    // запросы самого сайта идут за всех посетителей сразу: при подходе к лимиту предупреждаем в журнале раз в 10 минут, пока лимит не стал узким местом
+    if (limit > LIMIT_PER_MIN && n === Math.floor(limit * 0.8) && Date.now() - this.warnedAt > 10 * MINUTE) {
+      this.warnedAt = Date.now()
+      logWarn(`Лимит запросов от самого сайта: уже ${n} из ${limit} за минуту (RATE_INTERNAL_FACTOR); посетителей стало много или кто-то перебирает страницы`)
+    }
+    return n <= limit
   }
 
   /** Осталось секунд блокировки адреса (0 — не заблокирован); неверный вход и неверное подтверждение считаются отдельно, блокирует любое. */
@@ -216,7 +231,9 @@ export class RateLimiter implements OnModuleInit, OnModuleDestroy {
     }
     const heavy = req.method === 'POST' && /^\/api\/(images|guests|music)/.test(req.path)
     const dict = req.method === 'GET' && req.path.startsWith('/api/dict/') && !isInternal(req)
-    if (!this.hit(this.all, ip, LIMIT_PER_MIN) || (dict && !this.hit(this.dict, ip, DICT_PER_MIN)) || (heavy && !this.hit(this.heavy, ip, HEAVY_PER_MIN))) {
+    const internal = isInternal(req)
+    const bulk = req.method === 'GET' && !internal && /^\/api\/public\/(grammar|sentences)\/?$/.test(req.path)
+    if (!this.hit(this.all, ip, internal ? LIMIT_PER_MIN * INTERNAL_FACTOR : LIMIT_PER_MIN) || (bulk && !this.hit(this.bulk, ip, BULK_PER_HOUR, HOUR)) || (dict && !this.hit(this.dict, ip, DICT_PER_MIN)) || (heavy && !this.hit(this.heavy, ip, HEAVY_PER_MIN))) {
       res.setHeader('Retry-After', '60')
       return void res.status(429).json({ error: 'too many requests' })
     }

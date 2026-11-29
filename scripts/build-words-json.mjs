@@ -1,12 +1,12 @@
 // @ts-check
-// Публичный словарь для сверки на дубли: frontend/public/words.json (https://korean.meeymirita.ru/words.json).
+// Публичный словарь для сверки на дубли: frontend/src/nitro/assets/words.json, отдаёт маршрут nitro/routes/words.json.get.ts (https://korean.meeymirita.ru/words.json).
 // Только слова: никаких токенов, прогресса и данных пользователей. Запуск: node scripts/build-words-json.mjs
 // (после изменения словаря или переводов). Тест tests/words-json.test.mjs следит, что файл не отстал.
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { close, load } from '../tests/_load.mjs'
 
-export const OUT = fileURLToPath(new URL('../frontend/public/words.json', import.meta.url))
+export const OUT = fileURLToPath(new URL('../frontend/src/nitro/assets/words.json', import.meta.url))
 
 /** @typedef {{ n: number; k: string; r: string; t: string; s: string }} RawWord слово словаря сайта (dictionary.ts) */
 

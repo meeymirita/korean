@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { errText, fetchT } from '@/lib/http'
 import { useProgressStore } from '@/stores/progress'
-import type { OpsLogsReply, OpsServiceState, OpsServicesReply } from '@/types/ops'
+import type { GuardSummary, OpsLogsReply, OpsServiceState, OpsServicesReply } from '@/types/ops'
 import { searchDocuments } from '@/data/korean/search'
 import type { SearchServiceStatus } from '@/types/search'
 import UiSelect from '@/components/ui/UiSelect.vue'
@@ -21,6 +21,8 @@ const searchState = ref<SearchServiceStatus | null>(null)
 const privateIndexing = ref(false)
 const privateIndexMessage = ref('')
 const reporting = ref(false)
+const guard = ref<GuardSummary | null>(null)
+const GUARD_NAMES: Record<keyof GuardSummary['kinds'], string> = { decoy: 'получили подмену слова', trap: 'зашли в ловушку', block: 'получили отказ (слишком часто)', bulk: 'качали /words.json слишком часто' }
 const reportMessage = ref('')
 let timer: ReturnType<typeof setInterval> | undefined
 
@@ -61,7 +63,18 @@ async function refresh() {
   await loadServices()
   await loadLogs()
   await loadSearchStatus()
+  await loadGuard()
   refreshing.value = false
+}
+
+/** Защита словаря от сбора: сколько адресов за неделю получили подмену, отказ или попали в ловушку. */
+async function loadGuard() {
+  try {
+    const response = await fetchT('/api/dict/guard?days=7', { headers: headers() })
+    guard.value = response.ok ? await response.json() as GuardSummary : null
+  } catch {
+    guard.value = null
+  }
 }
 
 async function loadSearchStatus() {
@@ -173,6 +186,19 @@ onBeforeUnmount(() => clearInterval(timer))
 
     <div v-if="state" class="ops-meta muted">
       Проект: <b>{{ state.project }}</b> · проверено {{ time(state.checkedAt) }}
+    </div>
+    <div v-if="guard" class="ops-search-index">
+      <div>
+        <b>Защита словаря от сбора: за {{ guard.days }} дней</b>
+        <p v-for="(name, kind) in GUARD_NAMES" :key="kind" class="muted">
+          {{ name }}: <b>{{ guard.kinds[kind].addresses }}</b> адресов ({{ guard.kinds[kind].events }} раз)
+        </p>
+        <p v-if="!guard.recent.length" class="muted">Срабатываний не было: сборщики не приходили или защита им не мешала.</p>
+        <details v-else>
+          <summary class="muted">Последние срабатывания</summary>
+          <p v-for="r in guard.recent" :key="r.t + r.info" class="muted">{{ new Date(r.t).toLocaleString('ru-RU') }} · {{ r.type.replace('scrape_', '') }} · {{ r.info }}</p>
+        </details>
+      </div>
     </div>
     <div class="ops-search-index">
       <div>

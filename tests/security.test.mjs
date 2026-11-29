@@ -37,11 +37,30 @@ describe('сервер: защита', () => {
   })
 
   test('слишком частые запросы получают 429, потом лимит снимается со следующей минутой', async () => {
-    const s = await start({ env: { RATE_LIMIT_PER_MIN: '15' } })
+    const s = await start({ env: { RATE_LIMIT_PER_MIN: '15', RATE_INTERNAL_FACTOR: '1' } })
     const codes = []
     for (let i = 0; i < 20; i++) codes.push((await s.call('GET', '/api/health')).status)
     assert.equal(codes.filter(c => c === 200).length, 15)
     assert.equal(codes.filter(c => c === 429).length, 5)
+  })
+
+  test('запросы самого сайта (изнутри, без заголовков прокси) идут по лимиту в несколько раз выше, посетители по обычному', async () => {
+    const s = await start({ env: { RATE_LIMIT_PER_MIN: '5', RATE_INTERNAL_FACTOR: '4' } })
+    const inside = []
+    for (let i = 0; i < 25; i++) inside.push((await s.call('GET', '/api/health')).status)
+    assert.equal(inside.filter(c => c === 200).length, 20, 'внутренний лимит 5 × 4')
+    const visitor = []
+    for (let i = 0; i < 8; i++) visitor.push((await s.call('GET', '/api/health', undefined, undefined, { 'x-forwarded-for': '203.0.113.9' })).status)
+    assert.equal(visitor.filter(c => c === 200).length, 5, 'посетитель через Caddy: обычный лимит')
+  })
+
+  test('крупные открытые выгрузки (грамматика, предложения) ограничены по часам, остальное открытое нет', async () => {
+    const s = await start({ env: { RATE_BULK_PER_HOUR: '3' } })
+    const visitor = { 'x-forwarded-for': '203.0.113.10' }
+    const codes = []
+    for (let i = 0; i < 6; i++) codes.push((await s.call('GET', '/api/public/sentences', undefined, undefined, visitor)).status)
+    assert.equal(codes.filter(c => c === 429).length, 3)
+    assert.notEqual((await s.call('GET', '/api/public/rules', undefined, undefined, visitor)).status, 429, 'правила в выгрузки не входят')
   })
 
   test('загрузки и создание гостей ограничены строже обычных запросов', async () => {

@@ -24,3 +24,10 @@ export interface OpsLogsReply {
   tail: number
   logs: string
 }
+
+/** Итоги защиты словаря от сбора за несколько дней (`GET /api/dict/guard`). */
+export interface GuardSummary {
+  days: number
+  kinds: Record<'decoy' | 'trap' | 'block' | 'bulk', { events: number; addresses: number }>
+  recent: { t: number; type: string; info: string }[]
+}

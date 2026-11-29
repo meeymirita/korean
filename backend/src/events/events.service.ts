@@ -11,6 +11,8 @@ const SECURITY: Record<string, { title: string; topic: 'alert' | 'login'; ip?: b
   '2fa_bad_code': { title: 'Неверный код второго шага', topic: 'alert', ip: true },
   code_bad: { title: 'Неверный код входа', topic: 'alert', ip: true },
   ip_locked: { title: 'Адрес заблокирован после неверных попыток', topic: 'alert', ip: true, every: 3_600_000 },
+  scrape_trap: { title: 'Сборщик словаря попал в ловушку', topic: 'alert', ip: true, every: 3_600_000 },
+  scrape_block: { title: 'Сборщик словаря получил отказ: слишком частые запросы', topic: 'alert', ip: true, every: 3_600_000 },
   '2fa_login': { title: 'Вход выполнен (токен и код)', topic: 'login' },
   code_login: { title: 'Вход выполнен по коду', topic: 'login' },
 }
