@@ -50,6 +50,21 @@ describe('сервер: гостевые токены', () => {
     assert.ok(list.every(x => !('token' in x) && !('hash' in x)))
   })
 
+  test('токен с выбранными страницами: список в ответе, в списке токенов и в заголовке X-Guest-Pages; без списка открыто всё', async () => {
+    const g = await create({ hours: 1, label: 'Часть', pages: ['grammar', 'game', 'grammar', 'ref'] })
+    assert.deepEqual(g.pages, ['game', 'grammar', 'ref'], 'без повторов, по алфавиту')
+    const res = await s.call('GET', '/api/notes', g.token)
+    assert.equal(res.headers.get('x-guest-pages'), 'game,grammar,ref')
+    const list = await (await s.call('GET', '/api/guests', OWNER)).json()
+    assert.deepEqual(list.find(x => x.id === g.id).pages, ['game', 'grammar', 'ref'])
+    const all = await create({ hours: 1 })
+    assert.deepEqual(all.pages, [])
+    assert.equal((await s.call('GET', '/api/notes', all.token)).headers.get('x-guest-pages'), null)
+    for (const pages of ['grammar', [1], ['Grammar'], ['a b'], ['x'.repeat(31)], Array.from({ length: 81 }, (_, i) => 'p' + i)]) {
+      assert.equal((await s.call('POST', '/api/guests', OWNER, { hours: 1, pages })).status, 400, JSON.stringify(pages).slice(0, 40))
+    }
+  })
+
   test('гость заходит: роль, срок в заголовках, заметок владельца не видит', async () => {
     await s.call('PUT', '/api/notes', OWNER, { v: 1, updated: 5, notes: [{ id: 'a', title: 'Тайна', text: 'x', created: 1, updated: 1 }] })
     const g = await create()

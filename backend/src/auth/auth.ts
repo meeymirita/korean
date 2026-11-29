@@ -2,7 +2,7 @@
 import { createParamDecorator, ExecutionContext, SetMetadata } from '@nestjs/common'
 
 /** pending: токен владельца верный, но защита требует ещё код из письма: доступны только шаги входа. */
-export type Who = { role: 'owner'; pending?: true } | { role: 'guest'; id: string; expires: number }
+export type Who = { role: 'owner'; pending?: true } | { role: 'guest'; id: string; expires: number; pages: string[] }
 
 /** Открытый маршрут (без токена), например /api/health. */
 export const PUBLIC = 'public'

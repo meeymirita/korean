@@ -4,6 +4,7 @@ import { errText } from '@/lib/http'
 import { useToastStore } from '@/stores/toast'
 import { askConfirm, askTokenDo } from '@/composables/useConfirm'
 import { useProgressStore, type GuestToken } from '@/stores/progress'
+import { GUEST_PAGES, GUEST_PRESETS } from '@/data/korean/guestPages'
 
 const progress = useProgressStore()
 const toast = useToastStore()
@@ -11,6 +12,19 @@ const toast = useToastStore()
 const DURATIONS: [number, string][] = [[1, '1 час'], [3, '3 часа'], [24, '1 день'], [168, '7 дней']]
 const hours = ref(24)
 const label = ref('')
+/** Какие страницы откроются гостю: по умолчанию все. */
+const picked = ref(new Set(GUEST_PAGES.map(p => p.id)))
+const allPicked = computed(() => picked.value.size === GUEST_PAGES.length)
+function toggle(id: string) {
+  const next = new Set(picked.value)
+  if (!next.delete(id)) next.add(id)
+  picked.value = next
+}
+function preset(ids: string[]) {
+  picked.value = new Set(ids)
+}
+/** Пустой список для сервера значит «открыто всё»: когда отмечены все страницы, его не посылаем. */
+const pagesToSend = () => (allPicked.value ? [] : GUEST_PAGES.map(p => p.id).filter(id => picked.value.has(id)))
 const busy = ref(false)
 const error = ref('')
 const created = ref<(GuestToken & { token: string }) | null>(null)
@@ -34,15 +48,19 @@ async function create() {
   // а ошибка («неверный токен») показывается в самом окне
   error.value = ''
   copied.value = false
+  if (!picked.value.size) {
+    error.value = 'Отметьте хотя бы одну страницу.'
+    return
+  }
   busy.value = true
   const done = await askTokenDo(
     {
       title: 'Создать гостевой доступ?',
-      text: `Гость получит доступ на ${DURATIONS.find(d => d[0] === hours.value)?.[1] ?? 'выбранный срок'}. Введите свой токен, чтобы подтвердить.`,
+      text: `Гость получит доступ на ${DURATIONS.find(d => d[0] === hours.value)?.[1] ?? 'выбранный срок'}, страниц: ${allPicked.value ? 'все' : picked.value.size}. Введите свой токен, чтобы подтвердить.`,
       ok: 'Создать',
     },
     async token => {
-      created.value = await progress.createGuest(hours.value, label.value, token)
+      created.value = await progress.createGuest(hours.value, label.value, token, pagesToSend())
     },
   )
   busy.value = false
@@ -97,12 +115,27 @@ onBeforeUnmount(() => clearInterval(tick))
   <div class="st-block">
     <h3>Гостевой доступ</h3>
     <p>
-      Временный токен для тех, кто хочет попробовать: гость открывает всё (игру, тренажёры, кабинет), но у него ничего не сохраняется,
+      Временный токен для тех, кто хочет попробовать: гость открывает только отмеченные ниже страницы, но у него ничего не сохраняется,
       ни на сервере, ни в браузере, а ваш прогресс ему не виден. Когда срок выйдет, доступ закроется сам.
     </p>
 
     <div class="st-chips">
       <button v-for="[h, name] in DURATIONS" :key="h" class="chip" :class="{ on: hours === h }" @click="hours = h">{{ name }}</button>
+    </div>
+    <div class="gu-pages">
+      <div class="gu-pages-head">
+        <b>Какие страницы открыть ({{ picked.size }} из {{ GUEST_PAGES.length }})</b>
+        <span class="gu-presets">
+          <button v-for="p in GUEST_PRESETS" :key="p.name" type="button" class="chip" @click="preset(p.ids)">{{ p.name }}</button>
+        </span>
+      </div>
+      <div class="gu-grid">
+        <label v-for="p in GUEST_PAGES" :key="p.id" class="gu-page" :class="{ on: picked.has(p.id) }" :title="p.hint">
+          <input type="checkbox" :checked="picked.has(p.id)" @change="toggle(p.id)" />
+          <span>{{ p.title }}</span>
+        </label>
+      </div>
+      <small>Открытые всем страницы (главная раздела, большой словарь, история, «О платформе») доступны гостю всегда. Личные разделы владельца (помощник, отчёт, экзамены, сервисы) гостю закрыты в любом случае.</small>
     </div>
     <form class="pg-form" @submit.prevent="create">
       <input v-model="label" maxlength="40" placeholder="Для кого (необязательно)" aria-label="Для кого" />
@@ -122,7 +155,7 @@ onBeforeUnmount(() => clearInterval(tick))
 
     <ul v-if="list.length" class="gu-list">
       <li v-for="g in list" :key="g.id">
-        <span>{{ g.label || 'Без имени' }} <small>· осталось {{ left(g.expires) }}</small></span>
+        <span>{{ g.label || 'Без имени' }} <small>· {{ g.pages.length ? `страниц: ${g.pages.length}` : 'все страницы' }} · осталось {{ left(g.expires) }}</small></span>
         <button class="plain danger" @click="revoke(g)">Отозвать</button>
       </li>
     </ul>
@@ -132,6 +165,14 @@ onBeforeUnmount(() => clearInterval(tick))
 </template>
 
 <style>
+.gu-pages { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.gu-pages-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.gu-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.gu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.gu-page { display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; user-select: none; }
+.gu-page.on { border-color: var(--gold); background: rgba(214, 77, 169, .08); }
+.gu-page input { accent-color: var(--gold); }
+.gu-pages small { color: var(--muted); }
 .gu-new { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding: 14px 16px; border: 1px dashed var(--gold); border-radius: 12px; }
 .gu-new code { padding: 10px 12px; font-size: 16px; word-break: break-all; user-select: all; background: var(--bg); border-radius: 8px; }
 .gu-new small { color: var(--muted); }

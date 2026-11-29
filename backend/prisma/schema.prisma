@@ -55,6 +55,8 @@ model Guest {
   label   String @default("")
   created BigInt
   expires BigInt
+  /// id открытых страниц через запятую; пусто: открыто всё
+  pages   String @default("")
   @@index([hash], map: "guests_hash")
   @@map("guests")
 }

@@ -6,6 +6,8 @@ import { close, load, stubLocalStorage } from './_load.mjs'
 
 const ls = stubLocalStorage()
 const { useProgressStore } = await load('/src/stores/progress.ts')
+const { GUEST_PAGES, GUEST_PRESETS, guestAllowed, guestPageId } = await load('/src/data/korean/guestPages.ts')
+const { sections } = await load('/src/data/korean/sections.ts')
 after(close)
 
 const realFetch = globalThis.fetch
@@ -173,5 +175,56 @@ describe('гостевой режим: ничего не сохраняется'
     globalThis.fetch = async (url, opt) => ((sent = opt.headers), reply(200, { id: 'g', token: 'T', label: '', created: 1, expires: 2 })())
     await store.createGuest(1, 'Лера', 'my-token')
     assert.equal(sent['X-Confirm-Token'], 'my-token')
+  })
+})
+
+describe('гость: открыты только выбранные страницы', () => {
+  test('заголовок X-Guest-Pages попадает в стор, запоминается и пропадает после выхода', async () => {
+    globalThis.fetch = reply(200, {}, { 'X-Role': 'guest', 'X-Guest-Expires': String(Date.now() + 3600_000), 'X-Guest-Pages': 'grammar,game' })
+    assert.equal(await store.connect('гость'), true)
+    assert.deepEqual([...store.guestPages], ['grammar', 'game'])
+    assert.equal(ls.get('progress_guest_pages'), 'grammar,game')
+    store.disconnect()
+    assert.deepEqual([...store.guestPages], [])
+    assert.equal(ls.get('progress_guest_pages') ?? null, null)
+  })
+
+  test('без заголовка открыто всё', async () => {
+    globalThis.fetch = reply(200, {}, { 'X-Role': 'guest', 'X-Guest-Expires': String(Date.now() + 3600_000) })
+    await store.connect('гость')
+    assert.deepEqual([...store.guestPages], [])
+  })
+
+  test('адрес → страница списка: вкладки справочника идут за «Справочником», игры за режимом', () => {
+    assert.equal(guestPageId('/korean/grammar'), 'grammar')
+    assert.equal(guestPageId('/korean/ref/cheat'), 'ref')
+    assert.equal(guestPageId('/korean/ref'), 'ref')
+    assert.equal(guestPageId('/game/home', { game: 'quick' }), 'quick')
+    assert.equal(guestPageId('/game/home', { game: 'match' }), 'trainers')
+    assert.equal(guestPageId('/game/home', {}), 'game')
+    for (const open of ['/', '/korean/home', '/dict', '/dict/물', '/about', '/history', '/me']) assert.equal(guestPageId(open), null, open)
+  })
+
+  test('пустой список пускает везде, непустой только на отмеченное и на открытые всем страницы', () => {
+    assert.ok(guestAllowed([], '/korean/grammar'))
+    assert.ok(guestAllowed(['grammar'], '/korean/grammar'))
+    assert.ok(!guestAllowed(['grammar'], '/korean/words'))
+    assert.ok(!guestAllowed(['grammar'], '/game/home', { game: 'quick' }))
+    assert.ok(guestAllowed(['quick'], '/game/home', { game: 'quick' }))
+    assert.ok(guestAllowed(['grammar'], '/korean/home'))
+    assert.ok(guestAllowed(['grammar'], '/dict/물'))
+    assert.ok(guestAllowed(['ref'], '/korean/ref/numbers'))
+  })
+
+  test('в списке нет личных страниц владельца и вкладок справочника, а готовые наборы ссылаются только на существующие', () => {
+    const ids = GUEST_PAGES.map(p => p.id)
+    for (const s of sections) {
+      if (s.owner || s.group) assert.ok(!ids.includes(s.id), `${s.id} не должен быть в списке`)
+    }
+    for (const id of ['game', 'grammar', 'words', 'ref', 'cabinet']) assert.ok(ids.includes(id), id)
+    assert.equal(new Set(ids).size, ids.length)
+    assert.deepEqual(GUEST_PRESETS[0].ids, ids)
+    assert.deepEqual(GUEST_PRESETS.at(-1).ids, [])
+    for (const p of GUEST_PRESETS) for (const id of p.ids) assert.ok(ids.includes(id))
   })
 })

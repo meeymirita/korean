@@ -107,6 +107,8 @@ export interface GuestToken {
   label: string
   created: number
   expires: number
+  /** id открытых страниц; пустой список: открыто всё */
+  pages: string[]
 }
 
 const KEY = 'progress_v1'
@@ -118,6 +120,7 @@ const CODE_TOKEN = 'ses'
 /** Когда появился текущий сеанс двухфакторного входа: для напоминания «скоро истечёт» в колокольчике (см. useNotices.ts). */
 const SESSION_CREATED_KEY = 'progress_session_created'
 const ROLE_KEY = 'progress_role'
+const GUEST_PAGES_KEY = 'progress_guest_pages'
 const OUTBOX_KEY = 'progress_outbox'
 /** Через сколько после последнего действия очередь уходит на сервер, и сколько действий за один запрос. */
 const FLUSH_DELAY = 800
@@ -248,6 +251,8 @@ export const useProgressStore = defineStore('progress', () => {
   const role = ref<Role>(stored(ROLE_KEY) === 'guest' ? 'guest' : 'owner')
   if (role.value === 'guest') enableGuestStorage()
   const guestExpires = ref(0)
+  /** Какие страницы открыты гостю (id); пустой список: открыто всё. Приходит заголовком X-Guest-Pages и запоминается, чтобы после обновления страницы меню не мигало лишним. */
+  const guestPages = ref<string[]>(role.value === 'guest' ? stored(GUEST_PAGES_KEY).split(',').filter(Boolean) : [])
   const isGuest = computed(() => role.value === 'guest')
   let expireTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -286,6 +291,7 @@ export const useProgressStore = defineStore('progress', () => {
     const before = unlocked.value
     role.value = read(ROLE_KEY) === 'guest' ? 'guest' : 'owner'
     if (role.value === 'guest') enableGuestStorage()
+    guestPages.value = role.value === 'guest' ? read(GUEST_PAGES_KEY).split(',').filter(Boolean) : []
     data.value = load()
     token.value = read(TOKEN_KEY)
     session.value = read(SESSION_KEY)
@@ -306,6 +312,8 @@ export const useProgressStore = defineStore('progress', () => {
     verified.value = false
     role.value = 'owner'
     guestExpires.value = 0
+    guestPages.value = []
+    write(GUEST_PAGES_KEY, null)
     write(TOKEN_KEY, null)
     write(SESSION_KEY, null)
     write(SESSION_CREATED_KEY, null)
@@ -579,7 +587,7 @@ export const useProgressStore = defineStore('progress', () => {
       needs2fa.value = false
       verified.value = true
       write(VERIFIED_KEY, '1')
-      if (res.headers?.get('X-Role') === 'guest') return enterGuest(Number(res.headers.get('X-Guest-Expires')) || 0)
+      if (res.headers?.get('X-Role') === 'guest') return enterGuest(Number(res.headers.get('X-Guest-Expires')) || 0, (res.headers.get('X-Guest-Pages') ?? '').split(',').filter(Boolean))
       if (role.value === 'guest') leaveGuest()
       if (outbox.value.length) {
         await push()
@@ -618,7 +626,7 @@ export const useProgressStore = defineStore('progress', () => {
   }
 
   /** Гость: чистый прогресс в памяти, ничего не сохраняется и не уходит на сервер; по истечении срока доступ закрывается. */
-  function enterGuest(expires: number) {
+  function enterGuest(expires: number, pages: string[] = []) {
     if (role.value !== 'guest') {
       enableGuestStorage()
       data.value = empty()
@@ -626,6 +634,8 @@ export const useProgressStore = defineStore('progress', () => {
     }
     role.value = 'guest'
     guestExpires.value = expires
+    guestPages.value = pages
+    write(GUEST_PAGES_KEY, pages.join(',') || null)
     write(ROLE_KEY, 'guest')
     sync.value = 'ok'
     syncMessage.value = 'гостевой доступ: ничего не сохраняется'
@@ -639,6 +649,8 @@ export const useProgressStore = defineStore('progress', () => {
     clearTimeout(expireTimer)
     role.value = 'owner'
     guestExpires.value = 0
+    guestPages.value = []
+    write(GUEST_PAGES_KEY, null)
     write(ROLE_KEY, null)
     disableGuestStorage()
     data.value = load()
@@ -716,8 +728,8 @@ export const useProgressStore = defineStore('progress', () => {
     return res.json()
   }
   /** Гостевой токен даёт доступ ко всему, поэтому создаётся только с повторным вводом токена владельца. */
-  const createGuest = (hours: number, label: string, confirm: string) =>
-    guestApi<GuestToken & { token: string }>('POST', '/api/guests', { hours, label }, confirm)
+  const createGuest = (hours: number, label: string, confirm: string, pages: string[] = []) =>
+    guestApi<GuestToken & { token: string }>('POST', '/api/guests', { hours, label, ...(pages.length ? { pages } : {}) }, confirm)
   const listGuests = () => guestApi<GuestToken[]>('GET', '/api/guests')
   const revokeGuest = (id: string) => guestApi<{ ok: true }>('DELETE', `/api/guests/${id}`)
 
@@ -761,6 +773,6 @@ export const useProgressStore = defineStore('progress', () => {
   return {
     data, goal, info, todayOk, isMarked, toggleMark, addMood, goalDone, studyDays, status, record, importXp, setProfile, setSettings, addTime,
     token, bearer, session, sessionCreatedAt, needs2fa, setSession, unlocked, sync, syncMessage, init, restore, takeRestoredLogin, push, connect, connectSession, disconnect, exportJson, importJson, reset, needsConfirm,
-    role, isGuest, guestExpires, createGuest, listGuests, revokeGuest,
+    role, isGuest, guestExpires, guestPages, createGuest, listGuests, revokeGuest,
   }
 })

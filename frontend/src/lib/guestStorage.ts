@@ -3,7 +3,7 @@
  * остаётся в памяти и пропадает вместе со страницей. Настоящее хранилище не трогается: данные владельца на этом
  * устройстве целы. Исключение — ключи входа: по ним гость остаётся в системе после перезагрузки.
  */
-const KEEP = new Set(['progress_token', 'progress_verified', 'progress_role'])
+const KEEP = new Set(['progress_token', 'progress_verified', 'progress_role', 'progress_guest_pages'])
 
 let original: PropertyDescriptor | undefined
 let active = false

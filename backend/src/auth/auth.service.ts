@@ -74,8 +74,8 @@ export class AuthService {
     }
     if (given.length > 200) return null
     const hash = sha(given).toString('hex')
-    const guest = await (await this.db.orm()).guest.findFirst({ where: { hash }, select: { id: true, expires: true } })
+    const guest = await (await this.db.orm()).guest.findFirst({ where: { hash }, select: { id: true, expires: true, pages: true } })
     const expires = guest ? Number(guest.expires) : 0
-    return guest ? expires <= Date.now() ? 'expired' : { role: 'guest', id: guest.id, expires } : null
+    return guest ? expires <= Date.now() ? 'expired' : { role: 'guest', id: guest.id, expires, pages: guest.pages ? guest.pages.split(',') : [] } : null
   }
 }

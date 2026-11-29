@@ -7,6 +7,9 @@ import { Db } from '../db/db.service.js'
 import { Events } from '../events/events.service.js'
 import type { GuestRow } from './guest.types.js'
 
+/** id страницы сайта (`grammar`, `ref`, `game`): латиница, цифры и дефис. */
+const PAGE_ID = /^[a-z0-9-]{1,30}$/
+
 @Injectable()
 export class GuestsService implements OnModuleInit, OnModuleDestroy {
   private timer?: NodeJS.Timeout
@@ -34,13 +37,20 @@ export class GuestsService implements OnModuleInit, OnModuleDestroy {
   async list(): Promise<GuestRow[]> {
     const rows = await (await this.db.orm()).guest.findMany({
       where: { expires: { gt: BigInt(Date.now()) } },
-      select: { id: true, label: true, created: true, expires: true },
+      select: { id: true, label: true, created: true, expires: true, pages: true },
       orderBy: { created: 'desc' },
     })
-    return rows.map(row => ({ ...row, created: Number(row.created), expires: Number(row.expires) }))
+    return rows.map(row => ({ ...row, created: Number(row.created), expires: Number(row.expires), pages: row.pages ? row.pages.split(',') : [] }))
   }
 
-  async create(hours: unknown, label: unknown) {
+  /** Список открытых страниц: не задан (или пуст) значит открыто всё; иначе до 80 уникальных id вида `grammar`. */
+  parsePages(pages: unknown): string[] {
+    if (pages === undefined || pages === null) return []
+    if (!Array.isArray(pages) || pages.length > 80 || !pages.every(p => typeof p === 'string' && PAGE_ID.test(p))) throw new BadRequestException({ error: 'invalid pages' })
+    return [...new Set(pages as string[])].sort()
+  }
+
+  async create(hours: unknown, label: unknown, pagesIn?: unknown) {
     const h = Number(hours)
     if (!(h >= 0.1 && h <= MAX_GUEST_HOURS)) throw new BadRequestException({ error: 'invalid hours' })
     await this.purge()
@@ -48,11 +58,12 @@ export class GuestsService implements OnModuleInit, OnModuleDestroy {
     const token = randomBytes(18).toString('base64url')
     const id = randomBytes(4).toString('hex')
     const created = Date.now()
+    const pages = this.parsePages(pagesIn)
     const name = typeof label === 'string' ? label.trim().slice(0, 40) : ''
     const expires = created + Math.round(h * 3600 * 1000)
-    await (await this.db.orm()).guest.create({ data: { id, hash: hashToken(token), label: name, created: BigInt(created), expires: BigInt(expires) } })
-    await this.events.log('guest_created', `${name || id}, ${h} ч`)
-    return { id, label: name, created, expires, token }
+    await (await this.db.orm()).guest.create({ data: { id, hash: hashToken(token), label: name, created: BigInt(created), expires: BigInt(expires), pages: pages.join(',') } })
+    await this.events.log('guest_created', `${name || id}, ${h} ч${pages.length ? `, страниц: ${pages.length}` : ''}`)
+    return { id, label: name, created, expires, pages, token }
   }
 
   async revoke(id: string) {

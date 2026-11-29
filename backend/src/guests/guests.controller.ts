@@ -19,9 +19,9 @@ export class GuestsController {
   }
 
   @Post()
-  async create(@Req() req: Request, @Body() body: { hours?: unknown; label?: unknown }) {
+  async create(@Req() req: Request, @Body() body: { hours?: unknown; label?: unknown; pages?: unknown }) {
     await this.confirm.require(req) // гостевой токен даёт доступ ко всему: создаётся только с повторным вводом токена владельца
-    return this.guests.create(body?.hours, body?.label)
+    return this.guests.create(body?.hours, body?.label, body?.pages)
   }
 
   @Delete(':id')

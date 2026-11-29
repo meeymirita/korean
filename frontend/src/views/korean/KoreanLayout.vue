@@ -7,6 +7,8 @@ import '@/assets/home/fonts.css'
 import '@/assets/sky.css'
 import Avatar from '@/components/Avatar.vue'
 import AuthGate from '@/components/AuthGate.vue'
+import GuestBlocked from '@/components/korean/GuestBlocked.vue'
+import { useGuestAccess } from '@/composables/useGuestAccess'
 import SearchHost from '@/components/SearchHost.vue'
 import { openSearch } from '@/composables/useSearchWindow'
 import Breadcrumbs from '@/components/korean/Breadcrumbs.vue'
@@ -23,6 +25,7 @@ import { useShortcutsStore } from '@/stores/shortcuts'
 
 const counts: Record<string, number> = { words: D.length, grammar: RULES_COUNT }
 const progress = useProgressStore()
+const { blocked: guestBlocked, menuOpen } = useGuestAccess()
 const route = useRoute()
 const router = useRouter()
 const shortcuts = useShortcutsStore()
@@ -94,7 +97,7 @@ onBeforeUnmount(() => {
         </div>
       </RouterLink>
       <div class="study-links" role="navigation">
-        <template v-for="s in sections.filter(s => !s.group && !(s.owner && progress.isGuest))" :key="s.id">
+        <template v-for="s in sections.filter(s => !s.group && !(s.owner && progress.isGuest) && (s.id === 'home' || menuOpen(s.id)))" :key="s.id">
         <RouterLink :to="`/korean/${s.id}`">
           <span class="line"></span>
           <span class="ic"><Icon :name="MENU_ICONS[s.id] ?? 'star'" /></span>
@@ -104,7 +107,7 @@ onBeforeUnmount(() => {
           <span v-else-if="counts[s.id]" class="ct">{{ counts[s.id] }}</span>
           <span v-else class="num">{{ s.num }}</span>
         </RouterLink>
-        <RouterLink v-if="s.id === 'today'" to="/game/home">
+        <RouterLink v-if="s.id === 'today' && menuOpen('game')" to="/game/home">
           <span class="line"></span>
           <span class="ic"><Icon :name="MENU_ICONS.game!" /></span>
           <span>Игра на слова</span>
@@ -135,6 +138,7 @@ onBeforeUnmount(() => {
     <main class="study-main">
       <Breadcrumbs />
       <AuthGate v-if="route.meta.private && !progress.unlocked" />
+      <GuestBlocked v-else-if="guestBlocked" />
       <NuxtPage v-else />
     </main>
     <div class="topbar-fixed">
