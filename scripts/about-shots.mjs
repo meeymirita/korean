@@ -21,7 +21,10 @@ if (!TOKEN) {
 }
 const WAIT = Number(process.env.WAIT || 2500)
 const OUT = fileURLToPath(new URL('../frontend/src/assets/about/', import.meta.url))
-const CHROME = process.env.HOME + '/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell'
+// Chromium из кэша Playwright: номер сборки в имени папки меняется, поэтому берём любую
+const PW = process.env.HOME + '/Library/Caches/ms-playwright'
+const PW_DIR = readdirSync(PW).filter(d => d.startsWith('chromium_headless_shell-')).sort().pop()
+const CHROME = `${PW}/${PW_DIR}/chrome-headless-shell-mac-arm64/chrome-headless-shell`
 
 const { GAMES, PAGES, shotName } = await load('/src/data/guide.ts')
 const { ABOUT_SLIDES } = await load('/src/data/about.ts')

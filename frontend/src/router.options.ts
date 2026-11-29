@@ -5,7 +5,7 @@
 import type { RouterConfig } from '@nuxt/schema'
 import type { RouteRecordRaw } from 'vue-router'
 
-const REF = ['cheat', 'talk', 'hangul', 'alphabet', 'reading', 'sentences', 'numbers']
+const REF = ['cheat', 'talk', 'expressions', 'hangul', 'alphabet', 'reading', 'sentences', 'numbers']
 const GAMES = ['quick', 'particles', 'pairs', 'translate', 'syllables', 'keyboard']
 
 const redirects: RouteRecordRaw[] = [

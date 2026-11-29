@@ -62,6 +62,7 @@ export const PAGES: GuideCard[] = [
   { icon: 'grammar', title: 'Грамматика', text: 'Карточки правил с примерами. Нажми на карточку, откроется объяснение.', to: '/korean/grammar', private: true },
   { icon: 'pen', title: 'Шпаргалка', text: 'Частицы, формулы и шаблоны предложений на одной странице.', to: '/korean/ref/cheat', private: true },
   { icon: 'chat', title: 'Разговорник', text: 'Фразы из переписки, диалоги знакомства и слэнг.', to: '/korean/ref/talk', private: true },
+  { icon: 'speech', title: 'Выражения', text: 'Устойчивые сочетания вокруг одного слова с примерами; галочка «только пройденное» прячет то, на что ещё не хватает грамматики.', to: '/korean/ref/expressions', private: true },
   { icon: 'han', title: 'Хангыль', text: 'Таблица слогов, как читать и как писать.', to: '/korean/ref/hangul', private: true },
   { icon: 'han', title: 'Алфавит', text: 'Все буквы и слоги: наведи на букву, увидишь чтение.', to: '/korean/ref/alphabet', private: true },
   { icon: 'sparkle', title: 'Чтение', text: 'Правила чтения: ㄹ, звуки между гласными, 받침 и другие случаи.', to: '/korean/ref/reading', private: true },
