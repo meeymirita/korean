@@ -65,6 +65,10 @@ describe('«Повторение»: выбор группы', () => {
     const left = cols[0]!.findAll('.mg-card')
     expect(left.length).toBeGreaterThanOrEqual(2)
     expect(left.length).toBe(cols[1]!.findAll('.mg-card').length)
+    // галочка «показывать чтение» прячет чтение под корейским словом
+    expect(w.find('.mg-col .mg-card small, .mg-col .mg-card .rd').exists()).toBe(true)
+    await w.find('.chk input').setValue(false)
+    expect(w.find('.mg-col .mg-card small, .mg-col .mg-card .rd').exists()).toBe(false)
     await w.findAll('.rv-modes .chip')[0]!.trigger('click')
     await vi.waitFor(() => expect(w.find('.mg').exists()).toBe(false))
     expect(w.find('.rv-deck').exists()).toBe(true)

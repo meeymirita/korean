@@ -5,6 +5,7 @@ import SectionHead from '@/components/korean/SectionHead.vue'
 import MarkStar from '@/components/korean/MarkStar.vue'
 import PicCards from '@/components/korean/PicCards.vue'
 import MatchGame from '@/components/korean/MatchGame.vue'
+import { usePersisted } from '@/composables/usePersisted'
 import { useQueryParam } from '@/composables/useQueryParam'
 import { picUrl } from '@/data/korean/word-pics'
 import { CATN, D } from '@/data/korean/words'
@@ -65,6 +66,9 @@ function saveNums() {
 /* ---------- «Соединить слова»: раунд из слов группы, та же игра, что «Найди пару» ---------- */
 const matchWords = ref<TWord[]>([])
 const matchId = ref(0)
+/** Чтение русскими буквами под корейским словом: та же галочка и то же запоминание, что в «Найди пару» */
+const showReading = usePersisted('tr_reading', true, v => typeof v === 'boolean')
+const hasReading = computed(() => matchWords.value.some(w => w.r))
 function startMatch(words?: TWord[]) {
   matchWords.value = words ?? pickRound(pool(cat.value), Math.max(2, Math.min(size.value, 12)))
   matchId.value++
@@ -224,11 +228,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     </div>
     <div class="fcb">
       <label class="rv-num">Слов за раз <input v-model="size" type="number" min="1" max="50" inputmode="numeric" @change="saveNums" /></label>
+      <label v-if="mode === 'match' && hasReading" class="chk"><input v-model="showReading" type="checkbox" /> показывать чтение</label>
       <label v-if="mode === 'cards'" class="rv-num">Новых в день <input v-model="newMax" type="number" min="0" max="50" inputmode="numeric" @change="saveNums" /></label>
     </div>
     <div v-if="mode === 'match'" class="rv-match">
       <p v-if="matchWords.length < 2" class="rv-pick">В этой группе мало слов для соединения.</p>
-      <MatchGame v-else :key="matchId" :words="matchWords" :show-reading="true" @again="startMatch()" @retry="startMatch($event)" />
+      <MatchGame v-else :key="matchId" :words="matchWords" :show-reading="showReading" @again="startMatch()" @retry="startMatch($event)" />
     </div>
     <template v-else>
     <p class="rv-info">
