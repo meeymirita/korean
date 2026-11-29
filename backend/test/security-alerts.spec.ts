@@ -56,4 +56,15 @@ describe('оповещения о защите', () => {
     expect(m.tg?.html).toContain('1.2.3.4')
     expect(m.tg?.html).toContain('смените токен')
   })
+
+  it('сообщение о сборщике словаря без совета менять токен: защита сработала сама', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const { ev, sent, notify } = make()
+    await ev.log('scrape_block', 'GET /dict/x', '5.5.5.5')
+    expect(sent[0]![1]).toContain('Сборщик словаря')
+    expect(notify.sendSecurity.mock.calls[0]![3]).toContain('делать ничего не нужно')
+    const m = securityMail('alert', 'Сборщик словаря получил отказ', 'Адрес: 5.5.5.5.', 'Защита словаря сработала сама, делать ничего не нужно.')
+    expect(m.tg?.html).toContain('Защита словаря сработала сама')
+    expect(m.tg?.html).not.toContain('смените токен')
+  })
 })

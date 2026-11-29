@@ -128,3 +128,5 @@ cp /var/sites/korean/docker/caddy/maintenance.html /var/www/maintenance/
 
 ## Проверка HTML (2026-11-29)
 Страницы `/dict` и `/ru` проверены валидатором W3C (Nu Html Checker). Исправлено: подсказки `<link rel="prefetch" as=…>` на этих страницах вырезает Nitro-плагин `nitro/plugins/strip-prefetch.ts` (около 200 штук, ~25 КБ разметки; остальные страницы сайта их сохраняют); у вкладок слова есть `role="tabpanel"` (`DictWordView.vue`); блок значений и панель вкладок больше не `article` / `section` без заголовка; уведомления (`ToastHost.vue`) выводятся только в браузере (`TransitionGroup` в SSR писал недопустимый атрибут `name`); ссылка-ловушка `rel="nofollow"` без `noindex`; счётчик Метрики в `noscript` без `/>`. Проверка: `https://validator.w3.org/nu/?doc=<адрес страницы>`.
+
+**Сообщение о сборщике в Telegram (2026-11-29).** У оповещений `scrape_trap` и `scrape_block` своя подпись «Защита словаря сработала сама, делать ничего не нужно»; общий совет «смените токен» остался только у событий про вход и токен (`securityMail(…, foot)` в `mail/templates.ts`, поле `foot` в `events.service.ts`).

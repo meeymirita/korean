@@ -194,9 +194,9 @@ export class NotifyService {
   }
 
   /** Оповещение о событии защиты строго в тему группы; без настроенной темы тихо ничего не делает (вызывающий не должен падать из-за Telegram). */
-  async sendSecurity(topic: 'alert' | 'login', title: string, lead: string) {
+  async sendSecurity(topic: 'alert' | 'login', title: string, lead: string, foot?: string) {
     try {
-      await this.deliverToTopic(securityMail(topic, title, lead))
+      await this.deliverToTopic(securityMail(topic, title, lead, foot))
     } catch {
       /* тема не настроена или Telegram недоступен: событие всё равно записано в журнал */
     }

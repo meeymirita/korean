@@ -372,8 +372,8 @@ export function topicTestMail(topic: TgTopic, text: string): Mail {
 }
 
 /** Сообщение о событии защиты (неверный код или токен, блокировка адреса, вход): тема «Тревоги» или «Вход», без письма. */
-export function securityMail(topic: 'alert' | 'login', title: string, lead: string): Mail {
-  const tg = tgCard({ topic, title, lead, foot: 'Если это были не вы, смените токен (Кабинет → Настройки).' })
+export function securityMail(topic: 'alert' | 'login', title: string, lead: string, foot = 'Если это были не вы, смените токен (Кабинет → Настройки).'): Mail {
+  const tg = tgCard({ topic, title, lead, foot })
   return { subject: `우리말: ${title}`, text: `${title}. ${lead}`, html: esc(`${title}. ${lead}`), tg, topic }
 }
 
