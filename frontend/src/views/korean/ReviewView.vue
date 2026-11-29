@@ -13,6 +13,8 @@ import { CATN, D } from '@/data/korean/words'
 import { GROUP_LISTS, glyphOf, groupWords, hasStats } from '@/data/reviewGroups'
 import { groupStats } from '@/data/review'
 import ReviewStats from '@/components/korean/ReviewStats.vue'
+import GroupIcon from '@/components/korean/GroupIcon.vue'
+import { SECTION_ICON, iconOf } from '@/lib/groupIcons'
 import { STUDY } from '@/data/korean/study'
 import { PAIR_SETS, SETS, pickRound, pool, type TWord } from '@/data/korean/trainer'
 import { NEW_NOTE, newToday, pickSession, type SessionCard } from '@/data/review'
@@ -216,12 +218,17 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     <div v-if="!group" class="rv-groups">
       <p class="rv-pick">Выбери группу слов: повторение пойдёт только по ней.</p>
       <section v-for="gl in pickerLists" :key="gl.title" class="rv-gsec">
-        <h3>{{ gl.title }}</h3>
+        <h3><span class="rv-sico"><GroupIcon :name="SECTION_ICON[gl.title] ?? 'folder'" /></span>{{ gl.title }}</h3>
         <div class="rv-ggrid">
-          <button v-for="g in gl.items" :key="g.id" type="button" class="rv-gcard" :data-group="g.id" :style="{ '--p': Math.max(g.pct ?? 0, g.pct ? 4 : 0) + '%' }" @click="group = g.id">
-            <span class="rv-gw ko">{{ g.glyph }}</span>
+          <button v-for="g in gl.items" :key="g.id" type="button" class="rv-gcard" :data-group="g.id" :style="{ '--p': (g.pct ? Math.max(g.pct, 4) : 0) + '%' }" @click="group = g.id">
+            <span class="rv-gico"><GroupIcon :name="iconOf(g.id)" /></span>
+            <span class="rv-gwm"><GroupIcon :name="iconOf(g.id)" /></span>
             <span v-if="g.due" class="rv-gdue">пора {{ g.due }}</span>
-            <span class="rv-gt"><b>{{ g.name }}</b><small>{{ g.n }} слов<template v-if="g.pct !== null"> · {{ g.pct }}%</template></small></span>
+            <span class="rv-gt"><span class="rv-gw ko">{{ g.glyph }}</span><b>{{ g.name }}</b></span>
+            <span class="rv-gfoot">
+              <small>{{ g.n }} слов<template v-if="g.pct !== null"> · {{ g.pct }}%</template></small>
+              <i v-if="g.pct !== null" class="rv-gbar"><u></u></i>
+            </span>
           </button>
         </div>
       </section>
@@ -343,19 +350,26 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 /* список групп: маленькие карточки */
 .review-page .rv-pick { margin: 0 0 14px; color: var(--muted); font-size: 15px; }
 .review-page .rv-gsec { margin-bottom: 18px; }
-.review-page .rv-gsec h3 { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--muted); }
-.review-page .rv-ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.review-page .rv-gcard { position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; aspect-ratio: 1.5; min-height: 92px; padding: 10px 12px; font: inherit; text-align: left; color: var(--ink); cursor: pointer; overflow: hidden;
-  background: #fff; border: 1px solid rgba(32, 38, 92, .1); border-radius: 16px; transition: transform .15s, box-shadow .15s; }
-.review-page .rv-gcard:hover { transform: scale(1.04); box-shadow: 0 10px 24px rgba(110, 90, 190, .16); z-index: 2; }
-.review-page .rv-gcard:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-/* прогресс: одна тонкая черта снизу, длина = доля выученного */
-.review-page .rv-gcard::after { content: ""; position: absolute; left: 12px; bottom: 0; height: 3px; width: min(var(--p, 0%), calc(100% - 24px)); background: var(--ink); border-radius: 3px 3px 0 0; }
-.review-page .rv-gw { font-size: 22px; font-weight: 700; line-height: 1.1; opacity: .85; }
-.review-page .rv-gdue { position: absolute; right: 8px; top: 8px; padding: 1px 7px; font-size: 11px; font-weight: 700; color: var(--ink); background: #fff; border: 1px solid var(--ink); border-radius: 99px; }
-.review-page .rv-gt { display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px; }
-.review-page .rv-gt b { font-size: 14px; font-weight: 700; line-height: 1.15; }
-.review-page .rv-gt small { font-size: 12px; color: var(--muted); }
+.review-page .rv-gsec h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 20px; font-weight: 700; color: var(--ink); }
+.review-page .rv-sico { width: 26px; height: 26px; color: var(--violet, #8a6cf0); }
+.review-page .rv-ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px; }
+/* карточка группы: иконка слева, знак и название справа, внизу число слов и тонкая полоса; бледная большая иконка в углу */
+.review-page .rv-gcard { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 10px; align-items: start; min-height: 118px; padding: 12px 14px 12px; font: inherit; text-align: left; color: var(--ink); cursor: pointer; overflow: hidden;
+  background: rgba(255, 255, 255, .62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1.5px solid rgba(255, 255, 255, .95); border-radius: 18px; box-shadow: 0 6px 18px rgba(110, 90, 190, .1);
+  transition: transform .18s, box-shadow .18s, border-color .18s, background .18s; }
+.review-page .rv-gcard:hover { transform: translateY(-3px); border-color: var(--violet, #8a6cf0); background: rgba(255, 255, 255, .85); box-shadow: 0 12px 26px rgba(110, 90, 190, .18); }
+.review-page .rv-gcard:focus-visible { outline: none; border-color: var(--violet, #8a6cf0); box-shadow: 0 0 0 3px rgba(138, 108, 240, .25); }
+.review-page .rv-gico { grid-row: 1; width: 30px; height: 30px; margin-top: 2px; color: var(--violet, #8a6cf0); }
+.review-page .rv-gwm { position: absolute; right: -6px; bottom: -8px; width: 74px; height: 74px; color: var(--violet, #8a6cf0); opacity: .13; pointer-events: none; transition: opacity .18s, transform .18s; }
+.review-page .rv-gcard:hover .rv-gwm { opacity: .22; transform: scale(1.06) rotate(-4deg); }
+.review-page .rv-gt { grid-row: 1; display: flex; flex-direction: column; min-width: 0; }
+.review-page .rv-gw { font-size: 21px; font-weight: 700; line-height: 1.15; padding-right: 62px; }
+.review-page .rv-gt b { font-size: 13.5px; font-weight: 600; line-height: 1.2; }
+.review-page .rv-gdue { position: absolute; right: 10px; top: 10px; padding: 1px 8px; font-size: 11px; font-weight: 700; color: var(--ink); background: rgba(255, 255, 255, .9); border: 1px solid var(--ink); border-radius: 99px; }
+.review-page .rv-gfoot { grid-column: 1 / -1; grid-row: 2; align-self: end; display: flex; flex-direction: column; gap: 5px; position: relative; }
+.review-page .rv-gfoot small { font-size: 12.5px; color: var(--muted); }
+.review-page .rv-gbar { display: block; width: calc(100% - 8px); height: 4px; border-radius: 99px; background: rgba(32, 38, 92, .12); overflow: hidden; }
+.review-page .rv-gbar u { display: block; height: 100%; width: var(--p, 0%); background: var(--ink); border-radius: 99px; text-decoration: none; }
 .review-page .rv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 4px 0 14px; }
 .review-page .rv-bar .chip { cursor: pointer; color: var(--ink); }
 .review-page .rv-bar .chip.on { color: #fff; }
