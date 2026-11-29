@@ -226,9 +226,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         <button type="button" role="tab" class="chip" :class="{ on: mode === 'match' }" :aria-selected="mode === 'match'" @click="mode = 'match'">Соединить слова</button>
       </div>
     </div>
-    <div class="fcb">
+    <div class="fcb rv-opts">
       <label class="rv-num">Слов за раз <input v-model="size" type="number" min="1" max="50" inputmode="numeric" @change="saveNums" /></label>
-      <label v-if="mode === 'match' && hasReading" class="chk"><input v-model="showReading" type="checkbox" /> показывать чтение</label>
+      <label v-if="mode === 'match' && hasReading" class="rv-chk"><input v-model="showReading" type="checkbox" /> показывать чтение</label>
       <label v-if="mode === 'cards'" class="rv-num">Новых в день <input v-model="newMax" type="number" min="0" max="50" inputmode="numeric" @change="saveNums" /></label>
     </div>
     <div v-if="mode === 'match'" class="rv-match">
@@ -343,16 +343,19 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .review-page .rv-gcard b { font-size: 15px; font-weight: 700; line-height: 1.25; }
 .review-page .rv-gcard small { font-size: 12.5px; color: var(--muted); }
 .review-page .rv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 4px 0 14px; }
-.review-page .rv-bar .chip { cursor: pointer; font: inherit; font-weight: 600; color: var(--ink); }
-.review-page .rv-gname { font-size: 18px; }
+.review-page .rv-bar .chip { cursor: pointer; color: var(--ink); }
+.review-page .rv-bar .chip.on { color: #fff; }
+.review-page .rv-gname { font-size: 15px; font-weight: 700; }
 .review-page .rv-modes { display: flex; flex-wrap: wrap; gap: 8px; }
-.review-page .rv-modes .chip { cursor: pointer; font: inherit; font-weight: 600; color: var(--ink); }
 .review-page .rv-match { margin-top: 14px; }
 @media (max-width: 520px) { .review-page .rv-ggrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* порция: два поля с числами рядом со списком групп */
 .review-page .rv-num { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
 .review-page .rv-num input { width: 74px; padding: 10px 12px; font: inherit; font-weight: 700; color: var(--ink); text-align: center;
   border: 1px solid var(--line); background: var(--surface); border-radius: 12px; }
+.review-page .rv-opts { align-items: center; gap: 10px 22px; }
+.review-page .rv-chk { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.review-page .rv-chk input { width: 16px; height: 16px; margin: 0; accent-color: var(--gold); cursor: pointer; }
 .review-page .rv-num input:focus-visible { outline: 2px solid var(--accent, #8a6cf0); outline-offset: 2px; }
 .review-page .rv-info { margin: 14px 0 0; font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
 .review-page .rv-info b { color: var(--ink); }
