@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Icon from '@/components/Icon.vue'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import MarkStar from '@/components/korean/MarkStar.vue'
 import PicCards from '@/components/korean/PicCards.vue'
+import MatchGame from '@/components/korean/MatchGame.vue'
 import { useQueryParam } from '@/composables/useQueryParam'
 import { picUrl } from '@/data/korean/word-pics'
 import { CATN, D } from '@/data/korean/words'
 import { STUDY } from '@/data/korean/study'
-import { PAIR_SETS, SETS, pool } from '@/data/korean/trainer'
+import { PAIR_SETS, SETS, pickRound, pool, type TWord } from '@/data/korean/trainer'
 import { NEW_NOTE, newToday, pickSession, type SessionCard } from '@/data/review'
 import { burst, cascade, pop } from '@/lib/fx'
 import { newRound, useProgressStore } from '@/stores/progress'
@@ -16,8 +17,28 @@ import { newRound, useProgressStore } from '@/stores/progress'
 const progress = useProgressStore()
 /** Вкладка в адресе (`?tab=pics`): обычные карточки или «Картинки к словам». */
 const tab = useQueryParam('tab', 'cards', ['cards', 'pics'] as const)
-const cat = ref('')
+/* ---------- группа и режим в адресе: ?g=<группа>&m=match ---------- */
+/** Группы: «all» (все слова), темы словаря, наборы по грамматике и предложения; пусто: группа ещё не выбрана, показан список групп. */
+const GROUP_IDS = ['', 'all', ...Object.keys(CATN), ...SETS.map(x => x.id), ...PAIR_SETS.map(x => x.id)]
+const group = useQueryParam('g', '', GROUP_IDS)
+/** Режим внутри группы: карточки «Помню / Не помню» или «Соединить слова» (две колонки, как «Найди пару»). */
+const mode = useQueryParam('m', 'cards', ['cards', 'match'] as const)
+/** Группа для подбора слов: пусто = все слова. */
+const cat = computed(() => (group.value === 'all' ? '' : group.value))
 const open = ref(false)
+
+interface GroupCard {
+  id: string
+  name: string
+  n: number
+}
+const themeCount = (c: string) => STUDY.filter(d => d.c.includes(c)).length
+const GROUP_LISTS: { title: string; items: GroupCard[] }[] = [
+  { title: 'Слова', items: [{ id: 'all', name: 'Все слова', n: STUDY.length }, ...Object.entries(CATN).map(([c, name]) => ({ id: c, name, n: themeCount(c) }))] },
+  { title: 'Грамматика', items: SETS.map(x => ({ id: x.id, name: x.title, n: pool(x.id).length })) },
+  { title: 'Предложения', items: PAIR_SETS.map(x => ({ id: x.id, name: x.title, n: pool(x.id).length })) },
+]
+const groupName = computed(() => GROUP_LISTS.flatMap(g => g.items).find(g => g.id === group.value)?.name ?? '')
 
 /* ---------- порция: сколько слов за раз и сколько новых в день (числа вводит владелец, помнятся в браузере) ---------- */
 const SIZE_KEY = 'rv_size'
@@ -37,7 +58,16 @@ function saveNums() {
   } catch {
     /* без хранилища числа просто не запомнятся */
   }
-  start()
+  if (mode.value === 'match') startMatch()
+  else start()
+}
+
+/* ---------- «Соединить слова»: раунд из слов группы, та же игра, что «Найди пару» ---------- */
+const matchWords = ref<TWord[]>([])
+const matchId = ref(0)
+function startMatch(words?: TWord[]) {
+  matchWords.value = words ?? pickRound(pool(cat.value), Math.max(2, Math.min(size.value, 12)))
+  matchId.value++
 }
 
 /* ---------- раунд ---------- */
@@ -128,7 +158,7 @@ function answer(ok: boolean) {
 
 function onKey(e: KeyboardEvent) {
   const tag = (e.target as HTMLElement).tagName
-  if (tab.value !== 'cards') return
+  if (tab.value !== 'cards' || !group.value || mode.value !== 'cards') return
   if (tag === 'SELECT' || tag === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return
   if (finished.value) {
     if (e.key === 'Enter') start()
@@ -149,8 +179,14 @@ onMounted(() => {
   } catch {
     /* хранилища нет: остаются 10 и 5 */
   }
-  start()
+  if (group.value) mode.value === 'match' ? startMatch() : start()
   document.addEventListener('keydown', onKey)
+})
+// выбрали группу или сменили режим: собираем раунд заново
+watch([group, mode], () => {
+  if (!group.value) return
+  if (mode.value === 'match') startMatch()
+  else start()
 })
 onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 </script>
@@ -164,20 +200,37 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     </div>
     <PicCards v-if="tab === 'pics'" />
     <template v-else>
-    <div class="fcb">
-      <select v-model="cat" aria-label="Группа слов" @change="start">
-        <option value="">Все слова</option>
-        <option v-for="(name, c) in CATN" :key="c" :value="c">{{ name }}</option>
-        <optgroup label="Грамматика">
-          <option v-for="s in SETS" :key="s.id" :value="s.id">{{ s.title }}</option>
-        </optgroup>
-        <optgroup label="Предложения">
-          <option v-for="s in PAIR_SETS" :key="s.id" :value="s.id">{{ s.title }}</option>
-        </optgroup>
-      </select>
-      <label class="rv-num">Слов за раз <input v-model="size" type="number" min="1" max="50" inputmode="numeric" @change="saveNums" /></label>
-      <label class="rv-num">Новых в день <input v-model="newMax" type="number" min="0" max="50" inputmode="numeric" @change="saveNums" /></label>
+    <!-- список групп: маленькие карточки, нажатие открывает повторение только этой группы -->
+    <div v-if="!group" class="rv-groups">
+      <p class="rv-pick">Выбери группу слов: повторение пойдёт только по ней.</p>
+      <section v-for="gl in GROUP_LISTS" :key="gl.title" class="rv-gsec">
+        <h3>{{ gl.title }}</h3>
+        <div class="rv-ggrid">
+          <button v-for="g in gl.items" :key="g.id" type="button" class="rv-gcard" :data-group="g.id" @click="group = g.id">
+            <b>{{ g.name }}</b>
+            <small>{{ g.n }}</small>
+          </button>
+        </div>
+      </section>
     </div>
+    <template v-else>
+    <div class="rv-bar">
+      <button type="button" class="chip rv-back-btn" @click="group = ''">← Все группы</button>
+      <b class="rv-gname">{{ groupName }}</b>
+      <div class="rv-modes" role="tablist" aria-label="Что делать с группой">
+        <button type="button" role="tab" class="chip" :class="{ on: mode === 'cards' }" :aria-selected="mode === 'cards'" @click="mode = 'cards'">Карточки</button>
+        <button type="button" role="tab" class="chip" :class="{ on: mode === 'match' }" :aria-selected="mode === 'match'" @click="mode = 'match'">Соединить слова</button>
+      </div>
+    </div>
+    <div class="fcb">
+      <label class="rv-num">Слов за раз <input v-model="size" type="number" min="1" max="50" inputmode="numeric" @change="saveNums" /></label>
+      <label v-if="mode === 'cards'" class="rv-num">Новых в день <input v-model="newMax" type="number" min="0" max="50" inputmode="numeric" @change="saveNums" /></label>
+    </div>
+    <div v-if="mode === 'match'" class="rv-match">
+      <p v-if="matchWords.length < 2" class="rv-pick">В этой группе мало слов для соединения.</p>
+      <MatchGame v-else :key="matchId" :words="matchWords" :show-reading="true" @again="startMatch()" @retry="startMatch($event)" />
+    </div>
+    <template v-else>
     <p class="rv-info">
       <span>В раунде: <b>{{ parts.due }}</b> пора повторить · <b>{{ parts.new }}</b> новых · <b>{{ parts.extra }}</b> на закрепление.</span>
       <span class="kbd">пробел — перевернуть · 1 — помню · 2 — не помню</span>
@@ -236,6 +289,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
       </template>
     </div>
     </template>
+    </template>
+    </template>
   </div>
 </template>
 
@@ -271,6 +326,24 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .review-page .rv-bottom .mark-star { width: 40px; height: 40px; font-size: 18px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255, 255, 255, .6); }
 .review-page .rv-yuna { --w: 100%; --x: 0px; --y: 0px; width: var(--w); max-width: 600px; justify-self: end; align-self: end; height: auto;
   transform: translate(var(--x), var(--y)); pointer-events: none; user-select: none; }
+/* список групп: маленькие карточки */
+.review-page .rv-pick { margin: 0 0 14px; color: var(--muted); font-size: 15px; }
+.review-page .rv-gsec { margin-bottom: 18px; }
+.review-page .rv-gsec h3 { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--muted); }
+.review-page .rv-ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.review-page .rv-gcard { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; font: inherit; text-align: left; color: var(--ink); cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.review-page .rv-gcard:hover { transform: translateY(-2px); border-color: #d64da9; box-shadow: 0 8px 20px rgba(110, 90, 190, .14); }
+.review-page .rv-gcard:focus-visible { outline: 2px solid var(--accent, #8a6cf0); outline-offset: 2px; }
+.review-page .rv-gcard b { font-size: 15px; font-weight: 700; line-height: 1.25; }
+.review-page .rv-gcard small { font-size: 12.5px; color: var(--muted); }
+.review-page .rv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 4px 0 14px; }
+.review-page .rv-bar .chip { cursor: pointer; font: inherit; font-weight: 600; color: var(--ink); }
+.review-page .rv-gname { font-size: 18px; }
+.review-page .rv-modes { display: flex; flex-wrap: wrap; gap: 8px; }
+.review-page .rv-modes .chip { cursor: pointer; font: inherit; font-weight: 600; color: var(--ink); }
+.review-page .rv-match { margin-top: 14px; }
+@media (max-width: 520px) { .review-page .rv-ggrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* порция: два поля с числами рядом со списком групп */
 .review-page .rv-num { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
 .review-page .rv-num input { width: 74px; padding: 10px 12px; font: inherit; font-weight: 700; color: var(--ink); text-align: center;

@@ -17,7 +17,7 @@ const face = (w: Awaited<ReturnType<typeof mountSuspended>>) => w.find('.rv-fron
 describe('«Повторение»: раунд «Помню / Не помню»', () => {
   it('два поля задают порцию: слов за раз и новых в день; числа помнятся', async () => {
     localStorage.clear()
-    const w = await mountSuspended(ReviewView)
+    const w = await mountSuspended(ReviewView, { route: '/korean/review?g=all' })
     expect(w.findAll('.rv-num input').map(i => (i.element as HTMLInputElement).value)).toEqual(['10', '5'])
     // по умолчанию 10 карточек: 5 новых и 5 на закрепление нет (ничего не отвечено), значит раунд из 5 новых
     expect(w.find('.rv-info').text()).toContain('5 новых')
@@ -34,7 +34,7 @@ describe('«Повторение»: раунд «Помню / Не помню»'
     expect(localStorage.getItem('rv_new')).toBe('3')
     w.unmount()
 
-    const again = await mountSuspended(ReviewView)
+    const again = await mountSuspended(ReviewView, { route: '/korean/review?g=all' })
     expect(again.findAll('.rv-num input').map(i => (i.element as HTMLInputElement).value)).toEqual(['50', '3'])
     again.unmount()
   })
@@ -43,7 +43,7 @@ describe('«Повторение»: раунд «Помню / Не помню»'
     localStorage.clear()
     const progress = useProgressStore()
     const record = vi.spyOn(progress, 'record')
-    const w = await mountSuspended(ReviewView)
+    const w = await mountSuspended(ReviewView, { route: '/korean/review?g=all' })
     await setNum(w, 1, '2')
     expect(w.find('.rv-count').text()).toBe('осталось 2')
     record.mockClear()
@@ -84,7 +84,7 @@ describe('«Повторение»: раунд «Помню / Не помню»'
 
   it('клавиши: пробел переворачивает, 1 и 2 отвечают только после переворота', async () => {
     localStorage.clear()
-    const w = await mountSuspended(ReviewView)
+    const w = await mountSuspended(ReviewView, { route: '/korean/review?g=all' })
     const before = w.find('.rv-count').text()
     const key = (k: string) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }))
     key('1')
