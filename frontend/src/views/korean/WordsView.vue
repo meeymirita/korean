@@ -15,8 +15,6 @@ import { TRANSLATIONS } from '@/data/korean/translations'
 import { EXTRA } from '@/data/korean/study'
 import { TENSES, TENSE_NAMES, TENSE_ORDER } from '@/data/korean/tenses'
 import InboxPanel from '@/components/korean/InboxPanel.vue'
-import TaskSession from '@/components/korean/TaskSession.vue'
-import { DRILL_SIZE, topicProgress, topicTasks } from '@/data/korean/topics'
 
 const progress = useProgressStore()
 /** Слова со звёздочкой: фильтр «★ Важное» показывает только их прямо в списке. */
@@ -25,8 +23,6 @@ const marked = computed(() => markedWords.value.size)
 /** Иконки вкладок-тем (имена из src/lib/icons.ts) */
 const CAT_ICON: Record<string, string> = { Люди: 'user', природа: 'sprout', окружение: 'home', еда: 'bread', место: 'target', животные: 'cat-q', одежда: 'sparkle', событие: 'party', тело: 'heart', наречие: 'comet', эмоции: 'hearts' }
 const fav = usePersisted('words_fav', false, v => typeof v === 'boolean')
-/** «Закрепление по темам»: при каждом открытии страницы свёрнуто, разворачивается кнопкой (решение владельца 2026-11-14) */
-const topicsOpen = ref(false)
 const q = usePersisted('words_q', '', v => typeof v === 'string')
 if (useRoute().query.q) q.value = String(useRoute().query.q) // ссылка с ?q= важнее запомненного поиска
 const cat = usePersisted('words_cat', '', v => typeof v === 'string')
@@ -58,20 +54,6 @@ function openWord(d: Word) {
 }
 const input = ref<HTMLInputElement>()
 
-/** «Закрепление по темам»: полоска «выучено N из M» и серия «Добить тему» только по ещё не выученным словам (`data/korean/topics.ts`). */
-const topics = computed(() => topicProgress(progress.data).filter(t => t.total > 0))
-/** Тема, по которой идёт серия (пусто: показан список слов). */
-const drill = ref('')
-const drillName = computed(() => CATN[drill.value] ?? '')
-const drillTasks = ref<ReturnType<typeof topicTasks>>([])
-const nextDrill = () => {
-  drillTasks.value = topicTasks(progress.data, drill.value)
-  if (!drillTasks.value.length) drill.value = ''
-}
-function startDrill(id: string) {
-  drill.value = id
-  nextDrill()
-}
 
 const qs = computed(() => parseQuery(q.value))
 const pool = computed(() => D.filter(d => (!cat.value || d.c.includes(cat.value)) && (!fav.value || markedWords.value.has(d.k))))
@@ -128,13 +110,10 @@ import { picThumb } from '@/data/korean/word-pics'
 
 <template>
   <div class="wrap words-page">
-    <SectionHead id="words" :sub="progress.unlocked ? '' : `словарь корейского · ${D.length} слов`" :big="D.length">
-      <template #title-extra>
-        <button type="button" class="nw-add inbox-btn" :aria-pressed="apiOn" title="JSON-адреса и входящие слова и материалы" @click="apiOn = !apiOn">{{ apiOn ? '← К словарю' : API_NAME }}</button>
-      </template>
-    </SectionHead>
+    <SectionHead id="words" :sub="progress.unlocked ? '' : `словарь корейского · ${D.length} слов`" :big="D.length" />
     <section v-if="apiOn" class="api-page" :aria-label="API_NAME">
       <div class="api-actions">
+        <button type="button" class="nw-add inbox-btn" :aria-pressed="apiOn" @click="apiOn = false">← К словарю</button>
         <a class="words-json" href="/words.json" target="_blank" rel="noopener" title="Весь словарь одним файлом, только чтение">словарь в JSON ↗</a>
         <a class="words-json" href="/api/public/grammar" target="_blank" rel="noopener" title="Пройденная грамматика одним файлом, только чтение">грамматика в JSON ↗</a>
         <a class="words-json" href="/api/public/sentences" target="_blank" rel="noopener" title="Все предложения с переводами одним файлом, только чтение">предложения в JSON ↗</a>
@@ -176,36 +155,10 @@ import { picThumb } from '@/data/korean/word-pics'
       </div>
     </div>
 
-    <section v-if="drill" class="wd-drill" aria-label="Добить тему">
-      <div class="wd-drill-head">
-        <h2>Добить тему: {{ drillName }}</h2>
-        <button type="button" class="chip" @click="drill = ''">← К списку слов</button>
-      </div>
-      <TaskSession :tasks="drillTasks" source="trainer" mode="topic" again-label="Ещё серию" @again="nextDrill" />
-    </section>
-    <section v-else-if="!qs.length && !fav && !picked" class="wd-topics" aria-label="Закрепление по темам">
-      <h2 class="wd-topics-h">
-        <button type="button" class="wd-topics-toggle" :aria-expanded="topicsOpen" aria-controls="wd-topics-body" @click="topicsOpen = !topicsOpen">
-          <span class="wd-topics-arrow" :class="{ open: topicsOpen }" aria-hidden="true">▸</span>Закрепление по темам
-        </button>
-      </h2>
-      <div id="wd-topics-body" class="wd-topics-body" :class="{ closed: !topicsOpen }" :inert="!topicsOpen">
-      <div class="wd-topics-grid">
-        <div v-for="t in topics" :key="t.id" class="wd-topic" :class="{ done: t.known === t.total }">
-          <div class="wd-topic-top">
-            <b>{{ t.name }}</b>
-            <span class="wd-topic-n">выучено {{ t.known }} из {{ t.total }}</span>
-          </div>
-          <div class="pg-bar" role="progressbar" :aria-valuenow="t.known" aria-valuemin="0" :aria-valuemax="t.total" :aria-label="`Выучено слов темы «${t.name}»`">
-            <i :style="{ width: t.pct + '%' }"></i>
-          </div>
-          <span v-if="t.known === t.total" class="wd-topic-done">Тема выучена</span>
-          <button v-else type="button" class="wd-topic-go" :title="`Серия до ${DRILL_SIZE} заданий по словам, которые ещё не выучены`" @click="startDrill(t.id)">Добить тему</button>
-        </div>
-      </div>
-      </div>
-    </section>
-    <div v-if="rows.length && !drill" class="tb" :class="{ 'tn-on': HAS_TENSES }">
+    <h2 v-if="!qs.length && !fav && !picked" class="wd-topics-h">
+      <RouterLink to="/korean/review" class="wd-topics-toggle" title="Повторение: выбери группу слов и повторяй только её"><span class="wd-topics-arrow" aria-hidden="true">▸</span>Закрепление по темам</RouterLink>
+    </h2>
+    <div v-if="rows.length" class="tb" :class="{ 'tn-on': HAS_TENSES }">
       <div class="row h"><span>№</span><span>Корейский</span><template v-if="HAS_TENSES"><span>Настоящее</span><span>Прошедшее</span><span>Будущее</span></template><span>Чтение</span><span>Перевод</span><span>Предложение</span></div>
       <template v-for="(d, i) in rows" :key="d.n">
         <div v-show="i < limit" class="row">
@@ -235,14 +188,18 @@ import { picThumb } from '@/data/korean/word-pics'
         </div>
       </template>
     </div>
-    <button v-if="rows.length > limit && !drill" type="button" class="words-more" @click="more">
+    <button v-if="rows.length > limit" type="button" class="words-more" @click="more">
       Показать ещё {{ Math.min(PAGE, rows.length - limit) }} <small>(осталось {{ rows.length - limit }})</small>
     </button>
-    <div v-if="!rows.length && !drill" class="empty">
+    <div v-if="!rows.length" class="empty">
       <Cat :name="fav && !q ? 'read' : 'think'" />
       <template v-if="fav && !q">Звёздочек пока нет: нажми ☆ рядом со словом, и оно появится здесь.</template>
       <template v-else>Ничего не нашлось по «<span v-html="esc(q)"></span>».<br />Попробуй другое слово или русскую форму («ем» → «есть»).</template>
     </div>
+    <p class="wd-foot">
+      <RouterLink to="/dict">Большой словарь: 52 тысячи слов →</RouterLink>
+      <button type="button" class="wd-api inbox-btn" :aria-pressed="apiOn" title="JSON-адреса и входящие слова и материалы" @click="apiOn = true">{{ API_NAME }}</button>
+    </p>
     </template>
   </div>
 </template>
@@ -267,24 +224,11 @@ import { picThumb } from '@/data/korean/word-pics'
 .words-more { display: block; margin: 18px auto 6px; padding: 12px 28px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--pink); font: inherit; font-weight: 700; cursor: pointer; transition: border-color .2s, background .2s; }
 .words-more small { color: var(--muted); font-weight: 500; }
 .words-more:hover { border-color: var(--pink); background: #fff; }
-/* «Закрепление по темам»: карточка темы с полоской (полоска `.pg-bar` общая с кабинетом) */
-.study .wd-topics-h, .study .wd-drill-head h2 { margin: 22px 0 10px; font-size: 18px; font-weight: 700; }
-.study .wd-drill-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
-.study .wd-drill-head .chip { cursor: pointer; font: inherit; font-weight: 600; color: var(--ink); }
-.study .wd-topics-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 9px 20px; font: inherit; font-size: 15px; font-weight: 700; color: #fff; background: linear-gradient(100deg, #e86bc0, #d64da9); border: 0; border-radius: 99px; box-shadow: 0 6px 16px rgba(214, 77, 169, .3); cursor: pointer; }
+.study .wd-topics-h { margin: 22px 0 10px; font-size: 18px; font-weight: 700; }
+.study .wd-topics-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 9px 20px; font: inherit; font-size: 15px; font-weight: 700; color: #fff; text-decoration: none; background: linear-gradient(100deg, #e86bc0, #d64da9); border: 0; border-radius: 99px; box-shadow: 0 6px 16px rgba(214, 77, 169, .3); cursor: pointer; }
 .study .wd-topics-toggle:hover { filter: brightness(1.06); }
-.study .wd-topics-arrow { display: inline-block; transition: transform .2s; }
-.study .wd-topics-arrow.open { transform: rotate(90deg); }
-.study .wd-topics-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .25s ease; }
-.study .wd-topics-body.closed { grid-template-rows: 0fr; }
-.study .wd-topics-body > .wd-topics-grid { min-height: 0; overflow: hidden; }
-@media (prefers-reduced-motion: reduce) { .study .wd-topics-body, .study .wd-topics-arrow { transition: none; } }
-.study .wd-topics-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-.study .wd-topic { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
-.study .wd-topic-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; }
-.study .wd-topic-n { font-size: 13px; font-weight: 600; color: var(--muted); }
-.study .wd-topic.done .pg-bar i { background: var(--ok); }
-.study .wd-topic-go { align-self: flex-start; margin-top: 10px; padding: 8px 16px; font: inherit; font-size: 14px; font-weight: 700; color: #37378f; background: linear-gradient(100deg, #f8b9e9, #9de4ff); border: 0; border-radius: 99px; cursor: pointer; transition: filter .2s; }
-.study .wd-topic-go:hover { filter: brightness(1.05); }
-.study .wd-topic-done { margin-top: 10px; padding: 8px 0; font-size: 14px; font-weight: 700; color: var(--ok); }
+/* внизу страницы: ссылка на большой словарь и «API» мелким шрифтом */
+.study .wd-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 34px 0 0; font-size: 12.5px; color: var(--muted); }
+.study .wd-foot a, .study .wd-foot .wd-api { padding: 0; font: inherit; font-size: 12.5px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; }
+.study .wd-foot a:hover, .study .wd-foot .wd-api:hover { color: var(--ink); }
 </style>

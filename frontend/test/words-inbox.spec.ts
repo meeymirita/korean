@@ -42,12 +42,23 @@ beforeEach(() => {
 })
 
 describe('«Слова»: «Входящие»', () => {
-  it('в шапке одна кнопка; JSON-адреса на её странице', async () => {
+  it('«API» мелкой ссылкой внизу страницы рядом со ссылкой на большой словарь; в шапке кнопок нет', async () => {
     const w = await mountSuspended(WordsView, { route: '/korean/words' })
-    expect(w.findAll('.page-head button, .page-head a').map(x => x.text())).toEqual(['API'])
-    expect(w.find('.page-head .title-row h1').exists() && w.find('.page-head .title-row .inbox-btn').exists(), 'кнопка в одной строке с заголовком').toBe(true)
+    expect(w.findAll('.page-head button, .page-head a').length).toBe(0)
+    const foot = w.find('.wd-foot')
+    expect(foot.exists()).toBe(true)
+    expect(foot.find('a').attributes('href')).toBe('/dict')
+    expect(foot.find('.inbox-btn').text()).toBe('API')
     expect(w.findAll('.words-json').length).toBe(0)
     expect(w.find('.tb').exists()).toBe(true)
+  })
+
+  it('кнопка «Закрепление по темам» ведёт на «Повторение»', async () => {
+    const w = await mountSuspended(WordsView, { route: '/korean/words' })
+    const link = w.find('.wd-topics-toggle')
+    expect(link.text()).toContain('Закрепление по темам')
+    expect(link.attributes('href')).toBe('/korean/review')
+    expect(w.find('.wd-topic').exists(), 'прежнего списка тем нет').toBe(false)
   })
 
   it('гостю страница «API» показывает только JSON-адреса: ни «Входящих»', async () => {
