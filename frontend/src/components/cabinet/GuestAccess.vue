@@ -23,6 +23,85 @@ function toggle(id: string) {
 function preset(ids: string[]) {
   picked.value = new Set(ids)
 }
+/* ---------- свои наборы страниц («для Леры», «для друга»): хранятся в этом браузере ---------- */
+const TEMPLATES_KEY = 'guest_templates'
+interface Template { name: string; ids: string[] }
+const templates = ref<Template[]>([])
+const tplName = ref('')
+function loadTemplates() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TEMPLATES_KEY) || '[]') as Template[]
+    templates.value = raw.filter(t => t && typeof t.name === 'string' && Array.isArray(t.ids)).map(t => ({ name: t.name, ids: t.ids.filter(id => GUEST_PAGES.some(p => p.id === id)) }))
+  } catch {
+    templates.value = []
+  }
+}
+function saveTemplates() {
+  try {
+    localStorage.setItem(TEMPLATES_KEY, JSON.stringify(templates.value))
+  } catch {
+    /* без запоминания в браузере */
+  }
+}
+function addTemplate() {
+  const name = tplName.value.trim().slice(0, 30)
+  if (!name || !picked.value.size) return
+  templates.value = [...templates.value.filter(t => t.name !== name), { name, ids: [...picked.value] }].slice(-12)
+  tplName.value = ''
+  saveTemplates()
+  toast.ok(`Набор «${name}» сохранён`)
+}
+function removeTemplate(name: string) {
+  templates.value = templates.value.filter(t => t.name !== name)
+  saveTemplates()
+}
+
+/* ---------- изменить страницы уже выданного токена ---------- */
+const editing = ref<GuestToken | null>(null)
+function startEdit(g: GuestToken) {
+  editing.value = g
+  picked.value = new Set(g.pages.length ? g.pages : GUEST_PAGES.map(p => p.id))
+  created.value = null
+  error.value = ''
+}
+function cancelEdit() {
+  editing.value = null
+  picked.value = new Set(GUEST_PAGES.map(p => p.id))
+}
+async function saveEdit() {
+  const g = editing.value
+  if (!g) return
+  if (!picked.value.size) {
+    error.value = 'Отметьте хотя бы одну страницу.'
+    return
+  }
+  error.value = ''
+  busy.value = true
+  const done = await askTokenDo(
+    { title: 'Изменить страницы гостя?', text: `Гостю${g.label ? ' «' + g.label + '»' : ''} будет открыто страниц: ${allPicked.value ? 'все' : picked.value.size}. Введите свой токен, чтобы подтвердить.`, ok: 'Сохранить' },
+    async token => {
+      await progress.setGuestPages(g.id, pagesToSend(), token)
+    },
+  )
+  busy.value = false
+  if (!done) return
+  toast.ok('Страницы изменены (гость увидит их после обновления страницы)')
+  editing.value = null
+  picked.value = new Set(GUEST_PAGES.map(p => p.id))
+  await refresh()
+}
+
+/* ---------- приглашение: готовый текст для сообщения гостю ---------- */
+function until(ms: number) {
+  return new Date(ms).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+}
+const invite = computed(() => {
+  const g = created.value
+  if (!g) return ''
+  const open = g.pages.length ? g.pages.map(id => GUEST_PAGES.find(p => p.id === id)?.title ?? id).join(', ') : 'все страницы'
+  return `Привет! Вот гостевой доступ к 우리말 (платформа для изучения корейского).\nОткрыто: ${open}.\nДействует до ${until(g.expires)}.\nСсылка для входа: ${link.value}\nНичего не сохраняется. Если ссылка не открывается, откройте её в новом окне или в режиме инкогнито.`
+})
+
 /** Пустой список для сервера значит «открыто всё»: когда отмечены все страницы, его не посылаем. */
 const pagesToSend = () => (allPicked.value ? [] : GUEST_PAGES.map(p => p.id).filter(id => picked.value.has(id)))
 const busy = ref(false)
@@ -106,6 +185,7 @@ function left(expires: number) {
 
 onMounted(() => {
   void refresh()
+  loadTemplates()
   tick = setInterval(() => (now.value = Date.now()), 30_000)
 })
 onBeforeUnmount(() => clearInterval(tick))
@@ -127,6 +207,10 @@ onBeforeUnmount(() => clearInterval(tick))
         <b>Какие страницы открыть ({{ picked.size }} из {{ GUEST_PAGES.length }})</b>
         <span class="gu-presets">
           <button v-for="p in GUEST_PRESETS" :key="p.name" type="button" class="chip" @click="preset(p.ids)">{{ p.name }}</button>
+          <span v-for="t in templates" :key="t.name" class="gu-tpl">
+            <button type="button" class="chip" :title="`Свой набор: ${t.ids.length} стр.`" @click="preset(t.ids)">{{ t.name }}</button>
+            <button type="button" class="gu-x" :aria-label="`Удалить набор ${t.name}`" @click="removeTemplate(t.name)">×</button>
+          </span>
         </span>
       </div>
       <div class="gu-grid">
@@ -135,9 +219,17 @@ onBeforeUnmount(() => clearInterval(tick))
           <span>{{ p.title }}</span>
         </label>
       </div>
+      <form class="gu-save" @submit.prevent="addTemplate">
+        <input v-model="tplName" maxlength="30" placeholder="Сохранить отмеченное как набор: название" aria-label="Название набора" />
+        <button type="submit" class="chip" :disabled="!tplName.trim() || !picked.size">Сохранить набор</button>
+      </form>
+      <div v-if="editing" class="gu-edit">
+        <b>Меняем страницы токена «{{ editing.label || 'Без имени' }}»</b>
+        <span><button type="button" :disabled="busy" @click="saveEdit">{{ busy ? 'Сохраняю…' : 'Сохранить страницы' }}</button> <button type="button" class="plain" @click="cancelEdit">Отмена</button></span>
+      </div>
       <small>Открытые всем страницы (главная раздела, большой словарь, история, «О платформе») доступны гостю всегда. Личные разделы владельца (помощник, отчёт, экзамены, сервисы) гостю закрыты в любом случае.</small>
     </div>
-    <form class="pg-form" @submit.prevent="create">
+    <form v-if="!editing" class="pg-form" @submit.prevent="create">
       <input v-model="label" maxlength="40" placeholder="Для кого (необязательно)" aria-label="Для кого" />
       <button type="submit" :disabled="busy">{{ busy ? 'Создаю…' : 'Создать токен' }}</button>
     </form>
@@ -148,6 +240,7 @@ onBeforeUnmount(() => clearInterval(tick))
       <div class="pg-btns">
         <button @click="copy(created.token)">Скопировать токен</button>
         <button class="plain" @click="copy(link)">Скопировать ссылку для входа</button>
+        <button class="plain" @click="copy(invite)">Скопировать приглашение</button>
         <span v-if="copied" class="gu-ok">скопировано</span>
       </div>
       <small>Ссылка открывает сайт сразу с этим токеном. Проверять её лучше в окне инкогнито: в вашем браузере она не сработает.</small>
@@ -156,7 +249,10 @@ onBeforeUnmount(() => clearInterval(tick))
     <ul v-if="list.length" class="gu-list">
       <li v-for="g in list" :key="g.id">
         <span>{{ g.label || 'Без имени' }} <small>· {{ g.pages.length ? `страниц: ${g.pages.length}` : 'все страницы' }} · осталось {{ left(g.expires) }}</small></span>
-        <button class="plain danger" @click="revoke(g)">Отозвать</button>
+        <span class="gu-row-btns">
+          <button class="plain" @click="startEdit(g)">Страницы</button>
+          <button class="plain danger" @click="revoke(g)">Отозвать</button>
+        </span>
       </li>
     </ul>
     <p v-else class="gu-empty">Действующих гостевых токенов нет.</p>
@@ -173,6 +269,12 @@ onBeforeUnmount(() => clearInterval(tick))
 .gu-page.on { border-color: var(--gold); background: rgba(214, 77, 169, .08); }
 .gu-page input { accent-color: var(--gold); }
 .gu-pages small { color: var(--muted); }
+.gu-tpl { display: inline-flex; align-items: center; }
+.gu-x { padding: 0 6px; font: inherit; font-size: 16px; color: var(--muted); background: transparent; border: 0; cursor: pointer; }
+.gu-save { display: flex; flex-wrap: wrap; gap: 6px; }
+.gu-save input { flex: 1; min-width: 180px; }
+.gu-edit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px dashed var(--gold); border-radius: 12px; }
+.gu-row-btns { display: flex; gap: 6px; }
 .gu-new { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding: 14px 16px; border: 1px dashed var(--gold); border-radius: 12px; }
 .gu-new code { padding: 10px 12px; font-size: 16px; word-break: break-all; user-select: all; background: var(--bg); border-radius: 8px; }
 .gu-new small { color: var(--muted); }

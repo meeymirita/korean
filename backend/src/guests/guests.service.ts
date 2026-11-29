@@ -66,6 +66,17 @@ export class GuestsService implements OnModuleInit, OnModuleDestroy {
     return { id, label: name, created, expires, pages, token }
   }
 
+  /** Меняет список открытых страниц у выданного токена (пустой список: открыто всё). Гость увидит перемены при следующем обновлении страницы. */
+  async setPages(id: string, pagesIn: unknown) {
+    const pages = this.parsePages(pagesIn)
+    const orm = await this.db.orm()
+    const row = await orm.guest.findUnique({ where: { id }, select: { id: true, label: true } })
+    if (!row) throw new NotFoundException({ error: 'not found' })
+    await orm.guest.update({ where: { id }, data: { pages: pages.join(',') } })
+    await this.events.log('guest_pages', `${row.label || id}, ${pages.length ? `страниц: ${pages.length}` : 'все страницы'}`)
+    return { id, pages }
+  }
+
   async revoke(id: string) {
     const row = await (await this.db.orm()).guest.findUnique({ where: { id }, select: { id: true, label: true } })
     if (!row) throw new NotFoundException({ error: 'not found' })

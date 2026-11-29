@@ -724,13 +724,15 @@ export const useProgressStore = defineStore('progress', () => {
       headers: { ...headers(), ...(confirm ? { 'X-Confirm-Token': confirm } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
-    if (!res.ok) throw new Error(method === 'POST' ? confirmError(res.status) : res.status === 403 ? 'гостевые токены создаёт только владелец' : `ошибка сервера ${res.status}`)
+    if (!res.ok) throw new Error(method === 'POST' || method === 'PATCH' ? confirmError(res.status) : res.status === 403 ? 'гостевые токены создаёт только владелец' : `ошибка сервера ${res.status}`)
     return res.json()
   }
   /** Гостевой токен даёт доступ ко всему, поэтому создаётся только с повторным вводом токена владельца. */
   const createGuest = (hours: number, label: string, confirm: string, pages: string[] = []) =>
     guestApi<GuestToken & { token: string }>('POST', '/api/guests', { hours, label, ...(pages.length ? { pages } : {}) }, confirm)
   const listGuests = () => guestApi<GuestToken[]>('GET', '/api/guests')
+  /** Меняет страницы выданного токена (повторный ввод токена владельца: можно открыть больше, чем было). */
+  const setGuestPages = (id: string, pages: string[], confirm: string) => guestApi<{ id: string; pages: string[] }>('PATCH', `/api/guests/${id}`, { pages }, confirm)
   const revokeGuest = (id: string) => guestApi<{ ok: true }>('DELETE', `/api/guests/${id}`)
 
   /* ---------- копия и сброс ---------- */
@@ -773,6 +775,6 @@ export const useProgressStore = defineStore('progress', () => {
   return {
     data, goal, info, todayOk, isMarked, toggleMark, addMood, goalDone, studyDays, status, record, importXp, setProfile, setSettings, addTime,
     token, bearer, session, sessionCreatedAt, needs2fa, setSession, unlocked, sync, syncMessage, init, restore, takeRestoredLogin, push, connect, connectSession, disconnect, exportJson, importJson, reset, needsConfirm,
-    role, isGuest, guestExpires, guestPages, createGuest, listGuests, revokeGuest,
+    role, isGuest, guestExpires, guestPages, createGuest, listGuests, setGuestPages, revokeGuest,
   }
 })

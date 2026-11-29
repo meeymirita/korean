@@ -65,6 +65,21 @@ describe('сервер: гостевые токены', () => {
     }
   })
 
+  test('страницы выданного токена можно изменить, только повторив токен владельца; гость сам этого не может', async () => {
+    const g = await create({ hours: 1, pages: ['grammar'] })
+    const noConfirm = await s.call('PATCH', `/api/guests/${g.id}`, OWNER, { pages: ['grammar', 'words'] }, { 'X-Confirm-Token': 'wrong' })
+    assert.equal(noConfirm.status, 403)
+    const ok = await s.call('PATCH', `/api/guests/${g.id}`, OWNER, { pages: ['words', 'grammar'] })
+    assert.equal(ok.status, 200)
+    assert.deepEqual((await ok.json()).pages, ['grammar', 'words'])
+    assert.equal((await s.call('GET', '/api/notes', g.token)).headers.get('x-guest-pages'), 'grammar,words')
+    assert.equal((await s.call('PATCH', `/api/guests/${g.id}`, OWNER, { pages: [] })).status, 200)
+    assert.equal((await s.call('GET', '/api/notes', g.token)).headers.get('x-guest-pages'), null, 'пустой список: открыто всё')
+    assert.equal((await s.call('PATCH', '/api/guests/nope', OWNER, { pages: [] })).status, 404)
+    assert.equal((await s.call('PATCH', `/api/guests/${g.id}`, OWNER, { pages: 'x' })).status, 400)
+    assert.equal((await s.call('PATCH', `/api/guests/${g.id}`, g.token, { pages: [] })).status, 403)
+  })
+
   test('гость заходит: роль, срок в заголовках, заметок владельца не видит', async () => {
     await s.call('PUT', '/api/notes', OWNER, { v: 1, updated: 5, notes: [{ id: 'a', title: 'Тайна', text: 'x', created: 1, updated: 1 }] })
     const g = await create()
