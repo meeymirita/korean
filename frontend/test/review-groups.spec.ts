@@ -67,7 +67,7 @@ describe('«Повторение»: выбор группы', () => {
     expect(left.length).toBe(cols[1]!.findAll('.mg-card').length)
     // галочка «показывать чтение» прячет чтение под корейским словом
     expect(w.find('.mg-col .mg-card small, .mg-col .mg-card .rd').exists()).toBe(true)
-    await w.find('.chk input').setValue(false)
+    await w.find('.rv-chk input').setValue(false)
     expect(w.find('.mg-col .mg-card small, .mg-col .mg-card .rd').exists()).toBe(false)
     await w.findAll('.rv-modes .chip')[0]!.trigger('click')
     await vi.waitFor(() => expect(w.find('.mg').exists()).toBe(false))

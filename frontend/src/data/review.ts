@@ -36,6 +36,42 @@ export function dueWords(p: ProgressData, now = Date.now()): DueWord[] {
   return out.sort((a, b) => Number(b.reason === 'wrong') - Number(a.reason === 'wrong') || b.overdue - a.overdue)
 }
 
+export interface GroupStat {
+  total: number
+  /** выучено: серия верных ответов не меньше `KNOWN_STREAK` */
+  known: number
+  /** в работе: на слово отвечали, но оно ещё не выучено */
+  learning: number
+  /** новые: ещё ни разу не отвечали */
+  fresh: number
+  /** пора повторить по расписанию (`intervalDays`) */
+  due: number
+  /** точность по всем ответам слов группы, %; нет ответов: null */
+  accuracy: number | null
+  answers: number
+}
+
+/** Статистика группы по списку слов (`k`): по очкам и датам ответов, как их считает «Повторение». */
+export function groupStats(p: ProgressData, keys: readonly string[], now = Date.now()): GroupStat {
+  const out: GroupStat = { total: 0, known: 0, learning: 0, fresh: 0, due: 0, accuracy: null, answers: 0 }
+  let ok = 0
+  for (const k of new Set(keys)) {
+    out.total++
+    const stat = p.words[k]
+    if (!stat || stat.ok + stat.bad === 0) {
+      out.fresh++
+      continue
+    }
+    ok += stat.ok
+    out.answers += stat.ok + stat.bad
+    if (stat.streak >= KNOWN_STREAK) out.known++
+    else out.learning++
+    if (now - stat.last >= intervalDays(stat.streak) * DAY) out.due++
+  }
+  if (out.answers) out.accuracy = Math.round((ok / out.answers) * 100)
+  return out
+}
+
 const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
 
 export interface WeekDay {

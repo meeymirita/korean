@@ -4,7 +4,7 @@ import { close, load, stubLocalStorage } from './_load.mjs'
 
 stubLocalStorage()
 const review = await load('/src/data/review.ts')
-const { intervalDays, dueWords, weekSummary } = review
+const { intervalDays, dueWords, weekSummary, groupStats } = review
 const { normalize, dayKey, KNOWN_STREAK } = await load('/src/stores/progress.ts')
 const { D } = await load('/src/data/korean/words.ts')
 after(close)
@@ -154,5 +154,24 @@ describe('раунд «Повторения»: pickSession и newToday', () => {
       ],
     })
     assert.equal(newToday(p, NOW), 2)
+  })
+})
+
+describe('groupStats', () => {
+  test('считает выученные, в работе, новые, просроченные и точность', () => {
+    const t = NOW.getTime()
+    const p = data({
+      words: {
+        [A]: { ok: 6, bad: 0, streak: KNOWN_STREAK, last: t },
+        [B]: { ok: 1, bad: 1, streak: 0, last: t },
+      },
+    })
+    const s = groupStats(p, [A, B, C, A], t)
+    assert.deepEqual(s, { total: 3, known: 1, learning: 1, fresh: 1, due: 1, accuracy: 88, answers: 8 })
+  })
+
+  test('без ответов точности нет, всё новое', () => {
+    const s = groupStats(data({}), [A, B], NOW.getTime())
+    assert.deepEqual(s, { total: 2, known: 0, learning: 0, fresh: 2, due: 0, accuracy: null, answers: 0 })
   })
 })

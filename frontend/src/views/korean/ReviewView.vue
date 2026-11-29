@@ -6,9 +6,12 @@ import MarkStar from '@/components/korean/MarkStar.vue'
 import PicCards from '@/components/korean/PicCards.vue'
 import MatchGame from '@/components/korean/MatchGame.vue'
 import { usePersisted } from '@/composables/usePersisted'
+import { useRouter } from 'vue-router'
 import { useQueryParam } from '@/composables/useQueryParam'
 import { picUrl } from '@/data/korean/word-pics'
 import { CATN, D } from '@/data/korean/words'
+import { GROUP_LISTS } from '@/data/reviewGroups'
+import ReviewStats from '@/components/korean/ReviewStats.vue'
 import { STUDY } from '@/data/korean/study'
 import { PAIR_SETS, SETS, pickRound, pool, type TWord } from '@/data/korean/trainer'
 import { NEW_NOTE, newToday, pickSession, type SessionCard } from '@/data/review'
@@ -17,7 +20,10 @@ import { newRound, useProgressStore } from '@/stores/progress'
 
 const progress = useProgressStore()
 /** Вкладка в адресе (`?tab=pics`): обычные карточки или «Картинки к словам». */
-const tab = useQueryParam('tab', 'cards', ['cards', 'pics'] as const)
+const tab = useQueryParam('tab', 'cards', ['cards', 'pics', 'stats'] as const)
+const router = useRouter()
+/** Из статистики: открыть повторение выбранной группы (один переход, чтобы вкладка и группа поменялись вместе). */
+const pickGroup = (id: string) => void router.push({ query: { g: id } })
 /* ---------- группа и режим в адресе: ?g=<группа>&m=match ---------- */
 /** Группы: «all» (все слова), темы словаря, наборы по грамматике и предложения; пусто: группа ещё не выбрана, показан список групп. */
 const GROUP_IDS = ['', 'all', ...Object.keys(CATN), ...SETS.map(x => x.id), ...PAIR_SETS.map(x => x.id)]
@@ -28,17 +34,6 @@ const mode = useQueryParam('m', 'cards', ['cards', 'match'] as const)
 const cat = computed(() => (group.value === 'all' ? '' : group.value))
 const open = ref(false)
 
-interface GroupCard {
-  id: string
-  name: string
-  n: number
-}
-const themeCount = (c: string) => STUDY.filter(d => d.c.includes(c)).length
-const GROUP_LISTS: { title: string; items: GroupCard[] }[] = [
-  { title: 'Слова', items: [{ id: 'all', name: 'Все слова', n: STUDY.length }, ...Object.entries(CATN).map(([c, name]) => ({ id: c, name, n: themeCount(c) }))] },
-  { title: 'Грамматика', items: SETS.map(x => ({ id: x.id, name: x.title, n: pool(x.id).length })) },
-  { title: 'Предложения', items: PAIR_SETS.map(x => ({ id: x.id, name: x.title, n: pool(x.id).length })) },
-]
 const groupName = computed(() => GROUP_LISTS.flatMap(g => g.items).find(g => g.id === group.value)?.name ?? '')
 
 /* ---------- порция: сколько слов за раз и сколько новых в день (числа вводит владелец, помнятся в браузере) ---------- */
@@ -201,8 +196,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     <div class="rv-tabs" role="tablist" aria-label="Режим повторения">
       <button type="button" role="tab" class="chip" :class="{ on: tab === 'cards' }" :aria-selected="tab === 'cards'" @click="tab = 'cards'">Карточки</button>
       <button type="button" role="tab" class="chip" :class="{ on: tab === 'pics' }" :aria-selected="tab === 'pics'" @click="tab = 'pics'">Картинки</button>
+      <button type="button" role="tab" class="chip" :class="{ on: tab === 'stats' }" :aria-selected="tab === 'stats'" @click="tab = 'stats'">Статистика</button>
     </div>
     <PicCards v-if="tab === 'pics'" />
+    <ReviewStats v-else-if="tab === 'stats'" @pick="pickGroup" />
     <template v-else>
     <!-- список групп: маленькие карточки, нажатие открывает повторение только этой группы -->
     <div v-if="!group" class="rv-groups">
