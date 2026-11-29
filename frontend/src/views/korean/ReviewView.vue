@@ -10,7 +10,8 @@ import { useRouter } from 'vue-router'
 import { useQueryParam } from '@/composables/useQueryParam'
 import { picUrl } from '@/data/korean/word-pics'
 import { CATN, D } from '@/data/korean/words'
-import { GROUP_LISTS } from '@/data/reviewGroups'
+import { GROUP_LISTS, glyphOf, groupWords, hasStats } from '@/data/reviewGroups'
+import { groupStats } from '@/data/review'
 import ReviewStats from '@/components/korean/ReviewStats.vue'
 import { STUDY } from '@/data/korean/study'
 import { PAIR_SETS, SETS, pickRound, pool, type TWord } from '@/data/korean/trainer'
@@ -34,6 +35,16 @@ const mode = useQueryParam('m', 'cards', ['cards', 'match'] as const)
 const cat = computed(() => (group.value === 'all' ? '' : group.value))
 const open = ref(false)
 
+/** Плитки списка групп: число слов, доля выученного и сколько пора повторить (у предложений статистики нет). */
+const pickerLists = computed(() =>
+  GROUP_LISTS.map(gl => ({
+    title: gl.title,
+    items: gl.items.map(g => {
+      const st = hasStats(g.id) ? groupStats(progress.data, groupWords(g.id).map(w => w.k)) : null
+      return { ...g, glyph: glyphOf(g.id), due: st?.due ?? 0, pct: st && st.total ? Math.round((st.known / st.total) * 100) : null }
+    }),
+  })),
+)
 const groupName = computed(() => GROUP_LISTS.flatMap(g => g.items).find(g => g.id === group.value)?.name ?? '')
 
 /* ---------- порция: сколько слов за раз и сколько новых в день (числа вводит владелец, помнятся в браузере) ---------- */
@@ -204,12 +215,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     <!-- список групп: маленькие карточки, нажатие открывает повторение только этой группы -->
     <div v-if="!group" class="rv-groups">
       <p class="rv-pick">Выбери группу слов: повторение пойдёт только по ней.</p>
-      <section v-for="gl in GROUP_LISTS" :key="gl.title" class="rv-gsec">
+      <section v-for="gl in pickerLists" :key="gl.title" class="rv-gsec">
         <h3>{{ gl.title }}</h3>
         <div class="rv-ggrid">
-          <button v-for="g in gl.items" :key="g.id" type="button" class="rv-gcard" :data-group="g.id" @click="group = g.id">
-            <b>{{ g.name }}</b>
-            <small>{{ g.n }}</small>
+          <button v-for="g in gl.items" :key="g.id" type="button" class="rv-gcard" :data-group="g.id" :style="{ '--p': Math.max(g.pct ?? 0, g.pct ? 4 : 0) + '%' }" @click="group = g.id">
+            <span class="rv-gw ko">{{ g.glyph }}</span>
+            <span v-if="g.due" class="rv-gdue">пора {{ g.due }}</span>
+            <span class="rv-gt"><b>{{ g.name }}</b><small>{{ g.n }} слов<template v-if="g.pct !== null"> · {{ g.pct }}%</template></small></span>
           </button>
         </div>
       </section>
@@ -332,13 +344,18 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .review-page .rv-pick { margin: 0 0 14px; color: var(--muted); font-size: 15px; }
 .review-page .rv-gsec { margin-bottom: 18px; }
 .review-page .rv-gsec h3 { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--muted); }
-.review-page .rv-ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.review-page .rv-gcard { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; font: inherit; text-align: left; color: var(--ink); cursor: pointer;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; transition: transform .15s, box-shadow .15s, border-color .15s; }
-.review-page .rv-gcard:hover { transform: translateY(-2px); border-color: #d64da9; box-shadow: 0 8px 20px rgba(110, 90, 190, .14); }
-.review-page .rv-gcard:focus-visible { outline: 2px solid var(--accent, #8a6cf0); outline-offset: 2px; }
-.review-page .rv-gcard b { font-size: 15px; font-weight: 700; line-height: 1.25; }
-.review-page .rv-gcard small { font-size: 12.5px; color: var(--muted); }
+.review-page .rv-ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.review-page .rv-gcard { position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; aspect-ratio: 1.5; min-height: 92px; padding: 10px 12px; font: inherit; text-align: left; color: var(--ink); cursor: pointer; overflow: hidden;
+  background: #fff; border: 1px solid rgba(32, 38, 92, .1); border-radius: 16px; transition: transform .15s, box-shadow .15s; }
+.review-page .rv-gcard:hover { transform: scale(1.04); box-shadow: 0 10px 24px rgba(110, 90, 190, .16); z-index: 2; }
+.review-page .rv-gcard:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* прогресс: одна тонкая черта снизу, длина = доля выученного */
+.review-page .rv-gcard::after { content: ""; position: absolute; left: 12px; bottom: 0; height: 3px; width: min(var(--p, 0%), calc(100% - 24px)); background: var(--ink); border-radius: 3px 3px 0 0; }
+.review-page .rv-gw { font-size: 22px; font-weight: 700; line-height: 1.1; opacity: .85; }
+.review-page .rv-gdue { position: absolute; right: 8px; top: 8px; padding: 1px 7px; font-size: 11px; font-weight: 700; color: var(--ink); background: #fff; border: 1px solid var(--ink); border-radius: 99px; }
+.review-page .rv-gt { display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px; }
+.review-page .rv-gt b { font-size: 14px; font-weight: 700; line-height: 1.15; }
+.review-page .rv-gt small { font-size: 12px; color: var(--muted); }
 .review-page .rv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 4px 0 14px; }
 .review-page .rv-bar .chip { cursor: pointer; color: var(--ink); }
 .review-page .rv-bar .chip.on { color: #fff; }

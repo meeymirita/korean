@@ -13,7 +13,7 @@ describe('«Повторение»: выбор группы', () => {
     expect(w.findAll('.rv-gcard').map(c => c.find('b').text())).toEqual(['Все слова', ...Object.values(CATN), ...SETS.map(s => s.title), ...PAIR_SETS.map(s => s.title)])
     expect(w.findAll('.rv-gsec h3').map(h => h.text())).toEqual(['Слова', 'Грамматика', 'Предложения'])
     expect(w.find('.rv-deck').exists()).toBe(false)
-    expect(w.find('.rv-gcard[data-group="qwords"] small').text()).toBe(String(pool('qwords').length))
+    expect(w.find('.rv-gcard[data-group="qwords"] small').text()).toContain(`${pool('qwords').length} слов`)
     w.unmount()
   })
 
