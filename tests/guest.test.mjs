@@ -219,7 +219,8 @@ describe('гость: открыты только выбранные стран�
   test('в списке нет личных страниц владельца и вкладок справочника, а готовые наборы ссылаются только на существующие', () => {
     const ids = GUEST_PAGES.map(p => p.id)
     for (const s of sections) {
-      if (s.owner || s.group) assert.ok(!ids.includes(s.id), `${s.id} не должен быть в списке`)
+      if (s.owner || s.group === 'ref') assert.ok(!ids.includes(s.id), `${s.id} не должен быть в списке`)
+      else if (s.id !== 'home') assert.ok(ids.includes(s.id), `${s.id} должен быть в списке`)
     }
     for (const id of ['game', 'grammar', 'words', 'ref', 'cabinet']) assert.ok(ids.includes(id), id)
     assert.equal(new Set(ids).size, ids.length)

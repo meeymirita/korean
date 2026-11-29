@@ -219,9 +219,9 @@ onBeforeUnmount(() => clearInterval(tick))
           <span>{{ p.title }}</span>
         </label>
       </div>
-      <form class="gu-save" @submit.prevent="addTemplate">
-        <input v-model="tplName" maxlength="30" placeholder="Сохранить отмеченное как набор: название" aria-label="Название набора" />
-        <button type="submit" class="chip" :disabled="!tplName.trim() || !picked.size">Сохранить набор</button>
+      <form class="pg-form gu-save" @submit.prevent="addTemplate">
+        <input v-model="tplName" maxlength="30" placeholder="Название набора, например «для Леры»" aria-label="Название набора" />
+        <button type="submit" :disabled="!tplName.trim() || !picked.size">Сохранить как набор</button>
       </form>
       <div v-if="editing" class="gu-edit">
         <b>Меняем страницы токена «{{ editing.label || 'Без имени' }}»</b>
@@ -264,7 +264,7 @@ onBeforeUnmount(() => clearInterval(tick))
 .gu-pages { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
 .gu-pages-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .gu-presets { display: flex; flex-wrap: wrap; gap: 6px; }
-.gu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.gu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 6px; }
 .gu-page { display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; user-select: none; }
 .gu-page.on { border-color: var(--gold); background: rgba(214, 77, 169, .08); }
 .gu-page input { accent-color: var(--gold); }
