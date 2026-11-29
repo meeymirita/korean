@@ -42,7 +42,7 @@ beforeEach(() => {
 })
 
 describe('«Слова»: «Входящие»', () => {
-  it('«API» мелкой ссылкой внизу страницы рядом со ссылкой на большой словарь; в шапке кнопок нет', async () => {
+  it('«API» мелкой ссылкой под заголовком рядом со ссылкой на большой словарь; в шапке кнопок нет', async () => {
     const w = await mountSuspended(WordsView, { route: '/korean/words' })
     expect(w.findAll('.page-head button, .page-head a').length).toBe(0)
     const foot = w.find('.wd-foot')

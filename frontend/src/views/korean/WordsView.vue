@@ -111,6 +111,10 @@ import { picThumb } from '@/data/korean/word-pics'
 <template>
   <div class="wrap words-page">
     <SectionHead id="words" :sub="progress.unlocked ? '' : `словарь корейского · ${D.length} слов`" :big="D.length" />
+    <p v-if="!apiOn" class="wd-foot">
+      <RouterLink to="/dict">Большой словарь: 52 тысячи слов →</RouterLink>
+      <button type="button" class="wd-api inbox-btn" :aria-pressed="apiOn" title="JSON-адреса и входящие слова и материалы" @click="apiOn = true">{{ API_NAME }}</button>
+    </p>
     <section v-if="apiOn" class="api-page" :aria-label="API_NAME">
       <div class="api-actions">
         <button type="button" class="nw-add inbox-btn" :aria-pressed="apiOn" @click="apiOn = false">← К словарю</button>
@@ -196,10 +200,6 @@ import { picThumb } from '@/data/korean/word-pics'
       <template v-if="fav && !q">Звёздочек пока нет: нажми ☆ рядом со словом, и оно появится здесь.</template>
       <template v-else>Ничего не нашлось по «<span v-html="esc(q)"></span>».<br />Попробуй другое слово или русскую форму («ем» → «есть»).</template>
     </div>
-    <p class="wd-foot">
-      <RouterLink to="/dict">Большой словарь: 52 тысячи слов →</RouterLink>
-      <button type="button" class="wd-api inbox-btn" :aria-pressed="apiOn" title="JSON-адреса и входящие слова и материалы" @click="apiOn = true">{{ API_NAME }}</button>
-    </p>
     </template>
   </div>
 </template>
@@ -228,7 +228,7 @@ import { picThumb } from '@/data/korean/word-pics'
 .study .wd-topics-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 9px 20px; font: inherit; font-size: 15px; font-weight: 700; color: #fff; text-decoration: none; background: linear-gradient(100deg, #e86bc0, #d64da9); border: 0; border-radius: 99px; box-shadow: 0 6px 16px rgba(214, 77, 169, .3); cursor: pointer; }
 .study .wd-topics-toggle:hover { filter: brightness(1.06); }
 /* внизу страницы: ссылка на большой словарь и «API» мелким шрифтом */
-.study .wd-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 34px 0 0; font-size: 12.5px; color: var(--muted); }
+.study .wd-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 4px 0 14px; font-size: 12.5px; color: var(--muted); }
 .study .wd-foot a, .study .wd-foot .wd-api { padding: 0; font: inherit; font-size: 12.5px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; }
 .study .wd-foot a:hover, .study .wd-foot .wd-api:hover { color: var(--ink); }
 </style>
