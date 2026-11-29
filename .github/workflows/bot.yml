@@ -18,7 +18,8 @@ permissions:
 jobs:
   bot:
     name: Бот-игрок
-    runs-on: ubuntu-latest
+    # не ubuntu-latest: на Ubuntu 26.04 Playwright 1.50 не ставит chromium-headless-shell (ERROR: does not support ... ubuntu26.04-x64); 24.04 поддерживается
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/korean_bot
