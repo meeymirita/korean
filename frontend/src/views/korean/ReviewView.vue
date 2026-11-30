@@ -14,15 +14,18 @@ import { GROUP_LISTS, glyphOf, groupWords, hasStats } from '@/data/reviewGroups'
 import { groupStats } from '@/data/review'
 import ReviewStats from '@/components/korean/ReviewStats.vue'
 import GroupIcon from '@/components/korean/GroupIcon.vue'
+import FullHistory from '@/components/korean/FullHistory.vue'
 import MoodAsk from '@/components/korean/MoodAsk.vue'
 import { SECTION_ICON, iconOf } from '@/lib/groupIcons'
 import { STUDY } from '@/data/korean/study'
-import { PAIR_SETS, SETS, pickRound, pool, type TWord } from '@/data/korean/trainer'
+import { PAIR_SETS, SETS, pickRound, pool, shown, type TWord } from '@/data/korean/trainer'
 import { NEW_NOTE, newToday, pickSession, type SessionCard } from '@/data/review'
 import { burst, cascade, pop } from '@/lib/fx'
 import { newRound, useProgressStore } from '@/stores/progress'
+import { useExamStore } from '@/stores/exam'
 
 const progress = useProgressStore()
+const exam = useExamStore()
 /** Вкладка в адресе (`?tab=pics`): обычные карточки или «Картинки к словам». */
 const tab = useQueryParam('tab', 'cards', ['cards', 'pics', 'stats'] as const)
 const router = useRouter()
@@ -33,7 +36,7 @@ const pickGroup = (id: string) => void router.push({ query: { g: id } })
 const GROUP_IDS = ['', 'all', ...Object.keys(CATN), ...SETS.map(x => x.id), ...PAIR_SETS.map(x => x.id)]
 const group = useQueryParam('g', '', GROUP_IDS)
 /** Режим внутри группы: карточки «Помню / Не помню» или «Соединить слова» (две колонки, как «Найди пару»). */
-const mode = useQueryParam('m', 'cards', ['cards', 'match'] as const)
+const mode = useQueryParam('m', 'cards', ['cards', 'match', 'full'] as const)
 /** Группа для подбора слов: пусто = все слова. */
 const cat = computed(() => (group.value === 'all' ? '' : group.value))
 const open = ref(false)
@@ -68,7 +71,7 @@ function saveNums() {
   } catch {
     /* без хранилища числа просто не запомнятся */
   }
-  if (mode.value === 'match') startMatch()
+  if (mode.value !== 'cards') startMatch()
   else start()
 }
 
@@ -78,10 +81,49 @@ const matchId = ref(0)
 /** Чтение русскими буквами под корейским словом: та же галочка и то же запоминание, что в «Найди пару» */
 const showReading = usePersisted('tr_reading', true, v => typeof v === 'boolean')
 const hasReading = computed(() => matchWords.value.some(w => w.r))
+/* «Полная проверка»: весь список группы частями по 20 слов, в конце итог */
+const PART = 20
+type Res = { ok: TWord[]; wrong: TWord[]; skipped: TWord[] }
+const fullParts = ref<TWord[][]>([])
+const fullIdx = ref(0)
+const fullRes = ref<Res>({ ok: [], wrong: [], skipped: [] })
+const fullFinished = ref(false)
+/** повтор только слабых слов: в историю группы не пишется (там только полные проверки) */
+let fullRetry = false
+/** корейская запись → русская подпись, для сохранённых проверок */
+const labelOf = computed(() => new Map(pool(cat.value).map(w => [w.k, shown(w)] as const)))
+const fmtAt = (t: number) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+/** сохранённые проверки выбранной группы, новые сверху */
+const showHist = ref(false)
+const history = computed(() => exam.fullChecks[group.value] ?? [])
 function startMatch(words?: TWord[]) {
-  matchWords.value = words ?? pickRound(pool(cat.value), Math.max(2, Math.min(size.value, 12)))
+  matchWords.value = words ?? pickRound(pool(cat.value), mode.value === 'full' ? Infinity : Math.max(2, Math.min(size.value, 12)))
+  if (mode.value === 'full') {
+    const all = matchWords.value
+    const parts: TWord[][] = []
+    for (let i = 0; i < all.length; i += PART) parts.push(all.slice(i, i + PART))
+    // хвост из одного слова присоединяем к предыдущей части: одну карточку не соединить
+    if (parts.length > 1 && parts[parts.length - 1]!.length < 2) parts[parts.length - 2]!.push(...parts.pop()!)
+    fullParts.value = parts
+    fullIdx.value = 0
+    fullRes.value = { ok: [], wrong: [], skipped: [] }
+    fullFinished.value = false
+    fullRetry = !!words
+  }
   matchId.value++
 }
+function nextPart(r: Res) {
+  fullRes.value = { ok: [...fullRes.value.ok, ...r.ok], wrong: [...fullRes.value.wrong, ...r.wrong], skipped: [...fullRes.value.skipped, ...r.skipped] }
+  if (fullIdx.value + 1 < fullParts.value.length) fullIdx.value++
+  else {
+    fullFinished.value = true
+    const r = fullRes.value
+    if (!fullRetry && group.value) void exam.saveFull(group.value, { ok: r.ok.map(w => w.k), skipped: r.skipped.map(w => w.k), wrong: r.wrong.map(w => w.k) })
+  }
+}
+const lastPart = computed(() => fullIdx.value + 1 >= fullParts.value.length)
+/** Что повторять после итога: ошибки и «не знаю» */
+const toRepeat = computed(() => [...fullRes.value.wrong, ...fullRes.value.skipped])
 
 /* ---------- раунд ---------- */
 /** Очередь карточек: первая на экране. «Не помню» возвращает карточку в очередь через несколько штук, раунд идёт, пока очередь не опустеет. */
@@ -192,13 +234,14 @@ onMounted(() => {
   } catch {
     /* хранилища нет: остаются 10 и 5 */
   }
-  if (group.value) mode.value === 'match' ? startMatch() : start()
+  if (group.value) mode.value !== 'cards' ? startMatch() : start()
+  void exam.loadFull()
   document.addEventListener('keydown', onKey)
 })
 // выбрали группу или сменили режим: собираем раунд заново
 watch([group, mode], () => {
   if (!group.value) return
-  if (mode.value === 'match') startMatch()
+  if (mode.value !== 'cards') startMatch()
   else start()
 })
 onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
@@ -241,16 +284,43 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
       <div class="rv-modes" role="tablist" aria-label="Что делать с группой">
         <button type="button" role="tab" class="chip" :class="{ on: mode === 'cards' }" :aria-selected="mode === 'cards'" @click="mode = 'cards'">Карточки</button>
         <button type="button" role="tab" class="chip" :class="{ on: mode === 'match' }" :aria-selected="mode === 'match'" @click="mode = 'match'">Соединить слова</button>
+        <button type="button" role="tab" class="chip" :class="{ on: mode === 'full' }" :aria-selected="mode === 'full'" @click="mode = 'full'">Полная проверка</button>
+        <button type="button" class="chip" @click="showHist = true">История прохождений</button>
       </div>
     </div>
+    <FullHistory v-if="showHist" :title="groupName" :checks="history" :labels="labelOf" @close="showHist = false" />
     <div class="fcb rv-opts">
-      <label class="rv-num">Слов за раз <input v-model="size" type="number" min="1" max="50" inputmode="numeric" @change="saveNums" /></label>
-      <label v-if="mode === 'match' && hasReading" class="rv-chk"><input v-model="showReading" type="checkbox" /> показывать чтение</label>
+      <label v-if="mode !== 'full'" class="rv-num">Слов за раз <input v-model="size" type="number" min="1" max="50" inputmode="numeric" @change="saveNums" /></label>
+      <label v-if="mode !== 'cards' && hasReading" class="rv-chk"><input v-model="showReading" type="checkbox" /> показывать чтение</label>
       <label v-if="mode === 'cards'" class="rv-num">Новых в день <input v-model="newMax" type="number" min="0" max="50" inputmode="numeric" @change="saveNums" /></label>
     </div>
-    <div v-if="mode === 'match'" class="rv-match">
+    <div v-if="mode !== 'cards'" class="rv-match">
       <p v-if="matchWords.length < 2" class="rv-pick">В этой группе мало слов для соединения.</p>
-      <MatchGame v-else :key="matchId" :words="matchWords" :show-reading="showReading" @again="startMatch()" @retry="startMatch($event)" />
+      <template v-else-if="mode === 'full'">
+        <div v-if="fullFinished" class="rv-sum">
+          <h3>Итог: {{ matchWords.length }} слов</h3>
+          <div class="rv-sum-grid">
+            <div class="rv-sum-box ok"><b>{{ fullRes.ok.length }}</b><span>правильно</span></div>
+            <div class="rv-sum-box skip"><b>{{ fullRes.skipped.length }}</b><span>не знаю</span></div>
+            <div class="rv-sum-box bad"><b>{{ fullRes.wrong.length }}</b><span>неверно</span></div>
+          </div>
+          <details v-if="fullRes.skipped.length" open><summary>Не знаю ({{ fullRes.skipped.length }})</summary>
+            <ul><li v-for="w in fullRes.skipped" :key="w.n"><span class="ko">{{ w.k }}</span> — {{ shown(w) }}</li></ul></details>
+          <details v-if="fullRes.wrong.length" open><summary>Неверно ({{ fullRes.wrong.length }})</summary>
+            <ul><li v-for="w in fullRes.wrong" :key="w.n"><span class="ko">{{ w.k }}</span> — {{ shown(w) }}</li></ul></details>
+          <details v-if="fullRes.ok.length"><summary>Правильно ({{ fullRes.ok.length }})</summary>
+            <ul><li v-for="w in fullRes.ok" :key="w.n"><span class="ko">{{ w.k }}</span> — {{ shown(w) }}</li></ul></details>
+          <div class="rv-sum-act">
+            <button v-if="toRepeat.length > 1" type="button" class="chip on" @click="startMatch(toRepeat)">Повторить «не знаю» и ошибки ({{ toRepeat.length }})</button>
+            <button type="button" class="chip" @click="startMatch()">Заново</button>
+          </div>
+        </div>
+        <template v-else>
+          <p class="rv-pick">Часть {{ fullIdx + 1 }} из {{ fullParts.length }}</p>
+          <MatchGame :key="matchId + '-' + fullIdx" :words="fullParts[fullIdx]!" :show-reading="showReading" skippable :step-label="lastPart ? 'Показать итог' : 'Дальше →'" @next="nextPart" />
+        </template>
+      </template>
+      <MatchGame v-else :key="matchId" :words="matchWords" :show-reading="showReading" skippable @again="startMatch()" @retry="startMatch($event)" />
     </div>
     <template v-else>
     <p class="rv-info">
@@ -350,6 +420,20 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .review-page .rv-yuna { --w: 100%; --x: 0px; --y: 0px; width: var(--w); max-width: 600px; justify-self: end; align-self: end; height: auto;
   transform: translate(var(--x), var(--y)); pointer-events: none; user-select: none; }
 /* список групп: маленькие карточки */
+.review-page .rv-sum { margin-top: 14px; }
+.review-page .rv-sum h3 { margin: 0 0 12px; font-size: 20px; }
+.review-page .rv-sum-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.review-page .rv-sum-box { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.review-page .rv-sum-box b { font-size: 30px; }
+.review-page .rv-sum-box span { font-size: 13px; color: var(--muted); }
+.review-page .rv-sum-box.ok b { color: var(--ok); }
+.review-page .rv-sum-box.bad b { color: var(--bad); }
+.review-page .rv-sum details { margin: 8px 0; }
+.review-page .rv-sum summary { cursor: pointer; font-weight: 600; }
+.review-page .rv-sum ul { margin: 8px 0 0; padding-left: 20px; columns: 2; column-gap: 24px; }
+.review-page .rv-sum .ko { font-family: var(--ko); font-weight: 700; }
+.review-page .rv-sum-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+@media (max-width: 560px) { .review-page .rv-sum ul { columns: 1; } }
 .review-page .rv-pick { margin: 0 0 14px; color: var(--muted); font-size: 15px; }
 .review-page .rv-gsec { margin-bottom: 18px; }
 .review-page .rv-gsec h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 20px; font-weight: 700; color: var(--ink); }

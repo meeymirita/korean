@@ -99,6 +99,28 @@ export const useExamStore = defineStore('exam', () => {
     }
   }
 
+  /** «Полная проверка» на странице «Повторение»: последние проверки по группам (слова корейской записью). */
+  type FullCheck = { at: number; ok: string[]; skipped: string[]; wrong: string[] }
+  const fullChecks = ref<Record<string, FullCheck[]>>({})
+  async function loadFull() {
+    try {
+      const res = await fetchT('/api/exams/review-full', { headers: headers() })
+      if (res.ok) fullChecks.value = ((await res.json()) as { groups: typeof fullChecks.value }).groups ?? {}
+    } catch {
+      /* без сети остаётся прежнее */
+    }
+  }
+  async function saveFull(group: string, r: { ok: string[]; skipped: string[]; wrong: string[] }): Promise<boolean> {
+    try {
+      const res = await fetchT('/api/exams/review-full', { method: 'POST', headers: headers(), body: JSON.stringify({ group, ...r }) })
+      if (!res.ok) return false
+      fullChecks.value = ((await res.json()) as { groups: typeof fullChecks.value }).groups
+      return true
+    } catch {
+      return false
+    }
+  }
+
   /** Разбор последних попыток (новые сверху). */
   async function log(id: string): Promise<ExamAttempt[]> {
     try {
@@ -149,5 +171,5 @@ export const useExamStore = defineStore('exam', () => {
       return { error: errText(e) }
     }
   }
-  return { results, loaded, load, units, loadUnits, saveUnit, blitzDays, blitzWeak, loadBlitz, saveBlitz, log, loadDraft, saveDraft, dropDraft, submit }
+  return { results, loaded, load, units, loadUnits, saveUnit, fullChecks, loadFull, saveFull, blitzDays, blitzWeak, loadBlitz, saveBlitz, log, loadDraft, saveDraft, dropDraft, submit }
 })

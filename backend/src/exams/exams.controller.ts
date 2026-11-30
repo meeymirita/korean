@@ -57,6 +57,17 @@ export class ExamsController {
     return this.exams.saveUnit(body ?? {})
   }
 
+  /** «Полная проверка» на странице «Повторение»: последние проверки по группам слов. */
+  @Get('review-full')
+  fullChecks() {
+    return this.exams.fullChecks().then(groups => ({ groups }))
+  }
+
+  @Post('review-full')
+  saveFull(@Body() body: { group?: unknown; ok?: unknown; skipped?: unknown; wrong?: unknown }) {
+    return this.exams.saveFull(body ?? {})
+  }
+
   /** Разбор последних попыток по правилу: где были ошибки. */
   @Get(':id/log')
   log(@Param('id') id: string) {

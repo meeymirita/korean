@@ -8,8 +8,8 @@ import { burst, cascade, pop, shake } from '@/lib/fx'
 import { newRound, useProgressStore } from '@/stores/progress'
 import { formatClock, useTimerStore } from '@/stores/timer'
 
-const props = defineProps<{ words: TWord[]; showReading: boolean }>()
-const emit = defineEmits<{ again: []; retry: [words: TWord[]] }>()
+const props = defineProps<{ words: TWord[]; showReading: boolean; skippable?: boolean; stepLabel?: string }>()
+const emit = defineEmits<{ again: []; retry: [words: TWord[]]; next: [res: { ok: TWord[]; wrong: TWord[]; skipped: TWord[] }] }>()
 
 const progress = useProgressStore()
 /** Номер раунда для журнала (компонент создаётся заново на каждый раунд). */
@@ -23,7 +23,10 @@ const matched = ref(new Set<number>())
 const missed = ref(new Set<number>())
 const wrong = ref<{ l: number; r: number } | null>(null)
 const mistakes = ref(0)
-const done = computed(() => matched.value.size === props.words.length)
+/** Слова, про которые сказали «Не знаю»: выбывают из раунда, в прогресс идут как ошибка. */
+const skipped = ref(new Set<number>())
+const gone = (id: number) => matched.value.has(id) || skipped.value.has(id)
+const done = computed(() => matched.value.size + skipped.value.size === props.words.length)
 
 /* ---------- карточки, линии и перетаскивание ---------- */
 const board = ref<HTMLElement>()
@@ -73,7 +76,7 @@ function cardAt(x: number, y: number, from: 'l' | 'r') {
   for (const [key, el] of cards) {
     if (!key.startsWith(side)) continue
     const id = Number(key.slice(1))
-    if (matched.value.has(id)) continue
+    if (gone(id)) continue
     const r = el.getBoundingClientRect()
     if (x < r.left - REACH_X || x > r.right + REACH_X || y < r.top - REACH_Y || y > r.bottom + REACH_Y) continue
     const dist = Math.abs(y - (r.top + r.height / 2))
@@ -89,7 +92,7 @@ const blockScroll = (e: TouchEvent) => {
   if (drag.value && e.cancelable) e.preventDefault()
 }
 function down(e: PointerEvent, side: 'l' | 'r', id: number) {
-  if (e.button !== 0 || matched.value.has(id) || wrong.value) return
+  if (e.button !== 0 || gone(id) || wrong.value) return
   start = { x: e.clientX, y: e.clientY }
   drag.value = { side, id, x: e.clientX, y: e.clientY, moved: false }
   window.addEventListener('pointermove', move)
@@ -196,7 +199,7 @@ const cardText = (key: string) => {
 }
 /** Подробности для журнала: что соединили, как, и что ещё оставалось на экране. */
 function detailOf(word: TWord, picked: TWord) {
-  const open = (side: 'l' | 'r', list: TWord[]) => list.filter(w => !matched.value.has(w.n)).map(w => cardText(side + w.n))
+  const open = (side: 'l' | 'r', list: TWord[]) => list.filter(w => !gone(w.n)).map(w => cardText(side + w.n))
   return { r: round, ...matchDetail(word, picked, {
     via,
     leftText: cardText('l' + word.n),
@@ -207,7 +210,7 @@ function detailOf(word: TWord, picked: TWord) {
 }
 
 function pick(side: 'l' | 'r', id: number) {
-  if (matched.value.has(id) || wrong.value) return
+  if (gone(id) || wrong.value) return
   if (side === 'l') selL.value = id
   else selR.value = id
   if (selL.value === null || selR.value === null) return
@@ -237,20 +240,41 @@ function pick(side: 'l' | 'r', id: number) {
   }
 }
 
+/** «Не знаю»: слово и его перевод убираются из раунда, ответ идёт в прогресс как ошибка. */
+function skip(id: number) {
+  if (gone(id) || wrong.value) return
+  const word = props.words.find(x => x.n === id)
+  if (word) {
+    progress.record({ word: statKey(word), ok: false, source: 'trainer', mode: 'match', detail: { r: round, q: word.k, a: shown(word), y: 'не знаю' } })
+  }
+  if (selL.value === id) selL.value = null
+  if (selR.value === id) selR.value = null
+  skipped.value = new Set(skipped.value).add(id)
+  missed.value = new Set(missed.value).add(id)
+}
+
 const missedWords = computed(() => props.words.filter(w => missed.value.has(w.n)))
+/** Итог части для «Полной проверки»: верно с первого раза, ошибались, «не знаю». */
+function finishStep() {
+  emit('next', {
+    ok: props.words.filter(w => !missed.value.has(w.n)),
+    wrong: props.words.filter(w => missed.value.has(w.n) && !skipped.value.has(w.n)),
+    skipped: props.words.filter(w => skipped.value.has(w.n)),
+  })
+}
 </script>
 
 <template>
   <div class="mg">
     <div class="mg-bar">
-      <span>{{ matched.size }} из {{ words.length }}</span>
+      <span>{{ matched.size + skipped.size }} из {{ words.length }}</span>
       <span :class="{ bad: mistakes }">ошибок: {{ mistakes }}</span>
       <button v-if="timer.available" class="mg-clock" :class="{ on: timer.running }" @click="timer.toggle()">
         {{ timer.running ? 'Пауза' : 'Старт' }} · {{ formatClock(timer.session) }}
       </button>
       <button class="mg-refresh" @click="emit('again')">Обновить слова</button>
     </div>
-    <div class="mg-progress"><i :style="{ width: (matched.size / words.length) * 100 + '%' }"></i></div>
+    <div class="mg-progress"><i :style="{ width: ((matched.size + skipped.size) / words.length) * 100 + '%' }"></i></div>
 
     <div ref="board" class="mg-board" @dragstart.prevent @contextmenu.prevent>
       <svg class="mg-lines" aria-hidden="true">
@@ -269,9 +293,8 @@ const missedWords = computed(() => props.words.filter(w => missed.value.has(w.n)
         <circle v-if="dragDot" :cx="dragDot.x" :cy="dragDot.y" r="6" class="drag-dot" />
       </svg>
       <div class="mg-col">
+        <div v-for="w in left" :key="w.n" class="mg-row">
         <button
-          v-for="w in left"
-          :key="w.n"
           :ref="setCard('l', w.n)"
           class="mg-card ko"
           data-side="l"
@@ -280,15 +303,18 @@ const missedWords = computed(() => props.words.filter(w => missed.value.has(w.n)
             'mg-aim': over === 'l' + w.n,
             sel: selL === w.n,
             ok: matched.has(w.n),
+            skip: skipped.has(w.n),
             bad: wrong?.l === w.n,
           }"
-          :disabled="matched.has(w.n)"
+          :disabled="gone(w.n)"
           @pointerdown="down($event, 'l', w.n)"
           @click="onClick('l', w.n)"
         >
           <b>{{ w.k }}</b>
           <small v-if="showReading && w.r">{{ w.r }}</small>
         </button>
+        <button v-if="skippable && !gone(w.n)" type="button" class="mg-skip" @click="skip(w.n)">Не знаю</button>
+        </div>
       </div>
       <div class="mg-col">
         <button
@@ -302,9 +328,10 @@ const missedWords = computed(() => props.words.filter(w => missed.value.has(w.n)
             'mg-aim': over === 'r' + w.n,
             sel: selR === w.n,
             ok: matched.has(w.n),
+            skip: skipped.has(w.n),
             bad: wrong?.r === w.n,
           }"
-          :disabled="matched.has(w.n)"
+          :disabled="gone(w.n)"
           @pointerdown="down($event, 'r', w.n)"
           @click="onClick('r', w.n)"
         >
@@ -318,12 +345,13 @@ const missedWords = computed(() => props.words.filter(w => missed.value.has(w.n)
         <b><template v-if="mistakes === 0"><Icon name="sakura" /> Без ошибок!</template><template v-else>Готово!</template></b>
         <span>ошибок: {{ mistakes }}</span>
       </div>
-      <div class="mg-actions">
+      <div v-if="stepLabel" class="mg-actions"><button @click="finishStep">{{ stepLabel }}</button></div>
+      <div v-else class="mg-actions">
         <button v-if="missedWords.length" @click="emit('retry', missedWords)">Повторить ошибки ({{ missedWords.length }})</button>
         <button @click="emit('again')">Новый раунд</button>
       </div>
     </div>
-    <MoodAsk v-if="done" class="mg-mood" />
+    <MoodAsk v-if="done && !stepLabel" class="mg-mood" />
   </div>
 </template>
 
@@ -351,6 +379,13 @@ const missedWords = computed(() => props.words.filter(w => missed.value.has(w.n)
 .study .mg-card.sel { border-color: var(--gold); background: var(--gold-soft); transform: scale(1.02); }
 .study .mg-card.ok { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); opacity: .55; cursor: default; }
 .study .mg-card.bad { background: var(--bad-bg); border-color: var(--bad); }
+.study .mg-card.skip { opacity: .35; cursor: default; text-decoration: line-through; }
+.study .mg-row { position: relative; display: flex; flex-direction: column; }
+.study .mg-row .mg-card { width: 100%; }
+.study .mg-row:has(.mg-skip) .mg-card { padding-right: 84px; }
+.study .mg-skip { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); z-index: 3; padding: 4px 10px; font-size: 12px; font-weight: 600; color: var(--muted);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 99px; cursor: pointer; transition: border-color .15s, color .15s; }
+.study .mg-skip:hover { color: var(--ink); border-color: var(--gold); }
 /* карточка, к которой подвели линию: только цвет и обводка, без увеличения (от scale список «прыгал» при переходе с карточки на карточку) */
 /* класс именно mg-aim, а не over: на странице игр у `.game .over` (окно конца игры движка) стоит display: none, и карточка под линией исчезала, а колонка съезжала */
 .study .mg-card.mg-aim { border-color: var(--gold); background: var(--gold-soft); box-shadow: 0 0 0 3px var(--gold-soft); }

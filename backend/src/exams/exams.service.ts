@@ -78,6 +78,25 @@ export function applyUnit(store: Record<string, UnitResult>, unit: unknown, righ
 }
 
 /**
+ * «Полная проверка» на странице «Повторение» (`meta.exams:review-full`): по каждой группе слов последние проверки с итогом
+ * (слова с первого раза верно, «не знаю», с ошибками). Слова хранятся корейской записью.
+ */
+export interface FullCheck { at: number; ok: string[]; skipped: string[]; wrong: string[] }
+const FULL = 'exams:review-full'
+const FULL_GROUP = /^[A-Za-z0-9_-]{1,40}$/
+export const FULL_KEEP = 60
+const FULL_WORDS = 1500
+const cleanWords = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 100).slice(0, FULL_WORDS) : []
+/** Добавляет проверку группы (новые сверху, до FULL_KEEP): чистая функция, проверяется без базы. */
+export function applyFull(store: Record<string, FullCheck[]>, body: { group?: unknown; ok?: unknown; skipped?: unknown; wrong?: unknown }, now = Date.now()): Record<string, FullCheck[]> {
+  if (typeof body?.group !== 'string' || !FULL_GROUP.test(body.group)) throw new BadRequestException({ error: 'invalid group' })
+  const ok = cleanWords(body.ok), skipped = cleanWords(body.skipped), wrong = cleanWords(body.wrong)
+  if (ok.length + skipped.length + wrong.length < 2) throw new BadRequestException({ error: 'invalid check' })
+  return { ...store, [body.group]: [{ at: now, ok, skipped, wrong }, ...(store[body.group] ?? [])].slice(0, FULL_KEEP) }
+}
+
+/**
  * Блиц дня на сервере (`meta.exams:blitz`): итог лучшего блица за каждый из последних 30 дней (по ним сайт считает серию дней подряд) и слабые правила
  * (сколько верных из скольких по каждому правилу, старое затухает), чтобы блиц на любом устройстве чаще брал темы, где были ошибки.
  */
@@ -213,6 +232,21 @@ export class ExamsService implements OnModuleInit, OnModuleDestroy {
     } catch {
       return {}
     }
+  }
+
+  async fullChecks(): Promise<Record<string, FullCheck[]>> {
+    try {
+      const v = JSON.parse((await this.db.getMeta(FULL)) ?? '{}')
+      return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, FullCheck[]>) : {}
+    } catch {
+      return {}
+    }
+  }
+
+  async saveFull(body: { group?: unknown; ok?: unknown; skipped?: unknown; wrong?: unknown }, now = Date.now()) {
+    const next = applyFull(await this.fullChecks(), body ?? {}, now)
+    await this.db.setMeta(FULL, JSON.stringify(next))
+    return { groups: next }
   }
 
   async saveUnit(body: { unit?: unknown; right?: unknown; total?: unknown }, now = Date.now()) {

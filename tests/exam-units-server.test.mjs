@@ -32,6 +32,33 @@ describe('API /api/exams/units', () => {
   })
 })
 
+describe('API /api/exams/review-full', () => {
+  let server
+  before(async () => {
+    server = await start()
+  })
+
+  test('закрыто без токена; сначала пусто', async () => {
+    assert.equal((await server.call('GET', '/api/exams/review-full')).status, 401)
+    assert.deepEqual(await (await server.call('GET', '/api/exams/review-full', OWNER)).json(), { groups: {} })
+  })
+
+  test('проверки группы копятся, новые сверху, лишнее отсекается', async () => {
+    await server.call('POST', '/api/exams/review-full', OWNER, { group: 'verbs', ok: ['가다'], skipped: ['먹다'], wrong: [] })
+    const r = await server.call('POST', '/api/exams/review-full', OWNER, { group: 'verbs', ok: ['가다', '먹다'], skipped: [], wrong: ['오다'] })
+    const list = (await r.json()).groups.verbs
+    assert.equal(list.length, 2)
+    assert.deepEqual(list[0].ok, ['가다', '먹다'])
+    for (let i = 0; i < 70; i++) await server.call('POST', '/api/exams/review-full', OWNER, { group: 'verbs', ok: ['가다'], skipped: ['먹다'], wrong: [] })
+    assert.equal((await (await server.call('GET', '/api/exams/review-full', OWNER)).json()).groups.verbs.length, 60)
+  })
+
+  test('неверные данные отклоняются 400', async () => {
+    for (const bad of [{ group: 'в ё', ok: ['a', 'b'] }, { group: 'verbs', ok: ['a'] }, { group: 'verbs' }, {}])
+      assert.equal((await server.call('POST', '/api/exams/review-full', OWNER, bad)).status, 400, JSON.stringify(bad))
+  })
+})
+
 describe('API /api/exams/blitz', () => {
   let server
   before(async () => {
