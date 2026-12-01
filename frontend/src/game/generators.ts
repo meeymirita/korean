@@ -1379,10 +1379,10 @@ function futWrongMark(ko: string){
   return j===0||j===8?stem+'을 거예요':stem+'ㄹ 거예요';
 }
 function genFut(){
-  const bk=fromBank(bankFuture(),'fut','Поставь глагол в форму будущего: -(으)ㄹ 거예요','🔮');
-  if(bk)return bk;
   const later=Math.random()<.4;
   if(!later){
+    const bk=fromBank(bankFuture(),'fut','Поставь глагол в форму будущего: -(으)ㄹ 거예요','🔮');
+    if(bk)return bk;
     const i=pickW(FUT_S.map((x,k)=>k),k=>'ft:'+k);
     const x=FUT_S[i]!;
     const right=futureForm(x[2])!;

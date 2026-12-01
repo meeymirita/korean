@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { analyze } from '@/data/korean/parse'
 import { answerAndNext, hasBatchim, start } from './game-helpers'
 
 // Игры по разделам грамматики (вынесено из game.spec.ts: тот не помещался в память на CI).
+/** Глаголы, при которых место с 에 (движение и «находиться»). */
+const AT_VERBS = ['가다', '오다', '있다', '없다', '돌아가다', '돌아오다', '들어가다', '올라가다', '다니다']
+
 describe('игры по разделам грамматики', () => {
   it('«Это или не это»: форма по 받침 и по смыслу (это / не это)', () => {
     start('neg')
@@ -25,8 +29,9 @@ describe('игры по разделам грамматики', () => {
     for (let i = 0; i < 150; i++) {
       const sentence = (document.querySelector('.sentence')!.textContent ?? '').replace(/\s+/g, ' ')
       const right = answerAndNext()
-      // 에 при движении и «находиться» (가다, 오다, 있다, 없다…), 에서 при действии в месте; задания из банка предложений бывают в любом времени и вопросом
-      const moves = /(가요|갔어요|갈 거예요|와요|왔어요|올 거예요|있어요|없어요|있었어요|없었어요|있을 거예요|없을 거예요|다녀요|다녔어요|돌아|들어|올라)/.test(sentence)
+      // 에 при движении и «находиться» (가다, 오다, 있다, 없다…), 에서 при действии в месте; задания из банка предложений бывают в любом времени, вопросом и длинными: смотрим на глаголы разбором
+      const lemmas = analyze(sentence.replace(/_+/g, ' ')).filter(x => x.type === 'verb' && x.lemma).map(x => x.lemma!)
+      const moves = lemmas.some(l => AT_VERBS.includes(l))
       expect(right, sentence).toBe(moves ? '에' : '에서')
       if (moves) to++
       else at++
@@ -39,7 +44,7 @@ describe('игры по разделам грамматики', () => {
     const ko: Record<string, string> = { 'этот (рядом со мной)': '이', 'эта вещь (рядом со мной)': '이것', 'здесь (рядом со мной)': '여기', 'вон тот (далеко от обоих)': '저', 'вон там (далеко от обоих)': '저기', 'вон та вещь (далеко от обоих)': '저것' }
     start('dem')
     let checked = 0
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 400; i++) {
       // у задания с указателем в предложении подписи-вопроса нет (его проверяет bot-gen)
       const prompt = (document.querySelector('.prompt')?.textContent ?? '').trim()
       const right = answerAndNext()
