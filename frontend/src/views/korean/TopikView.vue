@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import ExamRun from '@/components/korean/ExamRun.vue'
+import TopikExams from '@/components/korean/TopikExams.vue'
 import TopikQuiz from '@/components/korean/TopikQuiz.vue'
 import { useGrammarModal } from '@/composables/useGrammarModal'
 import { G, type Gram } from '@/data/korean/grammar'
 import { FORMAT, LISTENING, SOURCES, levelOf, neededShare, readingRange, totalRange, vocabMargin, vocabShare, type ListeningMode, type Measures } from '@/data/korean/topik'
+import { examWeight, fromRuns, mix, toRuns, type Attempt, type ManualMock } from '@/data/korean/topik-exams'
 import { MOCK_POINTS, mockBlocks, vocabQuestions, type Q } from '@/data/korean/topik-mock'
 import { ruleLabel, summarize, type ExamBlock, type ExamMistake, type PointResult } from '@/data/korean/exam'
 import { fetchT } from '@/lib/http'
@@ -18,7 +20,7 @@ const toast = useToastStore()
 
 /* ---------- результаты теста слов и пробников: на сервере (у владельца), кэш в браузере на случай, если сети нет ---------- */
 interface Test { at: number; n: number; correct: number; wrong: number }
-interface Mock { at: number; l: number | null; r: number; src: 'site' | 'real'; n: number }
+type Mock = ManualMock
 interface Store { tests: Test[]; mocks: Mock[] }
 const KEY = 'topik_v1'
 const store = ref<Store>({ tests: [], mocks: [] })
@@ -31,7 +33,7 @@ function normalize(raw: unknown): Store | null {
   if (!r || !Array.isArray(r.tests) || !Array.isArray(r.mocks)) return null
   return {
     tests: r.tests.filter(t => typeof t.n === 'number').map(t => ({ at: Number(t.at), n: Number(t.n), correct: Number(t.correct ?? t.known ?? 0), wrong: Number(t.wrong ?? 0) })),
-    mocks: r.mocks.filter(m => typeof m.r === 'number').map(m => ({ at: Number(m.at), l: m.l === null || m.l === undefined ? null : Number(m.l), r: Number(m.r), src: m.src === 'site' ? 'site' : 'real', n: Number(m.n ?? 0) })),
+    mocks: r.mocks.filter(m => typeof m.r === 'number').map(m => ({ at: Number(m.at), l: m.l === null || m.l === undefined ? null : Number(m.l), r: Number(m.r), src: m.src === 'site' ? 'site' : 'real', n: Number(m.n ?? 0), ...(typeof m.v === 'string' ? { v: m.v } : {}) })),
   }
 }
 const cacheWrite = () => {
@@ -53,6 +55,17 @@ async function save() {
 }
 type Entry = [number, string, string, string]
 const pool = ref<Entry[]>([])
+/** Попытки настоящих вариантов (сервер, `TopikExams.vue`): они поправляют прогноз. */
+const attempts = ref<Attempt[]>([])
+async function loadAttempts() {
+  if (!canSave.value) return
+  try {
+    const res = await fetchT('/api/topik/attempts', { headers: headers() })
+    if (res.ok) attempts.value = ((await res.json()) as { attempts: Attempt[] }).attempts
+  } catch {
+    /* без попыток прогноз остаётся по формуле */
+  }
+}
 onMounted(async () => {
   try {
     const local = normalize(JSON.parse(localStorage.getItem(KEY) ?? 'null'))
@@ -62,6 +75,7 @@ onMounted(async () => {
   }
   pool.value = (await import('@/data/korean/topik-pool')).TOPIK_POOL
   if (!canSave.value) return
+  void loadAttempts()
   try {
     const res = await fetchT('/api/topik', { headers: headers() })
     if (!res.ok) return
@@ -91,8 +105,22 @@ const siteKnown = computed(() => Object.values(progress.data.words).filter(w => 
 const measures = computed<Measures>(() => ({ vocab: vocabPart.value, vocabN: lastTest.value?.n ?? 0, grammar: grammarShare.value, accuracy: acc.value?.share ?? null }))
 
 const mode = ref<ListeningMode>('same')
-const reading = computed(() => readingRange(measures.value))
-const total = computed(() => (reading.value ? totalRange(reading.value, mode.value) : null))
+/** Что говорят настоящие экзамены (попытки на сайте и записанные вручную) и с каким весом они сильнее формулы. */
+const evidence = computed(() => fromRuns(toRuns(attempts.value, store.value.mocks)))
+const wExam = computed(() => (evidence.value ? examWeight(evidence.value.n) : 0))
+const formulaReading = computed(() => readingRange(measures.value))
+const reading = computed(() => {
+  const ev = evidence.value
+  if (!ev) return formulaReading.value
+  return formulaReading.value ? mix(formulaReading.value, ev.reading, wExam.value) : ev.reading
+})
+const total = computed(() => {
+  if (!reading.value) return null
+  const ev = evidence.value?.listening
+  if (!ev) return totalRange(reading.value, mode.value)
+  const r = reading.value
+  return { lo: Math.round(r.lo + ev.lo), mid: Math.round(r.mid + ev.mid), hi: Math.round(r.hi + ev.hi) }
+})
 const lvl = computed(() => (total.value ? levelOf(total.value.mid) : 0))
 const need1 = computed(() => neededShare(FORMAT.level1, mode.value))
 const need2 = computed(() => neededShare(FORMAT.level2, mode.value))
@@ -148,24 +176,19 @@ const ruleRows = computed(() =>
     .sort((a, b) => a.share - b.share),
 )
 
-/* ---------- настоящий пробник, введённый вручную ---------- */
-const mockL = ref<number | null>(null)
-const mockR = ref<number | null>(null)
-const okScore = (v: number | null) => v !== null && Number.isFinite(v) && v >= 0 && v <= 100
-function addMock() {
-  if (!okScore(mockL.value) || !okScore(mockR.value)) return
-  store.value.mocks = [...store.value.mocks, { at: Date.now(), l: Math.round(mockL.value!), r: Math.round(mockR.value!), src: 'real' as const, n: 0 }].slice(-50)
-  mockL.value = mockR.value = null
+/* ---------- записи экзаменов: настоящие варианты (сервер) и пробники, записанные вручную ---------- */
+function onAttempt(a: Attempt) {
+  attempts.value = [...attempts.value, a]
+}
+const onAttemptRemoved = (id: string) => (attempts.value = attempts.value.filter(a => a.id !== id))
+function onAddMock(m: Mock) {
+  store.value.mocks = [...store.value.mocks, m].sort((x, y) => x.at - y.at).slice(-50)
   void save()
 }
-const lastMock = computed(() => store.value.mocks.at(-1) ?? null)
-/** Сравнение последнего пробника с прогнозом: пробник с сайта сравнивается по чтению, настоящий по сумме. */
-const cmp = computed(() => {
-  const m = lastMock.value
-  if (!m || !reading.value) return ''
-  const side = m.src === 'real' && m.l !== null ? { v: m.l + m.r, lo: total.value?.lo ?? 0, hi: total.value?.hi ?? 0 } : { v: m.r, lo: Math.round(reading.value.lo), hi: Math.round(reading.value.hi) }
-  return side.v > side.hi ? 'Реальный результат выше прогноза: формула занижает.' : side.v < side.lo ? 'Реальный результат ниже прогноза: формула завышает.' : 'Результат внутри прогноза.'
-})
+function onRemoveMock(at: number) {
+  store.value.mocks = store.value.mocks.filter(m => !(m.src === 'real' && m.at === at))
+  void save()
+}
 const fmtDate = (t: number) => new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
 const clearAll = () => {
   store.value = { tests: [], mocks: [] }
@@ -204,12 +227,13 @@ const clearAll = () => {
         </template>
       </svg>
       <div class="verdict" :class="`v${lvl}`">
-        <template v-if="!total">Пройди тест слов ниже, и появится прогноз.</template>
+        <template v-if="!total">Пройди тест слов или один вариант экзамена ниже, и появится прогноз.</template>
         <template v-else-if="lvl === 0">Сейчас около {{ total.mid }} из 200: до 1-го уровня (80) не хватает примерно {{ Math.max(1, FORMAT.level1 - total.mid) }} баллов.</template>
         <template v-else-if="lvl === 1">Сейчас около {{ total.mid }} из 200: это 1-й уровень; до 2-го (140) около {{ FORMAT.level2 - total.mid }} баллов.</template>
         <template v-else>Сейчас около {{ total.mid }} из 200: это уровень 2 (от 140).</template>
       </div>
-      <div class="modes" role="group" aria-label="Допущение про аудирование">
+      <p v-if="evidence" class="note src">Прогноз опирается на {{ evidence.n }} {{ evidence.n === 1 ? 'попытку' : evidence.n < 5 ? 'попытки' : 'попыток' }} настоящих экзаменов (вес {{ Math.round(wExam * 100) }}%){{ formulaReading ? ' и на формулу по словам и грамматике' : '' }}; аудирование взято из экзаменов{{ evidence.listening ? '' : ' (в записях его нет, поэтому допущение ниже)' }}.</p>
+      <div v-if="!evidence?.listening" class="modes" role="group" aria-label="Допущение про аудирование">
         <button v-for="(m, id) in LISTENING" :key="id" type="button" class="chip" :class="{ on: mode === id }" @click="mode = id as ListeningMode">{{ m.label }}</button>
       </div>
     </section>
@@ -290,27 +314,8 @@ const clearAll = () => {
       </div>
     </section>
 
-    <!-- пробный тест -->
-    <section class="card mock">
-      <h2>Свои пробники</h2>
-      <p>Если решали настоящий пробный TOPIK I, впиши баллы блоков (0–100): страница покажет, насколько прогноз близок. Своих пробников у вас может не быть: прошлые экзамены лежат в архивах ниже (аудирование требует звука, поэтому его вы решаете вне сайта).</p>
-      <form class="mf" @submit.prevent="addMock">
-        <label>Аудирование <input v-model.number="mockL" type="number" min="0" max="100" inputmode="numeric" /></label>
-        <label>Чтение <input v-model.number="mockR" type="number" min="0" max="100" inputmode="numeric" /></label>
-        <button type="submit" :disabled="!okScore(mockL) || !okScore(mockR)">Записать</button>
-      </form>
-      <ul v-if="store.mocks.length" class="ml">
-        <li v-for="m in [...store.mocks].reverse()" :key="m.at">
-          {{ fmtDate(m.at) }}: <template v-if="m.src === 'real'">аудирование {{ m.l }} + чтение {{ m.r }} = <b>{{ (m.l ?? 0) + m.r }}</b> из 200 (уровень {{ levelOf((m.l ?? 0) + m.r) || 'ниже 1-го' }})</template>
-          <template v-else>пробник с сайта: чтение <b>{{ m.r }}</b> из 100 ({{ m.n }} вопросов)</template>
-        </li>
-      </ul>
-      <p v-if="lastMock && reading" class="note">
-        Последний пробник: {{ lastMock.src === 'site' || lastMock.l === null ? `чтение ${lastMock.r}, прогноз чтения ${Math.round(reading.lo)}–${Math.round(reading.hi)}` : `${lastMock.l + lastMock.r}, прогноз ${total?.lo}–${total?.hi}` }}.
-        {{ cmp }}
-      </p>
-      <p class="note">Где взять настоящие: <a href="https://www.topikguide.com/previous-papers/" target="_blank" rel="noopener">архив прошлых экзаменов TOPIK Guide</a> (сторонний, проверьте, что набор настоящий) или раздел «기출문제» на сайте <a href="https://www.topik.go.kr/" target="_blank" rel="noopener">topik.go.kr</a> (он иногда не работает).</p>
-    </section>
+    <!-- настоящие варианты: попытки, история, статистика, запись прошлой попытки -->
+    <TopikExams :mocks="store.mocks" :attempts="attempts" @attempt="onAttempt" @attempt-removed="onAttemptRemoved" @add-mock="onAddMock" @remove-mock="onRemoveMock" />
 
     <!-- факты -->
     <section class="card facts">
@@ -323,7 +328,7 @@ const clearAll = () => {
         </tbody>
       </table>
       <p>Максимум {{ FORMAT.max }} баллов. 1-й уровень: от {{ FORMAT.level1 }}, 2-й: от {{ FORMAT.level2 }}. Письма в TOPIK I нет. Словарь начального уровня оценивают примерно в 800–1 500 слов (разные издатели считают по-разному).</p>
-      <p class="note">Как считается прогноз: чтение ≈ 95 × (0,5 · слова + 0,35 · грамматика + 0,15 · точность), аудирование по выбранному допущению; разброс от погрешности теста слов и ещё ±7. Источники:</p>
+      <p class="note">Как считается прогноз: если есть попытки настоящих экзаменов, берётся их взвешенное среднее по трём последним (вес от 70% при одной попытке до 90% при трёх), остальное достраивает формула: чтение ≈ 95 × (0,5 · слова + 0,35 · грамматика + 0,15 · точность), аудирование по выбранному допущению; разброс от погрешности теста слов и ещё ±7. Источники:</p>
       <ul class="src"><li v-for="s in SOURCES" :key="s.url"><a :href="s.url" target="_blank" rel="noopener">{{ s.title }}</a></li></ul>
       <button v-if="store.tests.length || store.mocks.length" type="button" class="reset" @click="clearAll">Стереть мои результаты на этом устройстве</button>
     </section>

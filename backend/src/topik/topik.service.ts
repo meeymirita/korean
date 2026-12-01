@@ -6,7 +6,7 @@ import { BadRequestException, Injectable } from '@nestjs/common'
 import { Db } from '../db/db.service.js'
 
 export interface TopikTest { at: number; n: number; correct: number; wrong: number }
-export interface TopikMock { at: number; l: number | null; r: number; src: 'site' | 'real'; n: number }
+export interface TopikMock { at: number; l: number | null; r: number; src: 'site' | 'real'; n: number; v?: string }
 export interface TopikData { tests: TopikTest[]; mocks: TopikMock[] }
 
 const KEY = 'topik_v1'
@@ -32,7 +32,10 @@ export function cleanTopik(body: unknown): TopikData {
   const mocks: TopikMock[] = b.mocks.slice(-TOPIK_KEEP).map((m: Record<string, unknown>): TopikMock => {
     const src = m?.src === 'site' || m?.src === 'real' ? m.src : null
     if (!src) throw new BadRequestException({ error: 'invalid topik' })
-    return { at: int(m?.at, AT_MIN, AT_MAX), l: m?.l === null ? null : int(m?.l, 0, 100), r: int(m?.r, 0, 100), src, n: int(m?.n ?? 0, 0, 200) }
+    const out: TopikMock = { at: int(m?.at, AT_MIN, AT_MAX), l: m?.l === null ? null : int(m?.l, 0, 100), r: int(m?.r, 0, 100), src, n: int(m?.n ?? 0, 0, 200) }
+    // вариант экзамена, с которого пробник (необязательно): только номер сессии цифрами
+    if (typeof m?.v === 'string' && /^\d{1,3}$/.test(m.v)) out.v = m.v
+    return out
   })
   return { tests, mocks }
 }
