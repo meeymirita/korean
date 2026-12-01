@@ -5,12 +5,12 @@ export interface Growth { generated: string; commits: number; first: { d: string
 
 export const GROWTH: Growth = {
  "generated": "2026-12-01",
- "commits": 1179,
+ "commits": 1181,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 116832,
+ "lines": 118029,
  "days": [
   {
    "d": "2026-10-21",
@@ -238,10 +238,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-01",
-   "n": 2,
-   "cum": 1179,
-   "add": 92,
-   "del": 21
+   "n": 4,
+   "cum": 1181,
+   "add": 667,
+   "del": 52
   }
  ],
  "marks": [
@@ -642,7 +642,7 @@ export const GROWTH: Growth = {
    "title": "Грамматика: пройдена связка -고 («и», «а потом»)",
    "summary": "Заглушка «-고» из списка «что впереди» стала полной карточкой во «Моих карточках» со статусом «пройдено».",
    "items": 4,
-   "cum": 1179
+   "cum": 1181
   }
  ]
 }

@@ -198,6 +198,7 @@ const PARTICLES: Particle[] = [
   P('하고', 'хаго', 'и (между существительными)', 'hago'),
   P('부터', 'путхо', 'с, начиная с (начало времени или ряда)', 'next_buteo'),
   P('까지', 'ккаджи', 'до (конец времени или ряда)', 'next_buteo'),
+  P('마다', 'мада', 'каждый (после слова времени: 주말마다 — каждые выходные)'),
   P('쯤', 'ччым', 'около, примерно (о времени и количестве)', 'next_sigan'),
   P('이었어요', 'иосоё', 'был(а), было (прошедшее время связки)', 'past_i', ['이었어요', '였어요']),
   P('였어요', 'ёсоё', 'был(а), было (прошедшее время связки)', 'past_i', ['이었어요', '였어요']),
@@ -322,24 +323,26 @@ function analyzeToken(tok: string, depth = 0): Segment[] | null {
     return [{ text: tok, type: 'verb', lemma: fb, gloss: `${base} (форма перед 거예요, от ${fb})`, explain: `${fb.slice(0, -1)} + ${tok.endsWith('을') ? '을' : 'ㄹ'} → ${tok}: основа с ㄹ / 을 перед 거예요`, g: 'future_my' }]
   }
 
-  // «공부해요», «협력해요»: существительное + 하다 в настоящем времени
-  if (tok.endsWith('해요') && tok.length > 2) {
-    const stem = tok.slice(0, -2)
+  // «공부해요», «공부했어요»: существительное + 하다 в настоящем и прошедшем времени
+  const haEnd = tok.endsWith('했어요') ? '했어요' : tok.endsWith('해요') ? '해요' : ''
+  if (haEnd && tok.length > haEnd.length) {
+    const past = haEnd === '했어요'
+    const stem = tok.slice(0, -haEnd.length)
     const head = LEX.get(stem)
     // «미안해요»: в словаре слово лежит целиком как 미안하다 (глагол или прилагательное на -하다)
     const whole = head ? undefined : LEX.get(stem + '하다')
     if (whole) {
-      return [{ ...entrySeg(tok, whole), explain: `${stem}하다 + 아요 → ${tok}: слова на -하다 всегда дают 해요` }]
+      return [{ ...entrySeg(tok, whole), explain: past ? `${stem}하다 + 았어요 → ${tok}: слова на -하다 дают 했어요` : `${stem}하다 + 아요 → ${tok}: слова на -하다 всегда дают 해요` }]
     }
     return [
       head ? entrySeg(stem, head) : { text: stem, type: 'unknown', gloss: 'нет в словаре' },
       {
-        text: '해요',
+        text: haEnd,
         type: 'verb',
-        reading: 'хэё',
-        gloss: 'делать (настоящее время)',
-        explain: '하다 + 아요 → 해요: глаголы на -하다 всегда дают 해요',
-        g: 'ayo',
+        reading: past ? 'хэссоё' : 'хэё',
+        gloss: past ? 'делать (прошедшее время)' : 'делать (настоящее время)',
+        explain: past ? '하다 + 았어요 → 했어요: глаголы на -하다 дают 했어요' : '하다 + 아요 → 해요: глаголы на -하다 всегда дают 해요',
+        g: past ? 'past_my' : 'ayo',
       },
     ]
   }
