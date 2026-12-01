@@ -43,7 +43,7 @@ export const useInboxPicsStore = defineStore('inboxPics', () => {
     const res = await fetchT('/api/inbox-pics', { headers: headers() })
     if (!res.ok) throw await fail(res)
     const d = (await res.json()) as { items: InboxPic[] }
-    items.value = d.items
+    items.value = Array.isArray(d.items) ? d.items : []
     loaded.value = true
   }
 
