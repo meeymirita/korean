@@ -32,7 +32,8 @@ const current = () => {
   const n = Number(m[2])
   const prompt = document.querySelector('.prompt')!.textContent
   const have = tiles().map(word)
-  return LONG_SENTENCES.find(s => {
+  // подходящих может быть несколько (у частей одинаковый перевод, плитки одного предложения покрывают части другого): берём то, чьи слова на экране покрыты полнее всего
+  const fits = LONG_SENTENCES.filter(s => {
     const st = growSteps(s)
     if (st.length !== n || st[k]?.ru !== prompt) return false
     const need = [...stepWords(s, st[k]!.ko)]
@@ -41,7 +42,8 @@ const current = () => {
       if (i >= 0) need.splice(i, 1)
     }
     return need.length === 0
-  })!
+  })
+  return fits.sort((a, b) => stepWords(b, growSteps(b)[k]!.ko).length - stepWords(a, growSteps(a)[k]!.ko).length)[0]!
 }
 
 describe('growSteps: ступени предложений', () => {
