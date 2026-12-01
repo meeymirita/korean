@@ -25,7 +25,8 @@ describe('игры по разделам грамматики', () => {
     for (let i = 0; i < 150; i++) {
       const sentence = (document.querySelector('.sentence')!.textContent ?? '').replace(/\s+/g, ' ')
       const right = answerAndNext()
-      const moves = /(가요|있어요)\.$/.test(sentence.trim())
+      // 에 при движении и «находиться» (가다, 오다, 있다, 없다…), 에서 при действии в месте; задания из банка предложений бывают в любом времени и вопросом
+      const moves = /(가요|갔어요|갈 거예요|와요|왔어요|올 거예요|있어요|없어요|있었어요|없었어요|있을 거예요|없을 거예요|다녀요|다녔어요|돌아|들어|올라)/.test(sentence)
       expect(right, sentence).toBe(moves ? '에' : '에서')
       if (moves) to++
       else at++
@@ -39,7 +40,8 @@ describe('игры по разделам грамматики', () => {
     start('dem')
     let checked = 0
     for (let i = 0; i < 120; i++) {
-      const prompt = (document.querySelector('.prompt')!.textContent ?? '').trim()
+      // у задания с указателем в предложении подписи-вопроса нет (его проверяет bot-gen)
+      const prompt = (document.querySelector('.prompt')?.textContent ?? '').trim()
       const right = answerAndNext()
       if (ko[prompt]) {
         expect(right, prompt).toBe(ko[prompt])
@@ -49,14 +51,20 @@ describe('игры по разделам грамматики', () => {
     expect(checked).toBeGreaterThan(10)
   })
 
-  it('«Уровень вежливости»: другу — 고마워, начальнику — 감사합니다', () => {
+  it('«Уровень вежливости»: другу — 고마워, начальнику — 감사합니다 (адресат в вопросе, форма в ответе)', () => {
+    const FORM: Record<string, string> = {
+      друзьям: '고마워', 'младшему брату или сестре': '고마워', однокласснику: '고마워',
+      'знакомому старше тебя': '고마워요', 'старшему брату': '고마워요', соседке: '고마워요',
+      коллеге: '감사해요', 'товарищу по работе': '감사해요', 'соседу по офису': '감사해요',
+      начальнику: '감사합니다', учителю: '감사합니다', 'незнакомому взрослому': '감사합니다',
+    }
     start('polite')
     let checked = 0
-    for (let i = 0; i < 80; i++) {
-      const prompt = (document.querySelector('.prompt')!.textContent ?? '').trim()
+    for (let i = 0; i < 120; i++) {
+      const prompt = (document.querySelector('.prompt')?.textContent ?? '').trim()
       const right = answerAndNext()
-      if (prompt === 'друзьям') {
-        expect(right).toBe('고마워')
+      if (FORM[prompt]) {
+        expect(right, prompt).toBe(FORM[prompt])
         checked++
       }
       if (prompt === '감사합니다') {
@@ -64,6 +72,6 @@ describe('игры по разделам грамматики', () => {
         checked++
       }
     }
-    expect(checked).toBeGreaterThan(5)
+    expect(checked).toBeGreaterThan(10)
   })
 })
