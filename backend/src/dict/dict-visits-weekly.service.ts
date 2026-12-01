@@ -13,7 +13,10 @@ export function formatDictVisitsWeekly(summary: Awaited<ReturnType<DictVisits['s
   const top = summary.top.slice(0, 8).map(row => `${kind[row.kind] ?? row.kind} «${row.ref}» (${row.n})`).join(', ') || 'пока нет'
   const sources = summary.sources.slice(0, 5).map(row => `${row.src} (${row.n})`).join(', ') || 'прямые заходы или источник не определён'
   const bots = summary.byBot.slice(0, 5).map(row => `${row.who} ${row.n}`).join(', ') || 'нет'
-  const pages = summary.byKind.filter(row => row.kind === 'word' || row.kind === 'set').map(row => `${kind[row.kind]}: ${row.n}`).join(', ') || 'нет данных'
+  const pagesOf = (who: string) => ['word', 'set']
+    .map(k => `${kind[k]} ${summary.byKind.filter(row => row.kind === k && row.who === who).reduce((sum, row) => sum + row.n, 0)}`)
+    .join(', ')
+  const pages = summary.byKind.some(row => row.kind === 'word' || row.kind === 'set') ? `люди: ${pagesOf('человек')}; роботы: ${pagesOf('робот')}` : 'нет данных'
   const end = dayOf(now)
   return [
     `Словарь за неделю · ${summary.since} — ${end}`,
