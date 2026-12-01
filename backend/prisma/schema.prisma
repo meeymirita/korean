@@ -119,6 +119,8 @@ model Image {
   width       Int    @default(0)
   height      Int    @default(0)
   created     BigInt
+  /// только у kind=grammar («Грамматика» во «Входящих»): new | added (уже внесено на сайт); у остальных пусто
+  status      String @default("")
   /// когда убрана в корзину (мс); null: картинка живая
   deletedAt   BigInt? @map("deleted_at")
   @@map("images")

@@ -120,6 +120,8 @@ export const MATERIALS_FORMAT = {
     { method: 'GET', path: '/api/public/rules', auth: 'не нужен', desc: 'правила проверки: что пройдено, что нельзя писать (с примерами), условия платформы; прочитай до отправки и проверь себя' },
     { method: 'POST', path: '/api/new-words', auth: 'токен с записью', desc: 'добавить одно слово во входящие: {ko, ru, reading?, example?, note?}' },
     { method: 'POST', path: '/api/materials', auth: 'токен с записью', desc: 'отправить пачку {source, kind?, items: [...]}' },
+    { method: 'POST', path: '/api/inbox-pics', auth: 'токен с записью', desc: 'картинка для вкладки «Грамматика» (фото страницы, конспект): multipart/form-data, поле file (jpeg, png, gif, webp до 50 МБ) и description (до 1000 знаков: что на картинке, откуда, что с ней сделать); статус new' },
+    { method: 'GET', path: '/api/inbox-pics', auth: 'токен (чтение или запись)', desc: 'картинки «Грамматики» со статусом new (не разобрана) или added (уже внесена на сайт); берись только за new; файл: GET /api/inbox-pics/<id>/file' },
     { method: 'GET', path: '/api/new-words', auth: 'токен (чтение или запись)', desc: 'записанные слова' },
     { method: 'GET', path: '/api/materials', auth: 'токен (чтение или запись)', desc: 'присланные пачки, новые сверху' },
     { method: 'GET', path: '/api/learning', auth: 'токен (чтение или запись)', desc: 'краткая сводка: что пройдено, сколько слов выучено, как идёт учёба; прочитай её первой, чтобы не выходить за пройденное' },

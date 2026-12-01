@@ -73,3 +73,21 @@ if (mres.ok) {
     }
   }
 }
+
+// Картинки «Грамматики» (GET /api/inbox-pics): печатаем новые; SAVE_PICS=<папка> ещё и скачивает их туда (файл <id>.<тип>)
+const pres = await fetch(`${BASE}/api/inbox-pics`, { headers: { Authorization: `Bearer ${token}` } })
+if (pres.ok) {
+  /** @type {{ items: { id: string; name: string; description: string; status: string; mime: string; created: number }[] }} */
+  const { items } = await pres.json()
+  const fresh = items.filter(p => p.status === 'new')
+  console.log(`\n=== Картинки «Грамматики»: новых ${fresh.length}, уже добавлено ${items.length - fresh.length} ===`)
+  for (const p of fresh) {
+    console.log(`[${p.id}] ${p.name} · ${new Date(p.created).toLocaleString('ru-RU')}${p.description ? ` · ${p.description}` : ''}`)
+    if (process.env.SAVE_PICS) {
+      const { mkdir, writeFile } = await import('node:fs/promises')
+      await mkdir(process.env.SAVE_PICS, { recursive: true })
+      const file = await fetch(`${BASE}/api/inbox-pics/${p.id}/file`, { headers: { Authorization: `Bearer ${token}` } })
+      if (file.ok) await writeFile(`${process.env.SAVE_PICS}/${p.id}.${p.mime.split('/')[1]}`, Buffer.from(await file.arrayBuffer()))
+    }
+  }
+}

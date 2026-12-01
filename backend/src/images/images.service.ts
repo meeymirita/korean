@@ -16,8 +16,10 @@ import { SearchClient } from '../search/search.client.js'
 import { YaDiskService } from '../yadisk/yadisk.service.js'
 import { TRASH_DAYS } from '../trash/trash.js'
 
-/** Назначение картинки: «Картинки» в кабинете (gallery), вложение заметки (note), обложка кабинета (cover). Списки у каждого свои. */
-export const KINDS = ['gallery', 'note', 'cover'] as const
+/** Назначение картинки: «Картинки» в кабинете (gallery), вложение заметки (note), обложка кабинета (cover), картинка из «Входящих» → «Грамматика» (grammar). Списки у каждого свои. */
+export const KINDS = ['gallery', 'note', 'cover', 'grammar'] as const
+/** Статус картинки «Грамматика»: new (прислана, не разобрана) и added (уже внесена на сайт). */
+export const GRAMMAR_STATUSES = ['new', 'added'] as const
 export type Kind = (typeof KINDS)[number]
 /** Неиспользуемую картинку заметки или обложки удаляем не раньше, чем через сутки: она могла быть загружена, но ещё не сохранена (например, заметка не ушла на сервер без связи). */
 const ORPHAN_AFTER = 24 * 3600 * 1000
@@ -36,6 +38,7 @@ export interface ImageRow {
   width: number
   height: number
   created: number
+  status: string
 }
 
 const ID = /^[a-f0-9]{16}$/
@@ -56,7 +59,7 @@ export async function pruneImages(db: Db) {
   } catch {
     /* нет профиля */
   }
-  const old = await (await db.orm()).image.findMany({ where: { kind: { not: 'gallery' }, created: { lt: BigInt(Date.now() - ORPHAN_AFTER) } }, select: { id: true, ext: true } }) as { id: string; ext: string }[]
+  const old = await (await db.orm()).image.findMany({ where: { kind: { notIn: ['gallery', 'grammar'] }, created: { lt: BigInt(Date.now() - ORPHAN_AFTER) } }, select: { id: true, ext: true } }) as { id: string; ext: string }[]
   for (const r of old) {
     if (used.has(r.id)) continue
     await (await db.orm()).image.delete({ where: { id: r.id } })
@@ -124,7 +127,7 @@ export class ImagesService {
   }
 
   /** Сохраняет загруженный файл: проверка типа и целостности, миниатюра, запись в базу. */
-  async add(file: { buffer: Buffer; originalname: string; size: number } | undefined, caption: unknown, description?: unknown, kind?: unknown, tags?: unknown) {
+  async add(file: { buffer: Buffer; originalname: string; size: number } | undefined, caption: unknown, description?: unknown, kind?: unknown, tags?: unknown, status?: unknown) {
     if (!file?.buffer?.length) throw new BadRequestException({ error: 'no file' })
     const type = sniff(file.buffer)
     if (!type) throw new BadRequestException({ error: 'unsupported type' })
@@ -156,6 +159,11 @@ export class ImagesService {
       width: meta.width ?? 0,
       height: meta.height ?? 0,
       created: Date.now(),
+      status: '',
+    }
+    if (row.kind === 'grammar') {
+      if (status !== undefined && status !== '' && !(GRAMMAR_STATUSES as readonly string[]).includes(status as string)) throw new BadRequestException({ error: `status: ${GRAMMAR_STATUSES.join(' | ')}` })
+      row.status = typeof status === 'string' && status ? status : 'new'
     }
     await writeFile(this.file(row), file.buffer)
     await writeFile(this.thumb(id), thumb)
@@ -174,19 +182,29 @@ export class ImagesService {
   }
 
   /** Путь к оригиналу или миниатюре и тип для ответа. */
-  async open(id: string, kind: 'file' | 'thumb') {
+  async open(id: string, kind: 'file' | 'thumb', only?: Kind) {
     const row = await this.find(id)
+    if (only && row.kind !== only) throw new NotFoundException({ error: 'not found' })
     const p = kind === 'file' ? this.file(row) : this.thumb(row.id)
     if (!existsSync(p) && !(kind === 'file' && await this.disk.restore(p))) throw new NotFoundException({ error: 'file missing' })
     return { path: p, mime: kind === 'file' ? row.mime : 'image/webp', name: row.name }
   }
 
-  /** Меняет название (caption), описание и/или теги; передавать можно любое из полей. */
-  async update(id: string, body: { caption?: unknown; description?: unknown; tags?: unknown }) {
-    await this.find(id)
-    const { caption, description, tags } = body ?? {}
-    if (caption === undefined && description === undefined && tags === undefined) throw new BadRequestException({ error: 'invalid caption' })
-    const data: { caption?: string; description?: string; tags?: string } = {}
+  /** Проверка назначения: маршрут «Входящих» работает только с картинками `grammar` и не трогает остальные. */
+  async ensureKind(id: string, kind: Kind) {
+    if ((await this.find(id)).kind !== kind) throw new NotFoundException({ error: 'not found' })
+  }
+
+  /** Меняет название (caption), описание, теги и/или статус (только у `grammar`); передавать можно любое из полей. */
+  async update(id: string, body: { caption?: unknown; description?: unknown; tags?: unknown; status?: unknown }) {
+    const row = await this.find(id)
+    const { caption, description, tags, status } = body ?? {}
+    if (caption === undefined && description === undefined && tags === undefined && status === undefined) throw new BadRequestException({ error: 'invalid caption' })
+    const data: { caption?: string; description?: string; tags?: string; status?: string } = {}
+    if (status !== undefined) {
+      if (row.kind !== 'grammar' || typeof status !== 'string' || !(GRAMMAR_STATUSES as readonly string[]).includes(status)) throw new BadRequestException({ error: `status: ${GRAMMAR_STATUSES.join(' | ')}` })
+      data.status = status
+    }
     if (caption !== undefined) {
       if (typeof caption !== 'string' || caption.length > MAX_CAPTION) throw new BadRequestException({ error: 'invalid caption' })
       data.caption = caption.trim()

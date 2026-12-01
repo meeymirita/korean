@@ -8,6 +8,9 @@ import { errText, fetchT } from '@/lib/http'
 import { askConfirm } from '@/composables/useConfirm'
 import { usePersisted } from '@/composables/usePersisted'
 import InboxGroups from '@/components/korean/InboxGroups.vue'
+import InboxPicThumb from '@/components/korean/InboxPicThumb.vue'
+import PhotoViewer from '@/components/korean/PhotoViewer.vue'
+import { MAX_DESCRIPTION, useInboxPicsStore, type InboxPic, type PicStatus } from '@/stores/inboxPics'
 
 /**
  * «Входящие» на странице «Слова»: записанные слова, присланные материалы (тетради, учебник, задания Леры) и подсказка, как их отправлять.
@@ -15,9 +18,10 @@ import InboxGroups from '@/components/korean/InboxGroups.vue'
  */
 const words = useNewWordsStore()
 const mats = useMaterialsStore()
+const pics = useInboxPicsStore()
 const toast = useToastStore()
 
-const tab = usePersisted('inbox_tab', 'words', v => v === 'words' || v === 'sentences' || v === 'materials' || v === 'learning' || v === 'help' || v === 'send')
+const tab = usePersisted('inbox_tab', 'words', v => v === 'words' || v === 'sentences' || v === 'materials' || v === 'grammar' || v === 'learning' || v === 'help' || v === 'send')
 const open = ref<string | null>(null)
 const BASE = computed(() => (import.meta.client ? location.origin : 'https://korean.meeymirita.ru'))
 
@@ -25,7 +29,9 @@ onMounted(() => {
   words.load().catch(() => {})
   mats.load().catch(e => toast.error((e as Error).message))
   mats.loadFormat().catch(() => {})
+  pics.load().catch(e => toast.error((e as Error).message))
 })
+onBeforeUnmount(() => pics.release())
 
 // ---- токен для Claude ----
 const tok = ref<{ token: string; expires: number; write: boolean } | null>(null)
@@ -134,6 +140,94 @@ async function toggleSentence(s: { batch: string; index: number; done: boolean }
   }
 }
 
+// ---- грамматика: картинки с описанием (фото страниц, конспекты) ----
+const picInput = ref<HTMLInputElement | null>(null)
+const picFiles = ref<File[]>([])
+const picDesc = ref('')
+/** статус для загружаемых: «уже добавлено» для старых фото, «новая» для тех, что ещё нужно разобрать */
+const picStatus = usePersisted<PicStatus>('inbox_pic_status', 'added', v => v === 'new' || v === 'added')
+const picBusy = ref(false)
+const picProgress = ref('')
+const picDrag = ref(false)
+const picView = ref<string | null>(null)
+const picEdit = ref<string | null>(null)
+const picEditText = ref('')
+const newPics = computed(() => pics.newCount)
+function takeFiles(list: FileList | File[] | null) {
+  const add: File[] = []
+  for (const f of Array.from(list ?? [])) {
+    const bad = pics.check(f)
+    if (bad) toast.error(bad)
+    else add.push(f)
+  }
+  picFiles.value = [...picFiles.value, ...add]
+}
+function onPick(e: Event) {
+  const el = e.target as HTMLInputElement
+  takeFiles(el.files)
+  el.value = ''
+}
+function onDrop(e: DragEvent) {
+  picDrag.value = false
+  takeFiles(e.dataTransfer?.files ?? null)
+}
+async function sendPics() {
+  if (!picFiles.value.length || picBusy.value) return
+  picBusy.value = true
+  const total = picFiles.value.length
+  let done = 0
+  try {
+    while (picFiles.value.length) {
+      picProgress.value = `Отправлено ${done} из ${total}`
+      await pics.upload(picFiles.value[0]!, picDesc.value, picStatus.value)
+      picFiles.value = picFiles.value.slice(1)
+      done++
+    }
+    toast.ok(done === 1 ? 'Картинка отправлена' : `Отправлено картинок: ${done}`)
+    picDesc.value = ''
+  } catch (e) {
+    toast.error(`${picFiles.value[0]?.name ?? 'Файл'}: ${(e as Error).message}${done ? ` (отправлено ${done})` : ''}`)
+  } finally {
+    picBusy.value = false
+    picProgress.value = ''
+  }
+}
+async function togglePic(p: InboxPic) {
+  try {
+    await pics.update(p.id, { status: p.status === 'added' ? 'new' : 'added' })
+  } catch (e) {
+    toast.error((e as Error).message)
+  }
+}
+function editPic(p: InboxPic) {
+  picEdit.value = p.id
+  picEditText.value = p.description
+}
+async function savePic(p: InboxPic) {
+  try {
+    await pics.update(p.id, { description: picEditText.value })
+    picEdit.value = null
+  } catch (e) {
+    toast.error((e as Error).message)
+  }
+}
+async function viewPic(p: InboxPic) {
+  try {
+    picView.value = await pics.blobUrl(p.id, 'file')
+  } catch (e) {
+    toast.error((e as Error).message)
+  }
+}
+async function removePic(p: InboxPic) {
+  if (!(await askConfirm({ title: `Удалить картинку «${p.name}»?`, ok: 'Удалить', danger: true }))) return
+  try {
+    await pics.remove(p.id)
+    toast.ok('Удалено')
+  } catch (e) {
+    toast.error((e as Error).message)
+  }
+}
+
 // ---- материалы ----
 const date = (ms: number) => new Date(ms).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const counts = (b: MaterialBatch) => {
@@ -177,6 +271,8 @@ const examples = computed(() => [
   { title: 'Правила проверки (без токена)', note: 'Открытый адрес: что пройдено, что писать нельзя (с примерами плохо / хорошо), условия платформы. Claude читает его до отправки и проверяет свои предложения.', code: `curl -s ${BASE.value}/api/public/rules` },
   { title: 'Проверка тетради: задание и ошибки', note: 'POST /api/materials · токен с записью. task: само задание; mistake: одна ошибка (no, mine, right, why, topic). Ошибки по темам идут в /api/learning.', code: curlPost('/api/materials', { source: 'Тетрадь, 만 «только»', kind: 'notebook', items: [{ type: 'task', title: '15 предложений на 만', body: '1. Я люблю только кимчи…', topic: '만' }, { type: 'mistake', no: 3, mine: '일요일에 저는 약속이 있어요.', right: '일요일에만 약속이 있어요.', why: 'Пропущено 만.', topic: '만' }] }) },
   { title: 'Добавить слово', note: 'POST /api/new-words · токен с записью. Слово попадает в «Новые слова».', code: curlPost('/api/new-words', { ko: '기다리다', reading: 'кидарида', ru: 'ждать', example: '친구를 기다려요.' }) },
+  { title: 'Отправить картинку по грамматике', note: 'POST /api/inbox-pics · токен с записью. multipart/form-data: file (jpeg, png, gif, webp) и description (что на картинке, откуда). Статус new: картинки со статусом added уже внесены, их не трогай.', code: `curl -s -X POST ${BASE.value}/api/inbox-pics \\\n  -H "Authorization: Bearer ${TOKEN_HINT}" \\\n  -F "file=@страница.jpg" \\\n  --form-string "description=Учебник 1A стр. 30, объяснение -고"` },
+  { title: 'Прочитать картинки «Грамматики»', note: 'GET /api/inbox-pics · любой токен. Список со статусом new или added; файл: GET /api/inbox-pics/<id>/file.', code: curlGet('/api/inbox-pics') },
   { title: 'Отправить материалы', note: 'POST /api/materials · токен с записью. Пачка: источник, вид и список элементов (слово, предложение, диалог, текст, грамматика, задание, заметка).', code: curlPost('/api/materials', mats.format?.example ?? { source: '…', kind: 'workbook', items: [] }) },
   { title: 'Прочитать записанные слова', note: 'GET /api/new-words · любой токен.', code: curlGet('/api/new-words') },
   { title: 'Прочитать присланные пачки', note: 'GET /api/materials · любой токен.', code: curlGet('/api/materials') },
@@ -190,6 +286,7 @@ const HELP = [
   { title: 'Слова', confirm: true, what: 'Слова, которые ты сам пишешь Claude в чате. Он сначала присылает тебе список, ты подтверждаешь, и только потом он отправляет.', say: 'Слова бери только из этого чата (то, что я сейчас напишу). Для каждого дай чтение, перевод и пример (type word: ko, reading, ru, example).', result: 'После твоего «да» слова видны во «Входящих» → «Слова». Дальше говоришь мне «добавляй»: я сверю по словарю и внесу.' },
   { title: 'Предложения', confirm: true, what: 'Предложения с переводом, которые нужны сайту (для заданий, словаря). Из чата: Claude сначала показывает список, ты подтверждаешь.', say: 'Предложения бери только из этого чата. Каждому дай перевод и тему (type sentence: ko, ru, topic).', result: 'После «да» все предложения видны во «Входящих» → «Предложения» (одним списком из всех пачек). Потом проверка нейросетями и внесение: через меня.' },
   { title: 'Страница из учебника', what: 'Ты даёшь Claude вырезку: фото или PDF страницы из учебника или тетради. Он сам разбирает её и отправляет без подтверждения (всё идёт только во «Входящие»): новые слова, тексты с вопросами, диалоги, упражнения, правила. Только то, что есть на странице.', say: 'Вот вырезка страницы из учебника (фото). Отправь новые слова (type word, которых ещё нет в словаре), тексты (type text, с вопросами и номером верного ответа с нуля), диалоги (dialog), упражнения (exercise), правила (grammar). Ничего не выдумывай.', result: 'Слова во «Входящих» → «Слова», остальное в «Материалах»: раскрой пачку и смотри. Пройти как серию можно будет, когда появится режим «От Claude».' },
+  { title: 'Картинка по грамматике', what: 'Фото страницы или конспекта с коротким текстом: Claude отправляет картинку и описание во вкладку «Грамматика» (без подтверждения, это только «Входящие»). Картинки со статусом «уже добавлено» он не трогает.', say: 'Вот фото по грамматике. Отправь картинку как есть (POST /api/inbox-pics: file и description: что на фото, откуда страница, какая тема). Сначала прочитай GET /api/inbox-pics и не отправляй то, что там уже есть.', result: 'Во «Входящих» → «Грамматика» новая картинка с описанием и пометкой «новая». Потом говоришь мне «разбери грамматику»: я прочитаю картинку и дополню карточку.' },
   { title: 'Проверка тетради и ошибки', what: 'Ты выполнил задание на бумаге: Claude проверяет фото и отправляет само задание и каждую ошибку (как у тебя, как правильно, почему, тема).', say: 'Вот задание и фото моей тетради. Проверь. Отправь task (само задание, topic: тема) и каждую ошибку как mistake (no, mine, right, why, topic).', result: 'В «Материалах» ошибки красным и зелёным. В «Что изучено» слабые темы по числу ошибок: по ним потом составляются задания.' },
   { title: 'Что изучено', what: 'Чтобы Claude знал, что ты проходил, и не выходил за пройденное, когда составляет задания.', say: 'Прочитай /api/learning и составь задание только на пройденное.', result: 'Читает пройденную грамматику, что впереди, слабые слова, режимы и ошибки.' },
 ]
@@ -227,6 +324,7 @@ const claudeAsk = computed(
       <button type="button" class="chip" :class="{ on: tab === 'words' }" role="tab" :aria-selected="tab === 'words'" @click="tab = 'words'">Слова<template v-if="newWords"> · {{ newWords }}</template></button>
       <button type="button" class="chip" :class="{ on: tab === 'sentences' }" role="tab" :aria-selected="tab === 'sentences'" @click="tab = 'sentences'">Предложения<template v-if="newSentences"> · {{ newSentences }}</template></button>
       <button type="button" class="chip" :class="{ on: tab === 'materials' }" role="tab" :aria-selected="tab === 'materials'" @click="tab = 'materials'">Материалы<template v-if="newBatches"> · {{ newBatches }}</template></button>
+      <button type="button" class="chip" :class="{ on: tab === 'grammar' }" role="tab" :aria-selected="tab === 'grammar'" @click="tab = 'grammar'">Грамматика<template v-if="newPics"> · {{ newPics }}</template></button>
       <button type="button" class="chip" :class="{ on: tab === 'learning' }" role="tab" :aria-selected="tab === 'learning'" @click="openLearning">Что изучено</button>
       <button type="button" class="chip" :class="{ on: tab === 'help' }" role="tab" :aria-selected="tab === 'help'" @click="tab = 'help'">Инструкция</button>
       <button type="button" class="chip" :class="{ on: tab === 'send' }" role="tab" :aria-selected="tab === 'send'" @click="tab = 'send'">Как отправить</button>
@@ -276,6 +374,56 @@ const claudeAsk = computed(
       </article>
       </template>
       </InboxGroups>
+    </div>
+
+    <!-- грамматика: картинки с описанием -->
+    <div v-else-if="tab === 'grammar'" class="ib-list">
+      <div class="ib-card ib-drop" :class="{ over: picDrag }" @dragover.prevent="picDrag = true" @dragleave="picDrag = false" @drop.prevent="onDrop">
+        <header><b>Отправить картинки</b></header>
+        <p class="ib-muted">Фото страниц, конспекты, объяснения: можно сразу много. Перетащи файлы сюда или выбери. Описание (что на фото, откуда) одно на всю отправку, можно без него.</p>
+        <div class="ib-tok-btns">
+          <button type="button" class="ib-btn ghost" :disabled="picBusy" @click="picInput?.click()">Выбрать картинки</button>
+          <input ref="picInput" type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden @change="onPick" />
+          <span v-if="picFiles.length" class="ib-muted">Выбрано: {{ picFiles.length }}</span>
+          <button v-if="picFiles.length && !picBusy" type="button" class="ib-link" @click="picFiles = []">очистить</button>
+        </div>
+        <textarea v-model="picDesc" class="ib-area" rows="2" :maxlength="MAX_DESCRIPTION" placeholder="Описание (необязательно): например, «Учебник 1A стр. 30, объяснение -고»" :disabled="picBusy" />
+        <div class="ib-tok-btns">
+          <span class="ib-muted">Статус:</span>
+          <button type="button" class="chip" :class="{ on: picStatus === 'added' }" @click="picStatus = 'added'">Уже добавлено</button>
+          <button type="button" class="chip" :class="{ on: picStatus === 'new' }" @click="picStatus = 'new'">Новая</button>
+          <button type="button" class="ib-btn" :disabled="!picFiles.length || picBusy" @click="sendPics">{{ picBusy ? picProgress || 'Отправляю…' : 'Отправить' }}</button>
+        </div>
+      </div>
+      <p v-if="!pics.items.length" class="ib-empty">Картинок пока нет. Загрузи свои фото выше, а Claude отправит новые по токену (вкладка «Как отправить»).</p>
+      <div v-if="pics.items.length" class="ib-pics">
+        <article v-for="p in pics.items" :key="p.id" class="ib-card ib-pic" :class="{ done: p.status === 'added' }">
+          <button type="button" class="ib-pic-thumb" :aria-label="`Открыть картинку ${p.name}`" @click="viewPic(p)">
+            <InboxPicThumb :id="p.id" :alt="p.description || p.name" />
+          </button>
+          <header>
+            <span class="ib-badge" :class="{ ok: p.status === 'added' }">{{ p.status === 'added' ? 'уже добавлено' : 'новая' }}</span>
+            <time class="ib-muted">{{ date(p.created) }}</time>
+            <button type="button" class="ib-x" aria-label="Удалить" @click="removePic(p)">✕</button>
+          </header>
+          <template v-if="picEdit === p.id">
+            <textarea v-model="picEditText" class="ib-area" rows="3" :maxlength="MAX_DESCRIPTION" />
+            <footer>
+              <button type="button" class="ib-btn small" @click="savePic(p)">Сохранить</button>
+              <button type="button" class="ib-btn ghost small" @click="picEdit = null">Отмена</button>
+            </footer>
+          </template>
+          <template v-else>
+            <p v-if="p.description" class="ib-pre">{{ p.description }}</p>
+            <p v-else class="ib-muted">без описания</p>
+            <footer>
+              <button type="button" class="ib-btn ghost small" @click="togglePic(p)">{{ p.status === 'added' ? 'Вернуть в новые' : 'Отметить добавленной' }}</button>
+              <button type="button" class="ib-btn ghost small" @click="editPic(p)">Описание</button>
+            </footer>
+          </template>
+        </article>
+      </div>
+      <PhotoViewer :src="picView" alt="Картинка по грамматике" @close="picView = null" />
     </div>
 
     <!-- материалы -->
@@ -462,5 +610,11 @@ const claudeAsk = computed(
 .ib-card footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .ib-code { margin: 8px 0 0; padding: 12px; overflow-x: auto; border-radius: 12px; background: #20265c; color: #eaedff; font-size: 13px; line-height: 1.5; white-space: pre; }
 .ib-routes { margin: 8px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.7; }
+.ib-area { width: 100%; margin: 10px 0; padding: 8px 12px; font: inherit; font-size: 14px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 12px; resize: vertical; }
+.ib-drop.over { border-color: #d64da9; background: rgba(214, 77, 169, .06); }
+.ib-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.ib-pic { display: flex; flex-direction: column; gap: 8px; }
+.ib-pic header { align-items: center; }
+.ib-pic-thumb { display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: rgba(150, 130, 230, .07); cursor: zoom-in; }
 .ib-hint code { padding: 1px 6px; border-radius: 6px; background: rgba(150, 130, 230, .14); }
 </style>
