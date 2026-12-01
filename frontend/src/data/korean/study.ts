@@ -1,4 +1,5 @@
 import { TRANSLATIONS } from './translations'
+import { TENSES } from './tenses'
 import { D, type Word } from './words'
 
 /**
@@ -21,7 +22,11 @@ export const STUDY: Word[] = D.filter(d => !EXTRA.has(d.k))
 
 /** Примеры «дополнительных» слов (кроме тех, что служат примером и обычному слову): в задания с предложениями не идут. */
 const usual = new Set(STUDY.map(d => d.s))
-export const EXTRA_SENTENCES: ReadonlySet<string> = new Set(D.filter(d => EXTRA.has(d.k) && d.s && !usual.has(d.s)).map(d => d.s))
+export const EXTRA_SENTENCES: ReadonlySet<string> = new Set([
+  ...D.filter(d => EXTRA.has(d.k) && d.s && !usual.has(d.s)).map(d => d.s),
+  // предложения «трёх времён» у «дополнительных» слов (드시다, 뵙다…): тоже не для заданий
+  ...[...EXTRA].flatMap(k => (TENSES[k]?.s ?? []).map(x => x[0])).filter(ko => !usual.has(ko)),
+])
 
 /** Предложения с переводом для заданий: без примеров «дополнительных» слов. */
 export const STUDY_TRANSLATIONS: Record<string, string> = Object.fromEntries(Object.entries(TRANSLATIONS).filter(([ko]) => !EXTRA_SENTENCES.has(ko)))

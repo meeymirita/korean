@@ -15,7 +15,9 @@ import { LONG_ALL, LONG_SENTENCES, checkLong, growSteps, longText, longTrap, lon
 import { LONG3 } from './long-sentences-3'
 import { PFAMS, type RuleFamily } from './families'
 import { ptextPool, type PtextMark } from './ptext-pool'
+import { bankCounter, bankFuture, bankOnly, bankPlace, bankQuestion, bankToo, tooAtItems, type BankItem } from './bank'
 import { futureForm } from '@/data/korean/conjugation'
+import { sinoNumber } from '@/data/korean/exam'
 import { syllableRows } from '@/data/alphabet'
 
 
@@ -133,6 +135,21 @@ function genForm(){
     explain:[e.ko+' → '+right,e.note],hp:e.ko+' ('+(tense==='pres'?'наст.':'прош.')+')',hr:right,icon:'🔧'};
 }
 /** «Выбери форму»: будущее время (-(으)ㄹ 거예요) у глагола. Ловушки: ㄹ / 을 не по 받침, настоящее и прошедшее вместо будущего. */
+/** Доля заданий из банка предложений (остальное из прежних таблиц: там свои короткие и отобранные вручную примеры). */
+const BANK_SHARE=.8;
+/** Задание «вставь пропущенное» из банка: предложение сайта с одним пропуском, один верный ответ и три неверных. */
+function bankChoice(mode: string,label: string,icon: string,it: BankItem): Question{
+  const opts=shuffle([it.right].concat(it.wrong())).map(t=>({text:t,ko:true}));
+  return {type:'choice',mode:mode,key:it.id,word:null,label:label,sentence:{pre:it.pre,post:it.post},ru:it.ru,
+    options:opts,correct:opts.findIndex(o=>o.text===it.right),right:it.right,explain:[it.pre+it.right+it.post,it.why],
+    hp:it.pre+'___'+it.post,hr:it.right,icon:icon};
+}
+/** Берёт из банка одно задание режима или `null` (банк пуст или выпала доля прежних таблиц). */
+function fromBank(all: BankItem[],mode: string,label: string,icon: string,keep?: (x: BankItem)=>boolean,share=BANK_SHARE): Question|null{
+  const items=keep?all.filter(keep):all;
+  if(items.length<20||Math.random()>=share)return null;
+  return bankChoice(mode,label,icon,pickW(items,x=>x.id));
+}
 function genFuture(){
   const pool=VERBS.filter(function(x){return !!futureForm(x.ko);});
   const e=pickW(pool,function(x){return 'fu:'+x.ko;});
@@ -151,6 +168,8 @@ function genFuture(){
 }
 function genQw(){
   if(storyOn('qw'))return S.levels.qw==='long'?genQwStory(5,10):genQwStory(2,4);
+  const bk=fromBank(bankQuestion(),'qw','Вставь вопросительное слово','❓');
+  if(bk)return bk;
   const i=pickW(D.QB.map((x,k)=>k),k=>'q:'+k);
   const q=D.QB[i]!;
   const dis=shuffle(D.QPOOL.filter(x=>x!==q[2])).slice(0,3);
@@ -1259,6 +1278,8 @@ const TOO_AT: [string,string,string,string][]=[
 function genToo(){
   if(storyOn('too'))return textLevel('too',genTooStory,['을','를','에도','에서도','만'],false);
   const at=Math.random()<.4;
+  if(at)return bankChoice('too','Вставь частицу «тоже»','➕',pickW(tooAtItems(),x=>x.id));
+  if(!at){const bk=fromBank(bankToo(),'too','Вставь частицу «тоже»','➕');if(bk)return bk;}
   const pool=at?TOO_AT:TOO;
   const i=pickW(pool.map((x,k)=>k),k=>(at?'ta:':'to:')+k);
   const x=pool[i]!;
@@ -1358,6 +1379,8 @@ function futWrongMark(ko: string){
   return j===0||j===8?stem+'을 거예요':stem+'ㄹ 거예요';
 }
 function genFut(){
+  const bk=fromBank(bankFuture(),'fut','Поставь глагол в форму будущего: -(으)ㄹ 거예요','🔮');
+  if(bk)return bk;
   const later=Math.random()<.4;
   if(!later){
     const i=pickW(FUT_S.map((x,k)=>k),k=>'ft:'+k);
@@ -1408,6 +1431,8 @@ const ONLY_PAIR: Record<string, string>={'이':'가','가':'이','은':'는','�
 function genOnly(){
   const at=Math.random()<.4;
   if(at){
+    const bk=fromBank(bankOnly(),'only','Поставь «только» на своё место','☝️',x=>x.right!=='만',.5);
+    if(bk)return bk;
     const i=pickW(ONLY_AT.map((x,k)=>k),k=>'oa:'+k);
     const x=ONLY_AT[i]!;
     const set=shuffle([x[3]].concat(x[4])).map(t=>({text:t,ko:true}));
@@ -1416,6 +1441,7 @@ function genOnly(){
       explain:[x[0]+x[3]+x[1],x[3]==='만'?'Вместо 을/를 ставим просто 만: «책만».':'Сначала 에 / 에서, потом 만: «'+x[3]+'». 만 не ставится перед 에 и не рядом с 은/는, 이/가, 을/를.'],hp:x[0]+'___'+x[1],hr:x[3],icon:'☝️'};
   }
   const too=Math.random()<.4;
+  if(!too){const bk=fromBank(bankOnly(),'only','Вставь частицу по смыслу: «только» или «тоже»','☝️',y=>y.right==='만');if(bk)return bk;}
   const x=(too?TOO[pickW(TOO.map((y,k)=>k),k=>'ot:'+k)]:ONLY_P[pickW(ONLY_P.map((y,k)=>k),k=>'op:'+k)])! as [string,string,string,string,string];
   const base=x[3]==='만'||x[3]==='도'?x[4]:x[3];
   const right=too?'도':'만';
@@ -1430,8 +1456,37 @@ function genOnly(){
 const NAT=['하나','둘','셋','넷','다섯','여섯','일곱','여덟','아홉','열'];
 const SINO=['일','이','삼','사','오','육','칠','팔','구','십'];
 const SINO_BIG: [number,string][]=[[100,'백'],[1000,'천'],[10000,'만']];
+/** Составные китайские числа для дат, минут и цен: 11–99, десятки до 990, сотни до 9900 (900 вариантов набирает `sinoNumber`). */
+const SINO_NUMS: number[]=(function(){
+  const a: number[]=[];
+  for(let n=11;n<=99;n++)a.push(n);
+  for(let n=110;n<=990;n+=10)a.push(n);
+  for(let n=1100;n<=9900;n+=100)a.push(n);
+  return a;
+})();
+/** Похожие числа для неверных вариантов: ±1, ±10, ±100, зеркало цифр (23 → 32); без повторов и без самого числа. */
+function nearNums(n: number): number[]{
+  const c=new Set<number>([n+1,n-1,n+10,n-10,n+100,n-100,n*10,Math.floor(n/10)]);
+  const r=Number(String(n).split('').reverse().join(''));
+  if(r>=10)c.add(r);
+  const ok=[...c].filter(function(v){return v>=11&&v<=9999&&v!==n;});
+  const out=shuffle(ok).slice(0,3);
+  while(out.length<3){const v=rnd(SINO_NUMS);if(v!==n&&!out.includes(v))out.push(v);}
+  return out;
+}
 function genNum(){
   if(storyOn('num'))return S.levels.num==='long'?genNumStory(5,10):genNumStory(2,4);
+  if(Math.random()<.55){
+    const n=pickW(SINO_NUMS,function(v){return 'nc:'+v;});
+    const fmt=function(v: number){return String(v).replace(/\B(?=(\d{3})+(?!\d))/g,' ');};
+    const set=shuffle([n].concat(nearNums(n)));
+    const ko=sinoNumber(n);
+    const note='Китайские числа нужны для цен, дат, номеров и минут: единица перед 십, 백, 천 не говорится (110 = 백십).';
+    if(Math.random()<.5)return {type:'choice',mode:'num',key:'nc:'+n,word:null,label:'Китайские числа: как будет «'+fmt(n)+'»?',prompt:fmt(n),promptKo:false,
+      options:set.map(function(v){return {text:sinoNumber(v),ko:true};}),correct:set.indexOf(n),right:ko,explain:[fmt(n)+' = '+ko,note],hp:fmt(n)+' (китайское)',hr:ko,icon:'🔢'};
+    return {type:'choice',mode:'num',key:'nc:'+n,word:null,label:'Китайские числа: какое это число?',prompt:ko,promptKo:true,
+      options:set.map(function(v){return {text:fmt(v)};}),correct:set.indexOf(n),right:fmt(n),explain:[ko+' = '+fmt(n),note],hp:ko,hr:fmt(n),icon:'🔢'};
+  }
   const nat=Math.random()<.5;
   const pair=(k: string,i: number): [number,string]=>[i+1,k];
   const list=nat?NAT.map(pair):SINO.map(pair).concat(SINO_BIG);
@@ -1516,6 +1571,8 @@ const COUNTERS=['병','잔','개','그릇','명','마리','권','장'];
 function countPool(){return D.PB.map((x,k)=>k).filter(k=>{const p=D.PB[k]!;return COUNTERS.includes(p[2])||/^Перед счётным/.test(p[4]);});}
 function genCount(){
   if(storyOn('count'))return S.levels.count==='long'?genCountStory(5,10):genCountStory(2,4);
+  const bk=fromBank(bankCounter(),'count','Вставь счётное слово или число','🥤');
+  if(bk)return bk;
   const pool=countPool();
   const i=pickW(pool,k=>'cn:'+k);
   const p=D.PB[i]!;
@@ -1546,6 +1603,8 @@ const PLACES: Place[]=[['학교','в школу','в школе',['공부해요'
 /** 에 (куда, где находишься) или 에서 (где действие) */
 function genPlace(){
   if(storyOn('place'))return textLevel('place',genPlaceStory,['에도','에만','도'],true);
+  const bk=fromBank(bankPlace(),'place','Вставь частицу места','📍');
+  if(bk)return bk;
   const p=pickW(PLACES,x=>'pl:'+x[0]);
   const acts=p.slice(3) as [string,string][];
   const t=rnd(acts.length?['go','be','do','do']:['go','be']);
@@ -1566,6 +1625,18 @@ const DEM: [string,string][][]=[
 const DEM_EX: Record<string, string>={'이':'이 사람은 친구예요.','그':'그 사람은 선생님이에요.','저':'저 사람은 학생이에요.','이것':'이것은 책이에요.','그것':'그것은 가방이에요.','저것':'저것은 나무예요.','여기':'여기는 학교예요.','거기':'거기는 공원이에요.','저기':'저기는 식당이에요.'};
 function genDem(){
   if(storyOn('dem'))return S.levels.dem==='long'?genDemStory(5,10):genDemStory(2,4);
+  if(Math.random()<.65){
+    // указатель в предложении: «___ 책이 커요.» (этот / тот / вон тот): 3 указателя × предмет × признак
+    const kind=rnd(['near','mid','far'] as const);
+    const noun=rnd(DEM_NOUN),pred=rnd(DEM_PRED);
+    const det=DEM_DET[kind];
+    const post=' '+noun[0]+(jong(noun[0][noun[0].length-1]!)>0?'이':'가')+' '+pred[0]+'.';
+    const ru=DEM_RU_DET[kind][noun[2]]+' '+noun[1]+' '+pred[1][noun[2]]+'.';
+    const opts=shuffle(['이','그','저','어느']).map(t=>({text:t,ko:true}));
+    return {type:'choice',mode:'dem',key:'dm:'+det+':'+noun[0]+':'+pred[0],word:null,label:'Выбери указатель (этот / тот / вон тот)',sentence:{pre:'',post:post},ru:ru,
+      options:opts,correct:opts.findIndex(o=>o.text===det),right:det,
+      explain:[det+post,'1) близко ко мне — 이, 2) близко к собеседнику — 그, 3) далеко от обоих — 저; 어느 значит «какой?»'],hp:'___'+post,hr:det,icon:'👉'};
+  }
   const fam=rnd(DEM);
   const w=pickW(fam,x=>'dm:'+x[0]);
   const toKo=Math.random()<.5;
@@ -1581,9 +1652,10 @@ function genPolite(){
   if(storyOn('polite'))return S.levels.polite==='long'?genPoliteStory(5,10):genPoliteStory(2,4);
   const w=pickW(POLITE,x=>'po:'+x[0]);
   const toKo=Math.random()<.5;
+  const who=rnd(POLITE_TO[w[0]]!);
   const set=shuffle(POLITE);
   const note='От самого неформального к официальному: '+POLITE.map(x=>x[0]).join(' → ');
-  if(toKo)return {type:'choice',mode:'polite',key:'po:'+w[0]+':k',word:null,label:'Как сказать «спасибо» этому человеку?',prompt:w[1].replace(/ \(.*$/,''),promptKo:false,options:set.map(x=>({text:x[0],ko:true})),correct:set.indexOf(w),right:w[0],explain:[w[0]+' — '+w[1],note],teach:POLITE_EX[w[0]],hp:w[1],hr:w[0],icon:'🙇'};
+  if(toKo)return {type:'choice',mode:'polite',key:'po:'+w[0]+':'+who+':k',word:null,label:'Как сказать «спасибо» этому человеку?',prompt:who,promptKo:false,options:set.map(x=>({text:x[0],ko:true})),correct:set.indexOf(w),right:w[0],explain:[w[0]+' — '+w[1],note],teach:POLITE_EX[w[0]],hp:w[1],hr:w[0],icon:'🙇'};
   return {type:'choice',mode:'polite',key:'po:'+w[0]+':r',word:null,label:'Кому так говорят «спасибо»?',prompt:w[0],promptKo:true,options:set.map(x=>({text:x[1].replace(/ \(.*$/,'')})),correct:set.indexOf(w),right:w[1].replace(/ \(.*$/,''),explain:[w[0]+' — '+w[1],note],teach:POLITE_EX[w[0]],hp:w[0],hr:w[1],icon:'🙇'};
 }
 const GEN: Record<string, ()=>Question>={assemble:genAssemble,word:genWord,rev:genRev,form:()=>(storyOn('form')?(S.levels.form==='long'?genFormStory(5,10):genFormStory(2,4)):(()=>{const r=Math.random();return S.fut!=='off'&&S.tense==='both'&&r>.7?genFuture():r<.5?genForm():genPast();})()),qw:genQw,part:genPart,build:genBuild,spot:genSpot,type:genType,err:genErr,pair:genPair,ord:genOrd,dlg:genDlg,han:genHan,days:genDays,when:genWhen,too:genToo,num:genNum,price:genPrice,count:genCount,neg:genNeg,place:genPlace,dem:genDem,polite:genPolite,ptext:genPtext,expert:genExpert,tenses:genTenses,finderr:genFindErrors,oddone:genOddOne,weak:genWeak,fut:genFut,only:genOnly};
