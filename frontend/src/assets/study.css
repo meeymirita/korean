@@ -158,7 +158,8 @@
 .study .rich .rule { background: var(--gold-soft); border-color: var(--gold); font-size: 16px; }
 .study .rich .warn { background: var(--bad-bg); border-color: var(--bad); }
 .study .rich .tip { background: rgba(43, 42, 39, .06); border-color: var(--muted); }
-.study .rich .ok { background: var(--ok-bg); border-color: var(--ok); }
+.study .rich .ok { background: #654094; border-color: #4a2d70; border-radius: 10px; color: #fff; }
+.study .rich .ok * { color: inherit; }
 .study .rich .pron { color: var(--muted); font-size: 14px; margin: 10px 0; }
 .study .rich .pron:before { content: "🔊 "; }
 .study .rich .formula { font-family: var(--ko); font-size: 18px; font-weight: 700; text-align: center; padding: 12px;

@@ -31,6 +31,7 @@ export function blk(b: Block): string {
     case 'warn': return `<div class="warn">⚠️ ${F(b[1])}</div>`
     case 'tip': return `<div class="tip">💡 ${F(b[1])}</div>`
     case 'ok': return `<div class="ok">✅ ${F(b[1])}</div>`
+    case 'good': return `<div class="ok good">✅ ${F(b[1])}</div>`
     case 'pron': return `<div class="pron">${F(b[1])}</div>`
     case 'deep': return '' // метка, её разворачивает blocksHtml
     case 'ex': return `<div class="exl">${b[1].map(r => `<div><b>${F(r[0])}</b><span>${F(r[1])}</span></div>`).join('')}</div>`
