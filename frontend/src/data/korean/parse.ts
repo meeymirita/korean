@@ -213,6 +213,8 @@ const PARTICLES: Particle[] = [
   P('를', 'рыль', 'частица объекта («что» делают)', 'eul', ['을', '를']),
   P('에', 'э', 'где находится или куда идут', 'iss'),
   P('도', 'то', 'тоже, и', 'too_do'),
+  P('이나', 'ина', 'или (между существительными)', 'ina', ['이나', '나']),
+  P('나', 'на', 'или (между существительными)', 'ina', ['이나', '나']),
   P('만', 'ман', 'только (выделяет одно и исключает остальное)', 'man'),
   P('의', 'ы', 'принадлежность («чей»)'),
   P('로', 'ро', 'чем, на чём, в какую сторону', 'ro', ['으로', '로']),
@@ -346,6 +348,19 @@ function analyzeToken(tok: string, depth = 0): Segment[] | null {
         g: past ? 'past_my' : 'ayo',
       },
     ]
+  }
+
+  // «보거나», «공부하거나»: основа глагола или прилагательного + -거나 («или»)
+  if (tok.length > 2 && tok.endsWith('거나')) {
+    const stem = tok.slice(0, -2)
+    const verb = LEX.get(stem + '다')
+    const noun = !verb && stem.length > 1 && stem.endsWith('하') ? LEX.get(stem.slice(0, -1)) : undefined
+    if (verb || noun) {
+      const head: Segment[] = verb
+        ? [{ ...entrySeg(stem, verb), lemma: stem + '다' }]
+        : [entrySeg(stem.slice(0, -1), noun!), { text: '하', type: 'verb', gloss: 'делать', lemma: '하다' }]
+      return [...head, { text: '거나', type: 'ending', reading: 'гона', gloss: '«или» между действиями', explain: `${stem} + 거나: основа + 거나 выбирает одно из двух действий или признаков; время ставится только в последнем глаголе`, g: 'geona' }]
+    }
   }
 
   // «먹고», «공부하고»: основа глагола или прилагательного + -고 («и», «а потом»)
