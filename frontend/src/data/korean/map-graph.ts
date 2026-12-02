@@ -19,7 +19,7 @@ const key = (bk: string) => {
 const unitOf = (bk: string) => Number(/(\d+)-\d+/.exec(bk)?.[1] ?? 0)
 
 export function buildGraph() {
-  const cards = G.filter(g => !!g.bk)
+  const cards = G.filter(g => !!g.bk && !g.bk.startsWith('2A '))
   const a = cards.filter(g => !g.bk!.startsWith('1B ')).sort((x, y) => key(x.bk!) - key(y.bk!))
   const b = cards.filter(g => g.bk!.startsWith('1B ')).sort((x, y) => key(x.bk!) - key(y.bk!))
   const all = [...a, ...b]

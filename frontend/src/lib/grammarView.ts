@@ -47,8 +47,9 @@ export interface Shelf {
 /** Полки: своя карточка и книга 1A стоят на одной полке (как во вкладке «Мои карточки»), книга 1B на отдельной; пустые полки не показываем. Порядок внутри полки сохраняется как пришёл. */
 export function shelvesOf(cards: Gram[], firstLabel: string): Shelf[] {
   return [
-    { key: 'mine', label: firstLabel, cards: cards.filter(g => !g.bk?.startsWith('1B ')) },
+    { key: 'mine', label: firstLabel, cards: cards.filter(g => !g.bk?.startsWith('1B ') && !g.bk?.startsWith('2A ')) },
     { key: '1B', label: 'Книга 1B', cards: cards.filter(g => g.bk?.startsWith('1B ')) },
+    { key: '2A', label: 'Книга 2A', cards: cards.filter(g => g.bk?.startsWith('2A ')) },
   ].filter(s => s.cards.length)
 }
 
@@ -83,9 +84,9 @@ export const INTENT: Record<string, string> = {
   'Связки': 'Соединить две мысли в одну',
 }
 
-const BOOK_RE = /^(?:(1[AB]) )?(\d+)-(\d+) ([①②③④])$/
+const BOOK_RE = /^(?:(1B|2A) )?(\d+)-(\d+) ([①②③④])$/
 /** Место карточки в учебнике для сортировки: сначала книга 1A, потом 1B; в каждой по единицам, урокам и пунктам; без места −1. */
 export const bookKey = (g: { bk?: string }) => {
   const m = BOOK_RE.exec(g.bk ?? '')
-  return m ? (m[1] === '1B' ? 10000 : 0) + Number(m[2]) * 100 + Number(m[3]) * 10 + '①②③④'.indexOf(m[4]!) + 1 : -1
+  return m ? (m[1] === '2A' ? 20000 : m[1] === '1B' ? 10000 : 0) + Number(m[2]) * 100 + Number(m[3]) * 10 + '①②③④'.indexOf(m[4]!) + 1 : -1
 }

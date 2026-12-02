@@ -30,28 +30,32 @@ const sec = usePersisted('grammar_sec', '', v => typeof v === 'string')
 const progress = useProgressStore()
 /** «пройдено» одно для всего сайта: `st: 'ok'` в данных (`grammar.ts`) */
 const isOk = (g: { id: string; st: string }) => g.st === 'ok'
-/** Вкладка 0: свои карточки (без номера урока: с Лерой и сам, книга 1A); 3: то же по книге 1B; 1 и 2: карточки уроков видеокурса */
+/** Вкладка 0: свои карточки (без номера урока: с Лерой и сам, книга 1A); 3: то же по книге 1B; 4: по книге 2A; 1 и 2: карточки уроков видеокурса */
 const PARTS = [
   { id: 0, label: 'Мои карточки', sub: 'С Лерой и свои · 1A' },
   { id: 3, label: '1B', sub: 'Книга 1B · 9–16' },
+  { id: 4, label: '2A', sub: 'Книга 2A' },
   { id: 1, label: 'Часть 1', sub: 'Видеокурс · уроки 1–30' },
   { id: 2, label: 'Часть 2', sub: 'Видеокурс · 13 уроков' },
 ] as const
-/** Свои вкладки (0 и 3) видны только по токену; части 1 и 2 открыты всем */
-const parts = computed(() => PARTS.filter(p => (p.id !== 0 && p.id !== 3) || progress.unlocked))
+/** Свои вкладки (0, 3 и 4) видны только по токену; части 1 и 2 открыты всем */
+const isOwnTab = (n: number) => n === 0 || n === 3 || n === 4
+const parts = computed(() => PARTS.filter(p => !isOwnTab(p.id) || progress.unlocked))
 /** Карточка из книги 1B («1B 9-1 ②»): лежит во вкладке «1B», а не среди «Моих карточек» */
 const isBook1B = (g: { bk?: string }) => !!g.bk?.startsWith('1B ')
-/** Вкладка карточки: 3 для книги 1B, иначе по уроку (`tabOf`) */
-const viewTab = (g: (typeof G)[number]): 0 | 1 | 2 | 3 => (isBook1B(g) ? 3 : tabOf(g))
+/** Карточка из книги 2A («2A 1-1 ①»): своя вкладка «2A» */
+const isBook2A = (g: { bk?: string }) => !!g.bk?.startsWith('2A ')
+/** Вкладка карточки: 3 для книги 1B, 4 для книги 2A, иначе по уроку (`tabOf`) */
+const viewTab = (g: (typeof G)[number]): 0 | 1 | 2 | 3 | 4 => (isBook1B(g) ? 3 : isBook2A(g) ? 4 : tabOf(g))
 const photo = ref<string | null>(null)
 /** Иконки вкладок-тем (имена из src/lib/icons.ts) */
 const SEC_ICON: Record<string, string> = {
   'Быть и отрицание': 'check', 'Частицы': 'puzzle', 'Место и направление': 'target', 'Глаголы и просьбы': 'pencil', 'Указатели и вопросы': 'question',
   'Вежливость': 'heart', 'Произношение': 'speech', 'Числительные': 'chart', 'Время': 'clock', 'Желание и предложение': 'star', 'Связки': 'arrows',
 }
-const part = usePersisted<0 | 1 | 2 | 3>('grammar_tab', 0, v => v === 0 || v === 1 || v === 2 || v === 3)
+const part = usePersisted<0 | 1 | 2 | 3 | 4>('grammar_tab', 0, v => v === 0 || v === 1 || v === 2 || v === 3 || v === 4)
 /** Открытая вкладка: без токена «Мои карточки» недоступны, показываем часть 1 */
-const cur = computed<0 | 1 | 2 | 3>(() => ((part.value === 0 || part.value === 3) && !progress.unlocked ? 1 : part.value))
+const cur = computed<0 | 1 | 2 | 3 | 4>(() => (isOwnTab(part.value) && !progress.unlocked ? 1 : part.value))
 /** Пройденные карточки части 1 показываются и во «Мои карточки» (там без видео, только фото) */
 /** Урочные карточки, у которых есть своя карточка владельца на ту же тему: во «Мои карточки» они не дублируются (past и past_i → past_my: их содержание собрано в ней, решение владельца 2026-11-10) */
 const OWN_TWIN = new Set(['past', 'past_i'])
@@ -63,8 +67,8 @@ const onlyDone = usePersisted('grammar_passed', true, v => typeof v === 'boolean
 const onlyAhead = usePersisted('grammar_ahead', false, v => typeof v === 'boolean')
 /** Сколько карточек видно во вкладке с учётом галочки «пройдено» (поиск и раздел не считаются). */
 const partCount = (n: number) => G.filter(g => inTab(g, n) && (!onlyDone.value || onlyAhead.value || isOk(g))).length
-/** Место в книге: «6-2 ③» — 1A, «1B 6-2 ③» — 1B. Порядок: сначала 1A, потом 1B; в каждой книге по единицам, урокам и пунктам. */
-const BOOK_RE = /^(?:(1[AB]) )?(\d+)-(\d+) ([①②③④])$/
+/** Место в книге: «6-2 ③» — 1A, «1B 6-2 ③» — 1B, «2A 1-1 ①» — 2A. Порядок: сначала 1A, потом 1B; в каждой книге по единицам, урокам и пунктам. */
+const BOOK_RE = /^(?:(1B|2A) )?(\d+)-(\d+) ([①②③④])$/
 /** Подпись на карточке: «1A · 6-2 ③» (без указания книга 1A). */
 const bookLabel = (bk: string) => { const m = BOOK_RE.exec(bk); return m ? `${m[1] ?? '1A'} · ${m[2]}-${m[3]} ${m[4]}` : bk }
 
@@ -119,6 +123,9 @@ onMounted(() => {
     <p v-if="cur === 3" class="gcourse">
       Книга 서울대 한국어+ 1B (единицы 9–16): всё, что Лера ещё даст по ней. Пока это заглушки «впереди»: когда тема будет разобрана, карточка заполнится по материалам Леры. Галочка «пройдено» справа скрывает ещё не пройденное: сними её, чтобы увидеть всю книгу.
     </p>
+    <p v-if="cur === 4" class="gcourse">
+      Книга 서울대 한국어+ 2A: темы, которые Лера даёт по ней. Карточка появляется после материалов урока; галочка «пройдено» справа скрывает ещё не пройденное: сними её, чтобы увидеть всю книгу.
+    </p>
     <p v-if="cur === 0" class="gcourse">
       Здесь правила, которые разбирали с Лерой по учебнику 서울대 한국어+, и свои карточки. Сюда же попадают пройденные карточки видеокурса (часть 1): здесь у них только фото, без видео; само видео осталось в «Части 1».
     </p>
@@ -132,19 +139,19 @@ onMounted(() => {
       </UiSelect>
     </div>
     <p v-if="!shown.length" class="gempty">Ничего не найдено.</p>
-    <GrammarShelf v-if="view === 'shelf'" :cards="shown" :no-book-label="cur === 0 ? 'Мои карточки · Книга 1A' : 'Карточки уроков'" @open="id => open(id, cur === 0 || cur === 3)" />
-    <GrammarColumns v-else-if="view === 'columns'" :cards="shown" @open="id => open(id, cur === 0 || cur === 3)" />
-    <GrammarAsk v-else-if="view === 'ask'" :cards="shown" @open="id => open(id, cur === 0 || cur === 3)" />
+    <GrammarShelf v-if="view === 'shelf'" :cards="shown" :no-book-label="cur === 0 ? 'Мои карточки · Книга 1A' : 'Карточки уроков'" @open="id => open(id, cur === 0 || cur === 3 || cur === 4)" />
+    <GrammarColumns v-else-if="view === 'columns'" :cards="shown" @open="id => open(id, cur === 0 || cur === 3 || cur === 4)" />
+    <GrammarAsk v-else-if="view === 'ask'" :cards="shown" @open="id => open(id, cur === 0 || cur === 3 || cur === 4)" />
     <div v-show="view === 'cards'" class="gg">
-      <button v-for="g in list" v-show="inTab(g, cur)" :key="g.id" class="gc" @click="open(g.id, cur === 0 || cur === 3)">
+      <button v-for="g in list" v-show="inTab(g, cur)" :key="g.id" class="gc" @click="open(g.id, cur === 0 || cur === 3 || cur === 4)">
         <h3 v-html="F(g.ko)"></h3>
         <div class="rn">{{ g.ru }}</div>
         <div class="d">{{ g.d }}</div>
         <div class="ft">
           <span class="pill">{{ g.s }}</span>
           <!-- во «Мои карточки» подпись урока не пишется: вкладка владельца не про видеокурс -->
-          <span v-if="g.l && cur !== 0 && cur !== 3" class="pill l">{{ g.l }}</span>
-          <span v-if="g.bk && (cur === 0 || cur === 3)" class="pill l" title="Место в учебнике 서울대 한국어+ 문법 설명: книга, единица-урок и номер пункта">Книга {{ bookLabel(g.bk) }}</span>
+          <span v-if="g.l && cur !== 0 && cur !== 3 && cur !== 4" class="pill l">{{ g.l }}</span>
+          <span v-if="g.bk && (cur === 0 || cur === 3 || cur === 4)" class="pill l" title="Место в учебнике 서울대 한국어+ 문법 설명: книга, единица-урок и номер пункта">Книга {{ bookLabel(g.bk) }}</span>
           <span class="pill" :class="isOk(g) ? 's' : 'n'">{{ isOk(g) ? 'пройдено' : g.ahead ? 'впереди' : 'ещё рано' }}</span>
           <span v-if="photoOf(g)" class="pill ph" role="button" tabindex="0" title="Показать фото Юны к этому правилу" @click.stop="photo = photoOf(g)!" @keydown.enter.stop.prevent="photo = photoOf(g)!">Фото</span>
         </div>
