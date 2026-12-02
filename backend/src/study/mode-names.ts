@@ -21,6 +21,7 @@ export const MODE_NAMES: Record<string, string> = {
   "garden": "Сад: полить и подрастить",
   "han": "Хангыль-блиц",
   "keyboard": "Печать на корейском",
+  "link": "Связки: «или» и «и»",
   "marks": "Важные слова",
   "match": "Найди пару",
   "mistakes": "Мои ошибки",

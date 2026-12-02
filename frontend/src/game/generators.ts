@@ -1452,6 +1452,48 @@ function genOnly(){
     explain:[x[0]+right+x[1],too?'도 добавляет: «тоже». Вместо 은/는, 이/가, 을/를.':'만 выделяет одно: «только». Вместо 은/는, 이/가, 을/를; 받침 на неё не влияет.'],hp:x[0]+' ___'+x[1],hr:right,icon:'☝️'};
 }
 
+/* «Связки»: «или» (이나 / 나, 거나) или «и» (하고, 고) между существительными и между действиями */
+/** [начало, конец, «или», «и» (пусто: только «или»)]; пропуск между словами */
+const LINK_N: [string,string,string,string][]=[
+  ['커피',' 차를 마셔요.','Пью кофе или чай.','Пью кофе и чай.'],
+  ['책',' 신문을 읽어요.','Читаю книгу или газету.','Читаю книгу и газету.'],
+  ['아침에 빵',' 과일을 먹어요.','Утром ем хлеб или фрукты.','Утром ем хлеб и фрукты.'],
+  ['영화',' 드라마를 봐요.','Смотрю фильм или сериал.','Смотрю фильм и сериал.'],
+  ['월요일',' 금요일에 한국어를 공부해요.','Учу корейский в понедельник или в пятницу.','Учу корейский в понедельник и в пятницу.'],
+  ['도서관',' 카페에서 숙제를 해요.','Делаю домашнее задание в библиотеке или в кафе.',''],
+  ['오늘',' 내일 친구를 만나요.','Встречаюсь с другом сегодня или завтра.',''],
+  ['저는 사과',' 바나나를 좋아해요.','Мне нравятся яблоки или бананы.','Мне нравятся яблоки и бананы.'],
+];
+/** [начало (основа), конец, «или», «и» (пусто: только «или»)]; пропуск сразу после основы */
+const LINK_V: [string,string,string,string][]=[
+  ['영화를 보',' 책을 읽어요.','Смотрю кино или читаю книгу.','Смотрю кино и читаю книгу.'],
+  ['집에서 쉬',' 공부해요.','Отдыхаю дома или учусь.','Отдыхаю дома и учусь.'],
+  ['토요일에 친구를 만나',' 집에서 쉬어요.','В субботу встречаюсь с другом или отдыхаю дома.','В субботу встречаюсь с другом и отдыхаю дома.'],
+  ['저녁에 전화하',' 사진을 봐요.','Вечером звоню или смотрю фотографии.','Вечером звоню и смотрю фотографии.'],
+  ['아침에 커피를 마시',' 빵을 먹어요.','Утром пью кофе или ем хлеб.','Утром пью кофе и ем хлеб.'],
+  ['이 옷은 크',' 작아요.','Эта одежда или слишком большая, или слишком маленькая.',''],
+];
+const hasJong=(s: string)=>{const c=s.charCodeAt(s.length-1)-0xAC00;return c>=0&&c<11172&&c%28!==0;};
+function genLink(){
+  const noun=Math.random()<.55;
+  const list=noun?LINK_N:LINK_V;
+  const x=list[pickW(list.map((y,k)=>k),k=>'lk:'+(noun?'n':'v')+k)]!;
+  const and=!!x[3]&&Math.random()<.4;
+  const orRight=noun?(hasJong(x[0])?'이나':'나'):'거나';
+  const orWrong=noun?(hasJong(x[0])?'나':'이나'):'';
+  const right=and?(noun?'하고':'고'):orRight;
+  const set=noun
+    ?(and?['하고',orRight,orWrong,'거나']:[orRight,orWrong,'하고','거나'])
+    :(and?['고','거나','이나','나']:['거나','고','이나','나']);
+  const opts=shuffle(set).map(t=>({text:t,ko:true}));
+  const why=noun
+    ?(and?'«И» между существительными: 하고 (빵하고 밥). А «или» было бы 이나 / 나.':'«Или» между существительными: (이)나. После 받침 이나 (책이나), без него 나 (커피나).')
+    :(and?'Основа + 고: «и» (делаю то и другое). А «или» было бы 거나.':'«Или» между действиями: основа + 거나 (보거나). К глаголу (이)나 не ставят.');
+  return {type:'choice',mode:'link',key:'lk:'+(noun?'n':'v')+x[0]+(and?':a':':o'),word:null,label:'Выбери связку: «или» или «и»',sentence:{pre:x[0],post:x[1]},ru:and?x[3]:x[2],
+    options:opts,correct:opts.findIndex(o=>o.text===right),right:right,
+    explain:[x[0]+right+x[1],why],hp:x[0]+'___'+x[1],hr:right,icon:'🔀'};
+}
+
 /* ---------- «Числа и деньги»: числа, цены, счётные слова ---------- */
 const NAT=['하나','둘','셋','넷','다섯','여섯','일곱','여덟','아홉','열'];
 const SINO=['일','이','삼','사','오','육','칠','팔','구','십'];
@@ -1658,13 +1700,13 @@ function genPolite(){
   if(toKo)return {type:'choice',mode:'polite',key:'po:'+w[0]+':'+who+':k',word:null,label:'Как сказать «спасибо» этому человеку?',prompt:who,promptKo:false,options:set.map(x=>({text:x[0],ko:true})),correct:set.indexOf(w),right:w[0],explain:[w[0]+' — '+w[1],note],teach:POLITE_EX[w[0]],hp:w[1],hr:w[0],icon:'🙇'};
   return {type:'choice',mode:'polite',key:'po:'+w[0]+':r',word:null,label:'Кому так говорят «спасибо»?',prompt:w[0],promptKo:true,options:set.map(x=>({text:x[1].replace(/ \(.*$/,'')})),correct:set.indexOf(w),right:w[1].replace(/ \(.*$/,''),explain:[w[0]+' — '+w[1],note],teach:POLITE_EX[w[0]],hp:w[0],hr:w[1],icon:'🙇'};
 }
-const GEN: Record<string, ()=>Question>={assemble:genAssemble,word:genWord,rev:genRev,form:()=>(storyOn('form')?(S.levels.form==='long'?genFormStory(5,10):genFormStory(2,4)):(()=>{const r=Math.random();return S.fut!=='off'&&S.tense==='both'&&r>.7?genFuture():r<.5?genForm():genPast();})()),qw:genQw,part:genPart,build:genBuild,spot:genSpot,type:genType,err:genErr,pair:genPair,ord:genOrd,dlg:genDlg,han:genHan,days:genDays,when:genWhen,too:genToo,num:genNum,price:genPrice,count:genCount,neg:genNeg,place:genPlace,dem:genDem,polite:genPolite,ptext:genPtext,expert:genExpert,tenses:genTenses,finderr:genFindErrors,oddone:genOddOne,weak:genWeak,fut:genFut,only:genOnly};
+const GEN: Record<string, ()=>Question>={assemble:genAssemble,word:genWord,rev:genRev,form:()=>(storyOn('form')?(S.levels.form==='long'?genFormStory(5,10):genFormStory(2,4)):(()=>{const r=Math.random();return S.fut!=='off'&&S.tense==='both'&&r>.7?genFuture():r<.5?genForm():genPast();})()),qw:genQw,part:genPart,build:genBuild,spot:genSpot,type:genType,err:genErr,pair:genPair,ord:genOrd,dlg:genDlg,han:genHan,days:genDays,when:genWhen,too:genToo,num:genNum,price:genPrice,count:genCount,neg:genNeg,place:genPlace,dem:genDem,polite:genPolite,ptext:genPtext,expert:genExpert,tenses:genTenses,finderr:genFindErrors,oddone:genOddOne,weak:genWeak,fut:genFut,only:genOnly,link:genLink};
 function genQuestion(): Question{
   // один и тот же верный ответ не больше `sameCap()` раз из последних 10: иначе «пять из десяти одной грамматикой»; не вышло с 30 попыток — берём что есть
   let q: Question|undefined;
   for(let t=0;t<30;t++){
     let m=S.mode;
-    if(m==='mix')m=rnd(['word','word','word','rev','rev','form','form','form','qw','part','part','build','spot','spot','type','type','err','pair','ord','dlg','days','when','too','neg','place','dem','polite','fut','only']);
+    if(m==='mix')m=rnd(['word','word','word','rev','rev','form','form','form','qw','part','part','build','spot','spot','type','type','err','pair','ord','dlg','days','when','too','neg','place','dem','polite','fut','only','link']);
     q=GEN[m]!();
     // то же задание не ближе, чем через 60% набора, который уже встречался (но не дальше 30 шагов назад)
     const win=Math.min(RECENT_MAX,Math.floor(seenKeys.size*.6));

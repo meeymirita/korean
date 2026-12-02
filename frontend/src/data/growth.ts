@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-01",
- "commits": 1191,
+ "generated": "2026-12-02",
+ "commits": 1199,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 118570,
+ "lines": 118647,
  "days": [
   {
    "d": "2026-10-21",
@@ -242,6 +242,13 @@ export const GROWTH: Growth = {
    "cum": 1191,
    "add": 3351,
    "del": 554
+  },
+  {
+   "d": "2026-12-02",
+   "n": 8,
+   "cum": 1199,
+   "add": 135,
+   "del": 49
   }
  ],
  "marks": [
@@ -649,7 +656,7 @@ export const GROWTH: Growth = {
    "title": "Грамматика: вкладка «2A», (이)나 и -거나",
    "summary": "На странице грамматики появилась третья вкладка «2A» для книги 서울대 한국어+ 2A. В ней первые две карточки: (이)나 и -거나, обе пройдены.",
    "items": 4,
-   "cum": 1191
+   "cum": 1199
   }
  ]
 }

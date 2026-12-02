@@ -69,6 +69,7 @@ export const GAME_GROUPS: GameGroup[] = [
       { id: 'err', name: 'Найди ошибку', desc: 'Найди неверное слово в предложении', icon: 'eraser', to: '/game/home?game=err' },
       { id: 'finderr', name: 'Найди ошибки в тексте', desc: 'Текст из 6–8 предложений: в каких частица неверная, отметь «верно» или «ошибка»', icon: 'eraser', to: '/game/home?game=finderr' },
       { id: 'only', name: 'Только (만)', desc: '«Только» или «тоже»: 만 и 도, а ещё 에만, 에서만', icon: 'sparkle', to: '/game/home?game=only' },
+      { id: 'link', name: 'Связки: «или» и «и»', desc: '(이)나, 거나, 하고, 고: выбери связку по смыслу, а для «или» ещё и по 받침', icon: 'comet', to: '/game/home?game=link' },
     ],
   },
   {
@@ -175,7 +176,7 @@ export interface CatalogSection {
 export const CATALOG_SECTIONS: CatalogSection[] = [
   { id: 'words', title: 'Слова', ko: '단어', icon: 'dict', bg: '#FCE3F0', fg: '#D6488E', ids: ['word', 'rev', 'match', 'pair', 'typewords', 'pics', 'pairs', 'neg', 'speech'] },
   { id: 'forms', title: 'Формы и правила', ko: '문법', icon: 'pen', bg: '#FFE9D6', fg: '#D9722A', ids: ['form', 'type', 'tenses', 'fut', 'polite', 'qw', 'dem', 'ptext', 'expert'] },
-  { id: 'particles', title: 'Частицы', ko: '조사', icon: 'macaron', bg: '#D9F2E8', fg: '#2B9470', ids: ['particles', 'part', 'only', 'too', 'when', 'place'] },
+  { id: 'particles', title: 'Частицы', ko: '조사', icon: 'macaron', bg: '#D9F2E8', fg: '#2B9470', ids: ['particles', 'part', 'only', 'link', 'too', 'when', 'place'] },
   { id: 'sentences', title: 'Предложения', ko: '문장', icon: 'board', bg: '#E0ECFF', fg: '#4A6FE0', ids: ['build', 'ord', 'spot', 'err', 'translate', 'explain'] },
   { id: 'numbers', title: 'Числа и время', ko: '숫자', icon: 'clock', bg: '#E5F3D6', fg: '#5B9128', ids: ['num', 'assemble', 'count', 'price', 'days'] },
   { id: 'texts', title: 'Тексты и диалоги', ko: '대화', icon: 'mail', bg: '#ECE3FF', fg: '#8357E0', ids: ['dlg', 'read', 'oddone', 'finderr'] },
