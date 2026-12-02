@@ -66,13 +66,14 @@ describe('страница грамматики: виды', () => {
 })
 
 describe('помощники полки', () => {
-  it('полки: свои и книга 1A на одной, книга 1B на другой; пустые не показываются', () => {
+  it('полки: свои и книга 1A на одной, книга 1B и книга 2A на отдельных; пустые не показываются', () => {
     const shelves = shelvesOf(G, 'Мои карточки · Книга 1A')
-    expect(shelves.map(s => s.key)).toEqual(['mine', '1B'])
+    expect(shelves.map(s => s.key)).toEqual(['mine', '1B', '2A'])
     expect(shelves.every(s => s.cards.length > 0)).toBe(true)
-    expect(shelves[0]!.cards.every(g => !g.bk?.startsWith('1B '))).toBe(true)
+    expect(shelves[0]!.cards.every(g => !g.bk?.startsWith('1B ') && !g.bk?.startsWith('2A '))).toBe(true)
     expect(shelves[1]!.cards.every(g => g.bk?.startsWith('1B '))).toBe(true)
-    expect(shelvesOf(G.filter(g => !g.bk?.startsWith('1B ')), 'x').map(s => s.key)).toEqual(['mine'])
+    expect(shelves[2]!.cards.every(g => g.bk?.startsWith('2A '))).toBe(true)
+    expect(shelvesOf(G.filter(g => !g.bk?.startsWith('1B ') && !g.bk?.startsWith('2A ')), 'x').map(s => s.key)).toEqual(['mine'])
   })
 
   it('перестановка и сохранённый порядок', () => {

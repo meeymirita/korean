@@ -3,9 +3,9 @@ import { G } from '@/data/korean/grammar'
 import { DEPS } from '@/data/korean/lab'
 import { archipelago, buildGraph } from '@/data/korean/map-graph'
 
-// «Карта обучения»: узел на каждую карточку из книг 1A и 1B, пройдено только то, что отмечено в данных.
+// «Карта обучения»: узел на каждую карточку из книг 1A и 1B (книга 2A на карту пока не идёт), пройдено только то, что отмечено в данных.
 describe('граф карты обучения', () => {
-  const cards = G.filter(g => g.bk)
+  const cards = G.filter(g => g.bk && !g.bk.startsWith('2A '))
   const { nodes, edges } = buildGraph()
   it('узел на каждую карточку; расцветшие = пройденные; одна «следующая» — первая непройденная по порядку книги', () => {
     expect(nodes.length).toBe(cards.length)
