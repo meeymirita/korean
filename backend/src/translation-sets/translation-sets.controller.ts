@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common'
 import { InboxRead, InboxWrite, Owner } from '../auth/auth.js'
 import { TranslationSetsService } from './translation-sets.service.js'
 
@@ -29,10 +29,11 @@ export class TranslationSetsController {
     return this.sets.stats()
   }
 
+  /** Список наборов; `?status=done` — выполненные и ждущие проверки. */
   @Get()
   @InboxRead()
-  list() {
-    return this.sets.list()
+  list(@Query('status') status?: string) {
+    return this.sets.list(status)
   }
 
   @Post()
@@ -51,6 +52,12 @@ export class TranslationSetsController {
   @InboxRead()
   key(@Param('id') id: string) {
     return this.sets.get(id, true)
+  }
+
+  /** Отметка «выполнено» / «вернуть в работу» (только владелец). */
+  @Patch(':id')
+  setStatus(@Param('id') id: string, @Body() body: unknown) {
+    return this.sets.setStatus(id, body)
   }
 
   @Post(':id/review')

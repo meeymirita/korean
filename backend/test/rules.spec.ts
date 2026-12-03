@@ -33,7 +33,7 @@ describe('правила проверки (/api/public/rules)', () => {
   })
 
   it('правила работы: сценарии, подтверждение только для придуманного, единые темы', () => {
-    expect(WORKFLOW.scenarios.map(s => s.id)).toEqual(['notebook-check', 'textbook-words', 'page-content', 'grammar-pic', 'self-made'])
+    expect(WORKFLOW.scenarios.map(s => s.id)).toEqual(['notebook-check', 'translation-set', 'textbook-words', 'page-content', 'grammar-pic', 'self-made'])
     expect(WORKFLOW.scenarios.filter(s => s.confirm).map(s => s.id)).toEqual(['self-made'])
     expect(new Set(TOPICS).size).toBe(TOPICS.length)
     expect(TOPICS).toEqual(expect.arrayContaining(['만', 'прошедшее время', 'счётные слова']))

@@ -54,7 +54,7 @@ const text = (v: unknown, field: string, max: number): string => {
 
 const view = (r: { id: string; status: string; created: bigint; reviewed: bigint | null; score: number | null; items: string; mistakes: string }) => ({
   id: r.id,
-  status: r.status as 'work' | 'checked',
+  status: r.status as 'work' | 'done' | 'checked',
   created: Number(r.created),
   reviewed: r.reviewed === null ? null : Number(r.reviewed),
   score: r.score,
@@ -150,9 +150,10 @@ export class TranslationSetsService {
     return { ...s, items: s.items.map(({ ko, ...rest }) => (open ? { ...rest, ko } : rest)) }
   }
 
-  async list() {
+  /** Список наборов; `status` оставляет только нужные (Claude берёт `done`: «выполнено, ждёт проверки»). */
+  async list(status?: string) {
     return {
-      sets: (await this.allSets()).map(s => ({ id: s.id, status: s.status, created: s.created, reviewed: s.reviewed, score: s.score, count: s.items.length, mistakes: s.mistakes.length })),
+      sets: (await this.allSets()).filter(s => !status || s.status === status).map(s => ({ id: s.id, status: s.status, created: s.created, reviewed: s.reviewed, score: s.score, count: s.items.length, mistakes: s.mistakes.length })),
     }
   }
 
@@ -164,6 +165,16 @@ export class TranslationSetsService {
 
   async get(id: string, key = false) {
     return this.publicView(await this.one(id), key)
+  }
+
+  /** Отметка владельца: `done` (выполнено в тетради, ждёт проверки) или обратно `work`; проверенный набор не меняется. */
+  async setStatus(id: string, body: unknown) {
+    const status = ((body ?? {}) as { status?: unknown }).status
+    if (status !== 'work' && status !== 'done') throw new BadRequestException({ error: 'status: work или done' })
+    const set = await this.one(id)
+    if (set.status === 'checked') throw new BadRequestException({ error: 'набор уже проверен' })
+    const row = await (await this.db.orm()).trSet.update({ where: { id }, data: { status } })
+    return this.publicView(view(row), false)
   }
 
   /** Проверка набора (токен записи): оценка и ошибки; ошибки идут и в общую сводку `/api/learning`. */
