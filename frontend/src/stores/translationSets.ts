@@ -6,7 +6,7 @@ import { useProgressStore } from '@/stores/progress'
 export interface TrLevelCount { n: number; test: number; taken: number }
 export interface TrGrammar { id: string; ko: string; ru: string; levels: Record<number, TrLevelCount> }
 export interface TrSentence { id: string; ru: string; words: number; extra: string[]; test: boolean; taken: { set: string; no: number } | null }
-export interface TrItem { no: number; id: string; ru: string; g: string; l: number; ko?: string }
+export interface TrItem { no: number; id: string; ru: string; g: string; l: number; ko?: string; alt?: string[] }
 export interface TrMistake { sentenceId: string; mine: string; right: string; why: string; topic: string }
 export interface TrSet { id: string; status: 'work' | 'done' | 'checked'; created: number; reviewed: number | null; score: number | null; items: TrItem[]; mistakes: TrMistake[] }
 export interface TrSetRow { id: string; status: 'work' | 'done' | 'checked'; created: number; reviewed: number | null; score: number | null; count: number; mistakes: number }

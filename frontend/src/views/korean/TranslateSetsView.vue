@@ -374,7 +374,7 @@ onMounted(async () => {
                 <div class="trs-m ok"><span>Верно:</span> <span class="ko">{{ mistakeOf(open, i.id)!.right }}</span></div>
                 <div v-if="mistakeOf(open, i.id)!.why" class="trs-m"><span>Почему:</span> {{ mistakeOf(open, i.id)!.why }}</div>
               </template>
-              <div v-else-if="open.status === 'checked'" class="trs-m ok"><span>Верно</span> <span class="ko">{{ i.ko }}</span></div>
+              <div v-else-if="open.status === 'checked'" class="trs-m ok"><span>Верно</span> <span class="ko">{{ i.ko }}</span><small v-if="i.alt?.length"> · так тоже верно: <span class="ko">{{ i.alt.join(' · ') }}</span></small></div>
             </li>
           </ol>
         </template>

@@ -26,3 +26,22 @@ export function pickRandom<T extends RandomRow>(rows: T[], count: number, rand: 
   }
   return out
 }
+
+/** Ключ для сравнения русских предложений: без регистра, ё, концевых знаков и лишних пробелов. */
+export const ruKey = (ru: string) => ru.toLowerCase().replace(/ё/g, 'е').replace(/[.!?…\s]+$/g, '').replace(/\s+/g, ' ').trim()
+
+/** Одно русское предложение, одна строка пула: остальные корейские варианты уходят в `alt` (в ключе они тоже верные). Исходные строки не меняются. */
+export function mergeByRu<T extends { ru: string; ko: string; alt?: string[] }>(rows: T[]): T[] {
+  const byRu = new Map<string, T>()
+  const out: T[] = []
+  for (const r of rows) {
+    const first = byRu.get(ruKey(r.ru))
+    if (!first) {
+      const copy = { ...r, alt: undefined as string[] | undefined }
+      delete copy.alt
+      byRu.set(ruKey(r.ru), copy)
+      out.push(copy)
+    } else if (first.ko !== r.ko && !first.alt?.includes(r.ko)) first.alt = [...(first.alt ?? []), r.ko]
+  }
+  return out
+}

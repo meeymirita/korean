@@ -3,7 +3,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { createHash, randomBytes } from 'node:crypto'
 import { Db } from '../db/db.service.js'
 import { TR_GRAMMARS, TR_POOL_JSON, TR_TAGS } from './pool.data.js'
-import { pickRandom } from './random.js'
+import { mergeByRu, pickRandom } from './random.js'
 
 export interface PoolRow {
   id: string
@@ -19,6 +19,8 @@ export interface PoolRow {
   l: number
   /** тестовое: склеено из настоящих, настоящие придут от Claude */
   t?: 1
+  /** другие верные корейские варианты того же русского предложения (`저는` / `나는`, `가` / `는`): их ответы тоже засчитываются */
+  alt?: string[]
 }
 export interface SetItem {
   no: number
@@ -27,6 +29,8 @@ export interface SetItem {
   ko: string
   g: string
   l: number
+  /** другие верные корейские варианты (только в ключе) */
+  alt?: string[]
 }
 export interface Mistake {
   sentenceId: string
@@ -79,7 +83,7 @@ export class TranslationSetsService {
         rows.push({ id: 'm' + createHash('sha1').update(it.ko).digest('hex').slice(0, 8), ko: it.ko, ru: it.ru, g: it.grammar, x: [], w: it.ko.trim().split(/\s+/).length, l: it.level })
       }
     }
-    return rows
+    return mergeByRu(rows)
   }
 
   private async allSets() {
@@ -147,7 +151,7 @@ export class TranslationSetsService {
       if (!r) throw new BadRequestException({ error: `нет предложения ${id}` })
       const want = chosen[id]
       const g = typeof want === 'string' && gramIds.has(want) && inGrammar(r, want) ? want : r.g
-      return { no: i + 1, id, ru: r.ru, ko: r.ko, g, l: r.l }
+      return { no: i + 1, id, ru: r.ru, ko: r.ko, g, l: r.l, ...(r.alt?.length ? { alt: r.alt } : {}) }
     })
     const row = await db.trSet.create({ data: { id: randomBytes(4).toString('hex'), created: BigInt(Date.now()), items: JSON.stringify(items) } })
     return this.publicView(view(row), false)
@@ -156,7 +160,7 @@ export class TranslationSetsService {
   /** Набор без корейского ответа; ответы видны, только когда набор проверен (или по ключу). */
   private publicView(s: ReturnType<typeof view>, key: boolean) {
     const open = key || s.status === 'checked'
-    return { ...s, items: s.items.map(({ ko, ...rest }) => (open ? { ...rest, ko } : rest)) }
+    return { ...s, items: s.items.map(({ ko, alt, ...rest }) => (open ? { ...rest, ko, ...(alt?.length ? { alt } : {}) } : rest)) }
   }
 
   /** Список наборов; `status` оставляет только нужные (Claude берёт `done`: «выполнено, ждёт проверки»). */
