@@ -10,8 +10,8 @@ import { close, load } from '../tests/_load.mjs'
 
 export const OUT = fileURLToPath(new URL('../backend/src/translation-sets/pool.data.ts', import.meta.url))
 
-/** Сколько тестовых предложений держать в каждой клетке уровней 2–4. */
-export const TEST_PER_CELL = 8
+/** Сколько тестовых предложений держать в каждой клетке уровней 2–4. С 2026-12-03 ноль по слову владельца: только настоящие предложения (тестовые склейки отключены; вернуть 8 и `npm run sync`, если снова нужна проверка страницы). */
+export const TEST_PER_CELL = 0
 /** Самые базовые темы: на уровне 1 они допустимы рядом с любой главной грамматикой и сами главными становятся в последнюю очередь. */
 export const BASE = ['iyo', 'eun', 'iga', 'ayo', 'eul']
 

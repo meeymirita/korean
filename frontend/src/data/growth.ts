@@ -5,12 +5,12 @@ export interface Growth { generated: string; commits: number; first: { d: string
 
 export const GROWTH: Growth = {
  "generated": "2026-12-03",
- "commits": 1210,
+ "commits": 1212,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 120313,
+ "lines": 120316,
  "days": [
   {
    "d": "2026-10-21",
@@ -252,10 +252,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-03",
-   "n": 9,
-   "cum": 1210,
-   "add": 1684,
-   "del": 129
+   "n": 11,
+   "cum": 1212,
+   "add": 1847,
+   "del": 156
   }
  ],
  "marks": [
@@ -669,8 +669,8 @@ export const GROWTH: Growth = {
    "d": "2026-12-03",
    "title": "Перевод по грамматикам: «Выполнено» и просьба для Claude",
    "summary": "У набора появились кнопка «Выполнено» и статус «ждёт проверки», а кнопка «Для Claude» сама готовит токен и просьбу проверить именно этот набор по фото тетради.",
-   "items": 4,
-   "cum": 1210
+   "items": 5,
+   "cum": 1212
   }
  ]
 }
