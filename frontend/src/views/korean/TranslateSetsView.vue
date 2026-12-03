@@ -40,7 +40,8 @@ const BASE = ['iyo', 'eun', 'iga', 'ayo', 'eul']
 const extras = (s: TrSentence) => s.extra.filter(x => !BASE.includes(x))
 const gName = (id: string) => store.grammars.find(g => g.id === id)?.ko ?? id
 const chosen = computed(() => Object.entries(basket.value).map(([id, v]) => ({ id, ...v })))
-const shown = computed(() => (showTaken.value ? list.value : list.value.filter(s => !s.taken)))
+/** Не взятые идут первыми, взятые ниже (с пометкой, но выбрать их можно снова). */
+const shown = computed(() => (showTaken.value ? [...list.value] : list.value.filter(s => !s.taken)).sort((a, b) => Number(!!a.taken) - Number(!!b.taken)))
 
 async function loadList() {
   if (!gid.value) return (list.value = [])
@@ -252,7 +253,7 @@ onMounted(async () => {
           <h2 class="trs-h"><span class="ko">{{ gram.ko }}</span> <small>{{ gram.ru }}</small></h2>
           <div class="trs-levels">
             <button v-for="l in LEVELS" :key="l.n" type="button" class="trs-lv" :class="{ on: level === l.n }" :disabled="!gram.levels[l.n]?.n" @click="pickLevel(l.n)">
-              <b>{{ l.name }}</b><small>{{ l.sub }} · {{ gram.levels[l.n]?.n ?? 0 }}</small>
+              <b>{{ l.name }}</b><small>{{ l.sub }} · {{ gram.levels[l.n]?.n ?? 0 }}<template v-if="gram.levels[l.n]?.taken"> · взято {{ gram.levels[l.n]?.taken }}</template></small>
             </button>
           </div>
           <p v-if="nextHint" class="trs-hint">На этом уровне у тебя мало ошибок: попробуй <button type="button" class="trs-link" @click="pickLevel(nextHint)">уровень {{ nextHint }}</button>.</p>

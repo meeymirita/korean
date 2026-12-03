@@ -36,7 +36,13 @@ beforeEach(() => {
       return json(SET())
     }
     if (url.endsWith('/api/translation-sets/ff0efa6b')) return json(SET())
-    if (url.endsWith('/api/translation-sets/pool')) return json({ grammars: [] })
+    if (url.endsWith('/api/translation-sets/pool')) return json({ grammars: [{ id: 'ina', ko: '(이)나', ru: 'или', levels: { 1: { n: 3, test: 0, taken: 1 }, 2: { n: 0, test: 0, taken: 0 }, 3: { n: 0, test: 0, taken: 0 }, 4: { n: 0, test: 0, taken: 0 } } }] })
+    if (url.includes('/api/translation-sets/pool/sentences'))
+      return json({ items: [
+        { id: 'a', ru: 'Взятое.', words: 3, extra: [], test: false, taken: { set: 'ff0efa6b', no: 1 } },
+        { id: 'b', ru: 'Первое свободное.', words: 3, extra: [], test: false, taken: null },
+        { id: 'c', ru: 'Второе свободное.', words: 3, extra: [], test: false, taken: null },
+      ] })
     if (url.endsWith('/api/translation-sets/stats')) return json({ rows: [] })
     if (url.endsWith('/api/translation-sets')) return json({ sets: [{ id: 'ff0efa6b', status, created: 1, reviewed: null, score: null, count: 1, mistakes: 0 }] })
     if (url.endsWith('/api/new-words/token')) return json({ token: 'tok123', expires: Date.now() + 3600000, write: true })
@@ -106,6 +112,19 @@ describe('наборы перевода: выполнено и проверка 
     await flushPromises()
     const text = w.find('.trs-help').text()
     for (const part of ['Для Claude', 'токен', 'Отозвать токен', 'Куда приходит результат', 'Статистика', 'Выполнено']) expect(text, part).toContain(part)
+  })
+
+  it('взятые предложения стоят ниже, помечены и всё равно выбираются; у уровня счётчик «взято»', async () => {
+    const w = await mountSuspended(TranslateSetsView, { route: '/korean/translate-sets?tab=pick' })
+    await flushPromises()
+    await w.find('.trs-gl .trs-g').trigger('click')
+    await flushPromises()
+    expect(w.find('.trs-lv.on small').text()).toContain('взято 1')
+    const rows = w.findAll('.trs-list li')
+    expect(rows.map(r => r.find('.trs-ru').text())).toEqual(['Первое свободное.', 'Второе свободное.', 'Взятое.'])
+    expect(rows[2].find('.trs-tag.taken').text()).toContain('ff0efa6b')
+    await rows[2].find('input').setValue(true)
+    expect(w.findAll('.trs-list li')[2].classes()).toContain('on')
   })
 
   it('у проверенного набора кнопок «Выполнено» и «Для Claude» нет', async () => {
