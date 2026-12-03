@@ -80,6 +80,34 @@ describe('наборы перевода: выполнено и проверка 
     expect(copied).not.toMatch(/сам[аи]? (перевел|написал)/)
   })
 
+  it('после «Для Claude» на странице видны токен и просьба, их можно скопировать по отдельности и отозвать токен', async () => {
+    const w = await openSet()
+    await btn(w, 'Для Claude')!.trigger('click')
+    await flushPromises()
+    const box = w.find('.trs-ask-box')
+    expect(box.exists()).toBe(true)
+    expect((box.find('.trs-tok input').element as HTMLInputElement).value).toBe('tok123')
+    expect((box.find('textarea').element as HTMLTextAreaElement).value).toContain('ff0efa6b')
+    copied = ''
+    await box.find('.trs-tok .chip').trigger('click')
+    await flushPromises()
+    expect(copied).toBe('tok123')
+    await box.findAll('.chip').find(b => b.text() === 'Скопировать просьбу')!.trigger('click')
+    await flushPromises()
+    expect(copied).toContain('/review')
+    await box.findAll('.chip').find(b => b.text() === 'Отозвать токен')!.trigger('click')
+    await flushPromises()
+    expect(calls.some(c => c.url.endsWith('/api/new-words/token') && c.init?.method === 'DELETE')).toBe(true)
+    expect(w.find('.trs-ask-box').exists()).toBe(false)
+  })
+
+  it('вкладка «Как это работает» объясняет кнопку «Для Claude», токен и куда приходит результат', async () => {
+    const w = await mountSuspended(TranslateSetsView, { route: '/korean/translate-sets?tab=help' })
+    await flushPromises()
+    const text = w.find('.trs-help').text()
+    for (const part of ['Для Claude', 'токен', 'Отозвать токен', 'Куда приходит результат', 'Статистика', 'Выполнено']) expect(text, part).toContain(part)
+  })
+
   it('у проверенного набора кнопок «Выполнено» и «Для Claude» нет', async () => {
     status = 'checked'
     const w = await openSet()

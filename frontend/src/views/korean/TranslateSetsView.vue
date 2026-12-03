@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import { useQueryParam } from '@/composables/useQueryParam'
 import { askConfirm } from '@/composables/useConfirm'
@@ -12,9 +12,9 @@ import { useTranslationSetsStore, type TrSentence, type TrSet } from '@/stores/t
 const store = useTranslationSetsStore()
 const toast = useToastStore()
 
-const TABS = ['pick', 'sets', 'stats'] as const
+const TABS = ['pick', 'sets', 'stats', 'help'] as const
 const tab = useQueryParam<(typeof TABS)[number]>('tab', 'pick', TABS)
-const TAB_NAME = { pick: 'Выбор предложений', sets: 'Мои наборы', stats: 'Статистика' } as const
+const TAB_NAME = { pick: 'Выбор предложений', sets: 'Мои наборы', stats: 'Статистика', help: 'Как это работает' } as const
 
 /** Уровни по числу корейских слов в предложении. */
 const LEVELS = [
@@ -99,6 +99,7 @@ async function take() {
 const open = ref<TrSet | null>(null)
 const date = (t: number) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 async function openSet(id: string) {
+  if (ask.value && ask.value.setId !== id) closeAsk()
   try {
     open.value = await store.get(id)
   } catch (e) {
@@ -148,26 +149,58 @@ async function mark(s: TrSet, status: 'work' | 'done') {
 /** В списке сначала ждущие проверки, потом в работе, потом проверенные */
 const orderedSets = computed(() => [...store.sets].sort((a, b) => ({ done: 0, work: 1, checked: 2 })[a.status] - ({ done: 0, work: 1, checked: 2 })[b.status]))
 const words = useNewWordsStore()
-/** «Для Claude»: токен записи на 60 минут и готовая просьба проверить именно этот набор по фото тетради; копируется в буфер, вставляется в десктопное приложение вместе с фото. */
+/** «Для Claude»: токен записи на 60 минут и готовая просьба проверить именно этот набор по фото тетради. Показывается на странице (токен и просьбу можно скопировать по отдельности), в буфер просьба кладётся сразу. */
+const ask = ref<{ setId: string; token: string; expires: number; text: string } | null>(null)
+const left = ref(0)
+let tick: ReturnType<typeof setInterval> | undefined
+const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`
+function closeAsk() {
+  clearInterval(tick)
+  ask.value = null
+}
+const claudeRequest = (id: string, token: string, base: string) =>
+  [
+    `Вот токен для платформы 우리말: ${token} (запись, действует 60 минут).`,
+    `Проверь набор перевода ${id} по фото тетради, которое приложено.`,
+    `1. Прочитай ${base}/api/public/rules (сценарий translation-set) и ключ набора: GET ${base}/api/translation-sets/${id}/key с заголовком Authorization: Bearer <токен>. В ключе русские предложения, корейские ответы и id предложений.`,
+    '2. Сверь фото построчно по номерам. Если почерк непонятен, сначала спроси.',
+    '3. В чате дай короткую сводку и таблицу ошибок: № | как написано | как верно | почему.',
+    `4. Отправь результат именно в этот набор одним запросом: POST ${base}/api/translation-sets/${id}/review с телом {"score": сколько верно, "mistakes": [{"sentenceId": "id из ключа", "mine": "как написано в тетради", "why": "почему"}]}. right и topic можно не писать: сайт подставит их из ключа.`,
+    '5. Больше ничего не отправляй, токен нигде не сохраняй. В конце одной строкой: номер набора и сколько верно из скольких.',
+  ].join('\n')
+async function copyText(text: string, what: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    toast.ok(what)
+  } catch {
+    toast.error('Не получилось скопировать: выдели текст в поле и скопируй вручную')
+  }
+}
 async function forClaude(s: TrSet) {
   try {
     const t = await words.createToken(true)
-    const base = location.origin
-    const text = [
-      `Вот токен для платформы 우리말: ${t.token} (запись, действует 60 минут).`,
-      `Проверь набор перевода ${s.id} по фото тетради, которое приложено.`,
-      `1. Прочитай ${base}/api/public/rules (сценарий translation-set) и ключ набора: GET ${base}/api/translation-sets/${s.id}/key с заголовком Authorization: Bearer <токен>. В ключе русские предложения, корейские ответы и id предложений.`,
-      '2. Сверь фото построчно по номерам. Если почерк непонятен, сначала спроси.',
-      '3. В чате дай короткую сводку и таблицу ошибок: № | как написано | как верно | почему.',
-      `4. Отправь результат именно в этот набор одним запросом: POST ${base}/api/translation-sets/${s.id}/review с телом {"score": сколько верно, "mistakes": [{"sentenceId": "id из ключа", "mine": "как написано в тетради", "why": "почему"}]}. right и topic можно не писать: сайт подставит их из ключа.`,
-      '5. Больше ничего не отправляй, токен нигде не сохраняй. В конце одной строкой: номер набора и сколько верно из скольких.',
-    ].join('\n')
-    await navigator.clipboard.writeText(text)
-    toast.ok('Просьба для Claude скопирована: вставь её в десктопное приложение и приложи фото тетради')
+    ask.value = { setId: s.id, token: t.token, expires: t.expires, text: claudeRequest(s.id, t.token, location.origin) }
+    left.value = t.expires - Date.now()
+    clearInterval(tick)
+    tick = setInterval(() => {
+      left.value = (ask.value?.expires ?? 0) - Date.now()
+      if (left.value <= 0) closeAsk()
+    }, 1000)
+    await copyText(ask.value.text, 'Просьба для Claude скопирована')
   } catch (e) {
     toast.error(errText(e))
   }
 }
+async function revokeAsk() {
+  try {
+    await words.revokeToken()
+    closeAsk()
+    toast.ok('Токен отозван')
+  } catch (e) {
+    toast.error(errText(e))
+  }
+}
+onBeforeUnmount(() => clearInterval(tick))
 
 /* ---------- статистика и подсказка ---------- */
 const statOf = (g: string, l: number) => store.stats.find(s => s.grammar === g && s.level === l)
@@ -266,6 +299,25 @@ onMounted(async () => {
             <button type="button" class="chip" @click="print(open)">Печать</button>
             <button type="button" class="chip trs-del" @click="removeSet(open)">Удалить</button>
           </div>
+          <section v-if="ask && ask.setId === open.id" class="trs-ask-box">
+            <header>
+              <b>Просьба для Claude, набор {{ open.id }}</b>
+              <span class="trs-left">токен действует ещё {{ mmss(left) }}</span>
+            </header>
+            <label class="trs-tok">
+              <span>Токен</span>
+              <input :value="ask.token" readonly @focus="($event.target as HTMLInputElement).select()" />
+              <button type="button" class="chip" @click="copyText(ask.token, 'Токен скопирован')">Скопировать токен</button>
+            </label>
+            <textarea :value="ask.text" readonly rows="9" @focus="($event.target as HTMLTextAreaElement).select()"></textarea>
+            <div class="trs-bar">
+              <button type="button" class="chip trs-ask" @click="copyText(ask.text, 'Просьба скопирована')">Скопировать просьбу</button>
+              <button type="button" class="chip trs-del" @click="revokeAsk">Отозвать токен</button>
+              <button type="button" class="chip" @click="closeAsk">Закрыть</button>
+              <button type="button" class="trs-link" @click="tab = 'help'">Как это работает</button>
+            </div>
+            <p class="trs-sub">Вставь просьбу в десктопное приложение Claude и приложи фото тетради. Токен никому больше не показывай: с ним можно писать на сайт. «Отозвать токен» отключает его сразу.</p>
+          </section>
           <p v-if="open.status === 'work'" class="trs-sub">Напечатай набор, переведи в тетради и сфотографируй. Когда напишешь, нажми «Выполнено», потом «Для Claude»: просьба с токеном и номером набора <b>{{ open.id }}</b> скопируется, вставь её в десктопное приложение вместе с фото. Claude проверит и запишет ошибки именно сюда.</p>
           <p v-else-if="open.status === 'done'" class="trs-sub">Набор выполнен и ждёт проверки. Нажми «Для Claude», вставь просьбу в десктопное приложение и приложи фото тетради: результат придёт в набор <b>{{ open.id }}</b>.</p>
           <p v-else class="trs-sub">Верно {{ open.score }} из {{ open.items.length }}, ошибок в разборе: {{ open.mistakes.length }}.</p>
@@ -300,6 +352,50 @@ onMounted(async () => {
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- КАК ЭТО РАБОТАЕТ -->
+    <div v-show="tab === 'help'" class="trs-help">
+      <h2>Как проходит набор</h2>
+      <ol>
+        <li><b>Выбор.</b> Во вкладке «Выбор предложений» отметь русские предложения (можно из разных грамматик и уровней) и нажми «Взять в работу». Появится набор с номером из 8 знаков, например <code>ff0efa6b</code>.</li>
+        <li><b>Печать и тетрадь.</b> Во вкладке «Мои наборы» открой набор, нажми «Печать», напиши перевод по-корейски в тетради и сфотографируй страницу.</li>
+        <li><b>«Выполнено».</b> Когда всё написано, нажми «Выполнено»: набор встанет выше в списке со статусом «ждёт проверки». Если отметил по ошибке, нажми «Вернуть в работу».</li>
+        <li><b>«Для Claude».</b> Нажми эту кнопку: сайт подготовит просьбу и покажет её на странице. Скопируй просьбу и вставь в десктопное приложение Claude, приложи фото тетради.</li>
+        <li><b>Проверка.</b> Claude сверит фото с ответами и отправит результат на сайт. Набор станет «проверено»: появятся оценка, твои ошибки, верный ответ и объяснение.</li>
+      </ol>
+
+      <h2>Что делает кнопка «Для Claude»</h2>
+      <ul>
+        <li>Создаёт <b>токен</b>: временный пропуск, с которым Claude может читать ответы набора и записать проверку. Он живёт 60 минут, потом перестаёт работать сам.</li>
+        <li>Собирает <b>просьбу</b>: текст, где есть токен, номер набора и пошаговая инструкция для Claude (где взять ключ с ответами, как сверить фото, куда отправить результат).</li>
+        <li>Кладёт просьбу в буфер обмена и показывает её на странице: отдельно поле с токеном и кнопка «Скопировать токен», ниже вся просьба и кнопка «Скопировать просьбу».</li>
+      </ul>
+
+      <h2>Что такое токен и как с ним обращаться</h2>
+      <ul>
+        <li>Токен нужен Claude, чтобы сайт узнал его и разрешил работать с наборами. Без токена Claude ничего не увидит.</li>
+        <li>Отдавай токен только Claude (вставь просьбу в его чат). Никому больше не показывай: с ним можно записывать данные на сайт.</li>
+        <li>Токен можно сразу отключить кнопкой «Отозвать токен». Если токен просто истёк, нажми «Для Claude» ещё раз: будет новый.</li>
+        <li>Токен даёт Claude право читать наборы и записывать проверку и материалы, но не удалять и не править твои данные.</li>
+      </ul>
+
+      <h2>Куда приходит результат</h2>
+      <ul>
+        <li><b>В тот же набор:</b> оценка «верно N из M», твои ошибки (как написано, как верно, почему) и корейский ответ у верных предложений. Результат всегда попадает в набор с номером из просьбы.</li>
+        <li><b>Во вкладку «Статистика»:</b> по грамматике и уровню видно, сколько сделано и сколько с ошибкой. Мало ошибок: сайт подсказывает перейти на следующий уровень.</li>
+        <li><b>В общую сводку обучения:</b> ошибки набора учитываются Claude, когда он составляет задания.</li>
+        <li>Проверенный набор больше не меняется. Хочешь переделать: удали набор и возьми предложения заново.</li>
+      </ul>
+
+      <h2>Если что-то не получается</h2>
+      <ul>
+        <li><b>Claude пишет, что токен недействителен или ошибка 401:</b> токен истёк. Нажми «Для Claude» ещё раз и отдай новую просьбу.</li>
+        <li><b>Claude не видит набор:</b> проверь, что в просьбе тот же номер, что у набора на странице, и что набор не удалён.</li>
+        <li><b>Почерк на фото непонятен:</b> Claude спросит, что написано. Ответь ему в чате, результат всё равно придёт в набор.</li>
+        <li><b>Кнопок «Выполнено» и «Для Claude» нет:</b> набор уже проверен, они нужны только до проверки.</li>
+        <li><b>Не скопировалось:</b> выдели текст в поле просьбы (по нажатию он выделяется весь) и скопируй вручную.</li>
+      </ul>
     </div>
 
     <!-- КОРЗИНА -->
@@ -359,6 +455,17 @@ onMounted(async () => {
 .trs-done { border-color: var(--ok); color: var(--ok); font-weight: 700; }
 .trs-ask { border-color: var(--gold); font-weight: 700; }
 .trs-del { color: var(--bad); }
+.trs-ask-box { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--gold); border-radius: 14px; background: var(--gold-soft); display: grid; gap: 10px; }
+.trs-ask-box header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
+.trs-left { color: var(--muted); font-size: 13px; }
+.trs-tok { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.trs-tok input { flex: 1 1 260px; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-family: var(--mono, monospace); font-size: 13px; }
+.trs-ask-box textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font: 13px/1.5 var(--mono, monospace); resize: vertical; }
+.trs-help { max-width: 820px; font-size: 15px; line-height: 1.6; }
+.trs-help h2 { margin: 22px 0 8px; font-size: 18px; }
+.trs-help h2:first-child { margin-top: 0; }
+.trs-help ol, .trs-help ul { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.trs-help code { padding: 1px 6px; border-radius: 6px; background: rgba(43, 42, 39, .06); }
 .trs-items { margin: 0; padding-left: 26px; display: grid; gap: 10px; }
 .trs-items li { padding: 6px 4px; }
 .trs-items li.bad { padding: 10px 12px; border-radius: 12px; background: var(--bad-bg); }
