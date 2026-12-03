@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common'
 import { KNOWN_GRAMMAR, KNOWN_NOT_YET } from '../chat/curriculum.js'
 import { Db } from '../db/db.service.js'
 import { ProgressService } from '../progress/progress.service.js'
+import { TranslationSetsService } from '../translation-sets/translation-sets.service.js'
 import { dayKey, grammarList, mistakesSummary, notYetList, streakOf, weakModes, wordsSummary } from './learning.summary.js'
 
 @Injectable()
@@ -10,6 +11,7 @@ export class LearningService {
   constructor(
     private readonly db: Db,
     private readonly progress: ProgressService,
+    private readonly trSets: TranslationSetsService,
   ) {}
 
   async summary() {
@@ -21,7 +23,10 @@ export class LearningService {
     const words = (await orm.word.findMany()).map(w => ({ word: w.word, ok: w.ok, bad: w.bad, streak: w.streak, last: Number(w.last), kd: w.kd ? Number(w.kd) : null }))
     const lastAnswer = words.reduce((m, w) => Math.max(m, w.last), 0)
     const passed = grammarList(KNOWN_GRAMMAR)
-    const batches = (await orm.material.findMany({ select: { created: true, items: true } })).map(b => ({ created: Number(b.created), items: JSON.parse(b.items) as unknown[] }))
+    const batches = [
+      ...(await orm.material.findMany({ select: { created: true, items: true } })).map(b => ({ created: Number(b.created), items: JSON.parse(b.items) as unknown[] })),
+      ...(await this.trSets.mistakeBatches()), // ошибки из проверенных наборов «Перевод по грамматикам»
+    ]
     return {
       generated: new Date(now).toISOString(),
       about: 'Краткая сводка об обучении (платформа 우리말): что пройдено и как идёт учёба. Задания и объяснения строй только на пройденном; темы из notYet ещё не проходили.',

@@ -1,0 +1,341 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import SectionHead from '@/components/korean/SectionHead.vue'
+import { useQueryParam } from '@/composables/useQueryParam'
+import { askConfirm } from '@/composables/useConfirm'
+import { usePersisted } from '@/composables/usePersisted'
+import { errText } from '@/lib/http'
+import { useToastStore } from '@/stores/toast'
+import { useTranslationSetsStore, type TrSentence, type TrSet } from '@/stores/translationSets'
+
+const store = useTranslationSetsStore()
+const toast = useToastStore()
+
+const TABS = ['pick', 'sets', 'stats'] as const
+const tab = useQueryParam<(typeof TABS)[number]>('tab', 'pick', TABS)
+const TAB_NAME = { pick: 'Выбор предложений', sets: 'Мои наборы', stats: 'Статистика' } as const
+
+/** Уровни по числу корейских слов в предложении. */
+const LEVELS = [
+  { n: 1, name: 'Уровень 1', sub: '4–8 слов' },
+  { n: 2, name: 'Уровень 2', sub: '9–14 слов' },
+  { n: 3, name: 'Уровень 3', sub: '15–20 слов' },
+  { n: 4, name: 'Уровень 4', sub: 'больше 20' },
+]
+
+const gid = usePersisted('trs_g', '')
+const level = usePersisted('trs_l', 1)
+/** Корзина переживает обновление: id → то, что нужно показать (русский текст, грамматика, уровень). */
+const basket = usePersisted<Record<string, { ru: string; g: string; l: number }>>('trs_basket', {})
+const basketOpen = ref(false)
+const list = ref<TrSentence[]>([])
+const loading = ref(false)
+const busy = ref(false)
+const showTaken = ref(true)
+
+const gram = computed(() => store.grammars.find(g => g.id === gid.value))
+/** Подмешанные темы без самых базовых (они есть почти в каждом предложении). */
+const BASE = ['iyo', 'eun', 'iga', 'ayo', 'eul']
+const extras = (s: TrSentence) => s.extra.filter(x => !BASE.includes(x))
+const gName = (id: string) => store.grammars.find(g => g.id === id)?.ko ?? id
+const chosen = computed(() => Object.entries(basket.value).map(([id, v]) => ({ id, ...v })))
+const shown = computed(() => (showTaken.value ? list.value : list.value.filter(s => !s.taken)))
+
+async function loadList() {
+  if (!gid.value) return (list.value = [])
+  loading.value = true
+  try {
+    list.value = await store.sentences(gid.value, level.value)
+  } catch (e) {
+    toast.error(errText(e))
+  } finally {
+    loading.value = false
+  }
+}
+function pickGrammar(id: string) {
+  gid.value = id
+  // на первом уровне может быть пусто (у грамматики только длинные предложения): берём первый непустой
+  const g = store.grammars.find(x => x.id === id)
+  if (g && !g.levels[level.value]?.n) level.value = [1, 2, 3, 4].find(l => g.levels[l]?.n) ?? 1
+  void loadList()
+}
+function pickLevel(l: number) {
+  level.value = l
+  void loadList()
+}
+function toggle(s: TrSentence) {
+  if (basket.value[s.id]) {
+    const { [s.id]: _x, ...rest } = basket.value
+    basket.value = rest
+  } else basket.value = { ...basket.value, [s.id]: { ru: s.ru, g: gid.value, l: level.value } }
+}
+const clearBasket = () => (basket.value = {})
+function selectAll() {
+  const add: typeof basket.value = {}
+  for (const s of shown.value) if (!s.taken) add[s.id] = { ru: s.ru, g: gid.value, l: level.value }
+  basket.value = { ...basket.value, ...add }
+}
+
+async function take() {
+  if (!chosen.value.length || busy.value) return
+  busy.value = true
+  try {
+    const set = await store.create(chosen.value.map(c => c.id))
+    basket.value = {}
+    basketOpen.value = false
+    toast.ok(`Набор ${set.id} взят в работу: ${set.items.length} предложений`)
+    await Promise.all([store.loadSets(), store.loadGrammars(), loadList()])
+    open.value = set
+    tab.value = 'sets'
+  } catch (e) {
+    toast.error(errText(e))
+  } finally {
+    busy.value = false
+  }
+}
+
+/* ---------- наборы ---------- */
+const open = ref<TrSet | null>(null)
+const date = (t: number) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+async function openSet(id: string) {
+  try {
+    open.value = await store.get(id)
+  } catch (e) {
+    toast.error(errText(e))
+  }
+}
+const numbered = (s: TrSet) => s.items.map(i => `${i.no}. ${i.ru}`).join('\n')
+async function copy(s: TrSet) {
+  try {
+    await navigator.clipboard.writeText(`Набор ${s.id}\n${numbered(s)}`)
+    toast.ok('Список скопирован')
+  } catch {
+    toast.error('Не получилось скопировать')
+  }
+}
+const esc = (t: string) => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!)
+function print(s: TrSet) {
+  const w = window.open('', '_blank')
+  if (!w) return toast.error('Браузер заблокировал окно печати')
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>Набор ${s.id}</title><style>body{font:18px/1.7 sans-serif;max-width:720px;margin:30px auto}li{margin:10px 0 28px}</style><h2>Набор ${s.id} · ${date(s.created)}</h2><ol>${s.items.map(i => `<li>${esc(i.ru)}</li>`).join('')}</ol>`)
+  w.document.close()
+  w.print()
+}
+async function removeSet(s: { id: string }) {
+  if (!(await askConfirm({ title: `Удалить набор ${s.id}?`, text: 'Вместе с ошибками из проверки. Предложения снова станут «не взятыми».', ok: 'Удалить', danger: true }))) return
+  try {
+    await store.remove(s.id)
+    if (open.value?.id === s.id) open.value = null
+    await Promise.all([store.loadGrammars(), loadList()])
+    toast.ok('Набор удалён')
+  } catch (e) {
+    toast.error(errText(e))
+  }
+}
+const mistakeOf = (s: TrSet, id: string) => s.mistakes.find(m => m.sentenceId === id)
+const STATUS = { work: 'в работе', checked: 'проверено' } as const
+
+/* ---------- статистика и подсказка ---------- */
+const statOf = (g: string, l: number) => store.stats.find(s => s.grammar === g && s.level === l)
+/** Мало ошибок: не меньше 5 сделанных и не больше 20% с ошибкой. */
+const easy = (g: string, l: number) => {
+  const s = statOf(g, l)
+  return !!s && s.done >= 5 && s.bad / s.done <= 0.2
+}
+const nextHint = computed(() => (gid.value && level.value < 4 && easy(gid.value, level.value) && gram.value?.levels[level.value + 1]?.n ? level.value + 1 : 0))
+const statRows = computed(() =>
+  store.grammars
+    .map(g => ({ g, cells: [1, 2, 3, 4].map(l => ({ l, ...(statOf(g.id, l) ?? { done: 0, bad: 0 }), hint: easy(g.id, l) && l < 4 })) }))
+    .filter(r => r.cells.some(c => c.done)),
+)
+
+onMounted(async () => {
+  try {
+    await Promise.all([store.loadGrammars(), store.loadSets(), store.loadStats()])
+    if (!gid.value) gid.value = store.grammars.find(g => Object.values(g.levels).some(l => l.n))?.id ?? ''
+    await loadList()
+  } catch (e) {
+    toast.error(errText(e))
+  }
+})
+</script>
+
+<template>
+  <div class="wrap trs">
+    <SectionHead id="translate-sets" />
+    <div class="trs-tabs" role="tablist">
+      <button v-for="t in TABS" :key="t" type="button" role="tab" :aria-selected="tab === t" class="trs-tab" :class="{ on: tab === t }" @click="tab = t; if (t === 'stats') void store.loadStats()">
+        {{ TAB_NAME[t] }}<small v-if="t === 'sets' && store.sets.length">{{ store.sets.length }}</small>
+      </button>
+    </div>
+
+    <!-- ВЫБОР -->
+    <div v-show="tab === 'pick'" class="trs-pick">
+      <aside class="trs-gl">
+        <h3>Пройденные грамматики</h3>
+        <button v-for="g in store.grammars" :key="g.id" type="button" class="trs-g" :class="{ on: gid === g.id }" :disabled="!Object.values(g.levels).some(l => l.n)" @click="pickGrammar(g.id)">
+          <span class="ko">{{ g.ko }}</span>
+          <small>{{ g.ru }}</small>
+          <i class="trs-n">{{ Object.values(g.levels).reduce((a, l) => a + l.n, 0) || '—' }}</i>
+        </button>
+      </aside>
+
+      <section class="trs-main">
+        <template v-if="gram">
+          <h2 class="trs-h"><span class="ko">{{ gram.ko }}</span> <small>{{ gram.ru }}</small></h2>
+          <div class="trs-levels">
+            <button v-for="l in LEVELS" :key="l.n" type="button" class="trs-lv" :class="{ on: level === l.n }" :disabled="!gram.levels[l.n]?.n" @click="pickLevel(l.n)">
+              <b>{{ l.name }}</b><small>{{ l.sub }} · {{ gram.levels[l.n]?.n ?? 0 }}</small>
+            </button>
+          </div>
+          <p v-if="nextHint" class="trs-hint">На этом уровне у тебя мало ошибок: попробуй <button type="button" class="trs-link" @click="pickLevel(nextHint)">уровень {{ nextHint }}</button>.</p>
+          <div class="trs-bar">
+            <button type="button" class="chip" @click="selectAll">Отметить все не взятые</button>
+            <label><input v-model="showTaken" type="checkbox" /> показывать уже взятые</label>
+          </div>
+          <p v-if="loading" class="trs-empty">Загружаю…</p>
+          <p v-else-if="!shown.length" class="trs-empty">Здесь пока пусто.</p>
+          <ul v-else class="trs-list">
+            <li v-for="s in shown" :key="s.id" :class="{ taken: s.taken, on: basket[s.id] }">
+              <label>
+                <input type="checkbox" :checked="!!basket[s.id]" @change="toggle(s)" />
+                <span class="trs-ru">{{ s.ru }}</span>
+                <small class="trs-meta">{{ s.words }} сл.<template v-if="extras(s).length"> · + {{ extras(s).map(gName).join(', ') }}</template></small>
+                <em v-if="s.test" class="trs-tag" title="Тестовое предложение, склеено из настоящих">тест</em>
+                <em v-if="s.taken" class="trs-tag taken">в наборе {{ s.taken.set }} · №{{ s.taken.no }}</em>
+              </label>
+            </li>
+          </ul>
+        </template>
+        <p v-else class="trs-empty">Выбери грамматику слева.</p>
+      </section>
+    </div>
+
+    <!-- НАБОРЫ -->
+    <div v-show="tab === 'sets'" class="trs-sets">
+      <aside class="trs-gl">
+        <h3>Наборы</h3>
+        <p v-if="!store.sets.length" class="trs-empty">Наборов пока нет.</p>
+        <button v-for="s in store.sets" :key="s.id" type="button" class="trs-g" :class="{ on: open?.id === s.id }" @click="openSet(s.id)">
+          <span>Набор {{ s.id }}</span>
+          <small>{{ date(s.created) }} · {{ s.count }} предл. · {{ STATUS[s.status] }}<template v-if="s.score !== null"> · {{ s.score }}/{{ s.count }}</template></small>
+        </button>
+      </aside>
+      <section class="trs-main">
+        <template v-if="open">
+          <h2 class="trs-h">Набор {{ open.id }} <span class="trs-state" :class="open.status">{{ STATUS[open.status] }}</span></h2>
+          <div class="trs-bar">
+            <button type="button" class="chip" @click="copy(open)">Скопировать</button>
+            <button type="button" class="chip" @click="print(open)">Печать</button>
+            <button type="button" class="chip trs-del" @click="removeSet(open)">Удалить</button>
+          </div>
+          <p v-if="open.status === 'work'" class="trs-sub">Переведи в тетради, сфотографируй и отправь Claude: скажи номер набора <b>{{ open.id }}</b>. Он проверит и запишет ошибки сюда.</p>
+          <p v-else class="trs-sub">Верно {{ open.score }} из {{ open.items.length }}, ошибок в разборе: {{ open.mistakes.length }}.</p>
+          <ol class="trs-items">
+            <li v-for="i in open.items" :key="i.id" :class="{ bad: mistakeOf(open, i.id) }">
+              <div class="trs-ru">{{ i.ru }} <small class="trs-meta">{{ gName(i.g) }} · ур. {{ i.l }}</small></div>
+              <template v-if="mistakeOf(open, i.id)">
+                <div class="trs-m"><span>Моё:</span> {{ mistakeOf(open, i.id)!.mine || '—' }}</div>
+                <div class="trs-m ok"><span>Верно:</span> <span class="ko">{{ mistakeOf(open, i.id)!.right }}</span></div>
+                <div v-if="mistakeOf(open, i.id)!.why" class="trs-m"><span>Почему:</span> {{ mistakeOf(open, i.id)!.why }}</div>
+              </template>
+              <div v-else-if="open.status === 'checked'" class="trs-m ok"><span>Верно</span> <span class="ko">{{ i.ko }}</span></div>
+            </li>
+          </ol>
+        </template>
+        <p v-else class="trs-empty">Выбери набор слева.</p>
+      </section>
+    </div>
+
+    <!-- СТАТИСТИКА -->
+    <div v-show="tab === 'stats'" class="trs-stats">
+      <p v-if="!statRows.length" class="trs-empty">Статистика появится после первой проверки набора.</p>
+      <table v-else class="trs-tbl">
+        <thead><tr><th>Грамматика</th><th v-for="l in LEVELS" :key="l.n">{{ l.name }}</th></tr></thead>
+        <tbody>
+          <tr v-for="r in statRows" :key="r.g.id">
+            <td class="ko">{{ r.g.ko }}</td>
+            <td v-for="c in r.cells" :key="c.l">
+              <template v-if="c.done">{{ c.done }} сделано, <b :class="{ z: !c.bad }">{{ c.bad }}</b> с ошибкой<em v-if="c.hint" class="trs-up"> → дальше</em></template>
+              <template v-else>—</template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- КОРЗИНА -->
+    <Teleport to="body">
+    <div v-if="tab === 'pick' && chosen.length" class="trs-basket">
+      <div v-if="basketOpen" class="trs-bl">
+        <div v-for="c in chosen" :key="c.id" class="trs-bi"><span>{{ c.ru }} <small>{{ gName(c.g) }} · ур. {{ c.l }}</small></span><button type="button" aria-label="Убрать" @click="toggle({ id: c.id, ru: c.ru } as TrSentence)">×</button></div>
+      </div>
+      <div class="trs-bb">
+        <button type="button" class="trs-link" @click="basketOpen = !basketOpen">Выбрано: <b>{{ chosen.length }}</b> {{ basketOpen ? '▾' : '▴' }}</button>
+        <button type="button" class="chip" @click="clearBasket">Очистить</button>
+        <button type="button" class="trs-go" :disabled="busy" @click="take">Взять в работу</button>
+      </div>
+    </div>
+    </Teleport>
+  </div>
+</template>
+
+<style scoped>
+.trs { padding-bottom: 90px; }
+.trs-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 16px; }
+.trs-tab { padding: 9px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.trs-tab.on { border-color: var(--gold); background: var(--gold-soft); }
+.trs-tab small { margin-left: 6px; opacity: .65; }
+.trs-pick, .trs-sets { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 820px) { .trs-pick, .trs-sets { grid-template-columns: 1fr; } }
+.trs-gl { display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow: auto; }
+.trs-gl h3 { margin: 0 0 4px; font-size: 16px; }
+.trs-g { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 9px 44px 9px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.trs-g small { color: var(--muted); font-size: 12px; }
+.trs-g.on { border-color: var(--gold); background: var(--gold-soft); }
+.trs-g:disabled { opacity: .45; cursor: default; }
+.trs-n { position: absolute; right: 12px; top: 10px; font-style: normal; font-size: 12px; color: var(--muted); }
+.trs-h { margin: 0 0 10px; font-size: 22px; }
+.trs-h small { font-size: 14px; font-family: inherit; font-weight: 500; color: var(--muted); }
+.trs-levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+@media (max-width: 560px) { .trs-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.trs-lv { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.trs-lv small { color: var(--muted); font-size: 12px; }
+.trs-lv.on { border-color: var(--gold); background: var(--gold-soft); }
+.trs-lv:disabled { opacity: .4; cursor: default; }
+.trs-hint { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--ok-bg); color: var(--ok); font-size: 14px; }
+.trs-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.trs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 10px; font-size: 14px; }
+.trs-empty, .trs-sub { color: var(--muted); }
+.trs-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.trs-list li label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 9px 12px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--surface); cursor: pointer; }
+.trs-list li.on label { border-color: var(--gold); background: var(--gold-soft); }
+.trs-list li.taken label { opacity: .6; }
+.trs-ru { flex: 1 1 320px; min-width: 0; }
+.trs-meta { color: var(--muted); font-size: 12px; }
+.trs-tag { font-style: normal; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: rgba(120, 99, 255, .12); color: #4a3fb3; }
+.trs-tag.taken { background: var(--gold-soft); color: inherit; }
+.trs-state { margin-left: 8px; font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(120, 99, 255, .12); color: #4a3fb3; font-family: inherit; }
+.trs-state.checked { background: var(--ok-bg); color: var(--ok); }
+.trs-del { color: var(--bad); }
+.trs-items { margin: 0; padding-left: 26px; display: grid; gap: 10px; }
+.trs-items li { padding: 6px 4px; }
+.trs-items li.bad { padding: 10px 12px; border-radius: 12px; background: var(--bad-bg); }
+.trs-m { margin-top: 4px; font-size: 14px; }
+.trs-m > span:first-child { color: var(--muted); margin-right: 4px; }
+.trs-m.ok { color: var(--ok); }
+.trs-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.trs-tbl th, .trs-tbl td { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); text-align: left; }
+.trs-tbl b { color: var(--bad); }
+.trs-tbl b.z { color: var(--ok); }
+.trs-up { font-style: normal; color: var(--ok); }
+.trs-basket { --gold: #7863ff; --gold-soft: rgba(143, 124, 240, .12); --muted: #6c70a8; --line-soft: rgba(111, 105, 190, .13); --ink: #20265c; position: fixed; color: var(--ink); font-family: inherit; left: 50%; bottom: 14px; z-index: 40; width: min(760px, calc(100vw - 24px)); transform: translateX(-50%); border: 1px solid var(--gold); border-radius: 18px; background: rgba(255, 255, 255, .94); box-shadow: 0 20px 50px -24px rgba(40, 38, 90, .5); backdrop-filter: blur(8px); }
+.trs-bl { max-height: 38vh; overflow: auto; padding: 10px 14px 0; }
+.trs-bi { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+.trs-bi small { color: var(--muted); }
+.trs-bi button { border: 0; background: none; font-size: 18px; cursor: pointer; color: var(--muted); }
+.trs-bb { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.trs-bb .chip { padding: 7px 14px; border: 1px solid var(--line-soft); border-radius: 999px; background: #fff; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.trs-bb .trs-go { margin-left: auto; padding: 9px 18px; border: 0; border-radius: 999px; background: var(--gold); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.trs-bb .trs-go:disabled { opacity: .5; }
+</style>

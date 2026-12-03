@@ -17,7 +17,7 @@ export interface Pair {
 }
 export type Item =
   | { type: 'word'; ko: string; reading: string; ru: string; example: string; note: string }
-  | { type: 'sentence'; ko: string; ru: string; topic: string }
+  | { type: 'sentence'; ko: string; ru: string; topic: string; grammar?: string; level?: number }
   | { type: 'dialog'; title: string; lines: Pair[] }
   | { type: 'text'; title: string; sentences: Pair[]; questions: { q: string; options: string[]; answer: number }[] }
   | { type: 'grammar'; title: string; note: string; examples: Pair[] }
@@ -53,6 +53,10 @@ const pairs = (v: unknown, field: string, min: number): Pair[] =>
     return { ko: str(o.ko, `${field}[${i}].ko`, 400, true), ru: str(o.ru, `${field}[${i}].ru`, 400) }
   })
 
+function level(v: unknown, field: string): number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 4 ? v : bad(`${field}: уровень 1–4`)
+}
+
 function cleanItem(raw: unknown, i: number): Item {
   const o = obj(raw, `items[${i}]`)
   const at = `items[${i}]`
@@ -60,7 +64,15 @@ function cleanItem(raw: unknown, i: number): Item {
     case 'word':
       return { type: 'word', ko: str(o.ko, `${at}.ko`, 60, true), reading: str(o.reading, `${at}.reading`, 80), ru: str(o.ru, `${at}.ru`, 120, true), example: str(o.example, `${at}.example`, 200), note: str(o.note, `${at}.note`, 3000) }
     case 'sentence':
-      return { type: 'sentence', ko: str(o.ko, `${at}.ko`, 400, true), ru: str(o.ru, `${at}.ru`, 400), topic: str(o.topic, `${at}.topic`, 120) }
+      return {
+        type: 'sentence',
+        ko: str(o.ko, `${at}.ko`, 400, true),
+        ru: str(o.ru, `${at}.ru`, 400),
+        topic: str(o.topic, `${at}.topic`, 120),
+        // для раздела «Перевод по грамматикам»: id главной грамматики и уровень 1–4 (пара нужна целиком, иначе предложение остаётся обычным)
+        ...(o.grammar !== undefined && o.grammar !== '' ? { grammar: str(o.grammar, `${at}.grammar`, 40) } : {}),
+        ...(o.level !== undefined && o.level !== null ? { level: level(o.level, `${at}.level`) } : {}),
+      }
     case 'dialog':
       return { type: 'dialog', title: str(o.title, `${at}.title`, 120), lines: pairs(o.lines, `${at}.lines`, 2) }
     case 'text': {
@@ -105,7 +117,7 @@ export const MATERIALS_FORMAT = {
   kinds: KINDS,
   itemTypes: {
     word: { required: ['ko', 'ru'], optional: ['reading', 'example', 'note'], limits: { ko: 60, reading: 80, ru: 120, example: 200, note: 3000 }, extra: 'слово дополнительно попадает в «Новые слова»' },
-    sentence: { required: ['ko'], optional: ['ru', 'topic'] },
+    sentence: { required: ['ko'], optional: ['ru', 'topic', 'grammar', 'level'], extra: 'grammar (id пройденной грамматики из /api/translation-sets/pool) и level (1–4) вместе кладут русское предложение в раздел «Перевод по грамматикам»; нужны ru и обе поля' },
     dialog: { required: ['lines'], optional: ['title'], lines: 'список {ko, ru} не меньше двух' },
     text: { required: ['sentences'], optional: ['title', 'questions'], questions: 'список {q, options: [2–6 вариантов], answer: номер варианта с нуля}' },
     grammar: { required: ['title'], optional: ['note', 'examples'], examples: 'список {ko, ru}' },

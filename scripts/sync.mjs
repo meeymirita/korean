@@ -12,7 +12,7 @@ import { close, load } from '../tests/_load.mjs'
 const here = p => fileURLToPath(new URL(p, import.meta.url))
 
 /** Скрипты с `OUT` и `build()`: каждый возвращает полный текст своего файла. Новый такой скрипт допиши сюда (тест `tests/sync.test.mjs` напомнит). */
-export const GENERATORS = ['digest-pool', 'words-export-vocab', 'build-words-json', 'chat-curriculum', 'build-study-data', 'build-mode-names']
+export const GENERATORS = ['digest-pool', 'words-export-vocab', 'build-words-json', 'chat-curriculum', 'build-study-data', 'build-mode-names', 'build-translation-pool']
 
 /** Числа в текстах, которые раньше правили руками: слов и правил грамматики. */
 export const COUNTERS = [
