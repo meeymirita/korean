@@ -45,6 +45,15 @@
 
 Три вкладки (`?tab=pick|sets|stats`): «Выбор предложений» (грамматики слева, четыре уровня, чекбоксы, закреплённая корзина «Выбрано: N» через `Teleport`, переживает обновление: `usePersisted`), «Мои наборы» (список, копирование, печать, удаление, ошибки проверки с верным ответом), «Статистика». Подсказка «мало ошибок, попробуй следующий уровень»: не меньше 5 сделанных и не больше 20% с ошибкой.
 
+## Как проверить дома
+
+1. `git fetch && git checkout feature/translate-sets`, затем `npm ci && npm --prefix frontend ci && npm --prefix backend ci && npm --prefix backend run db:generate`.
+2. База: `bash scripts/local-demo.sh` (миграцию `20261203120000_translation_sets` накатит сам; если база уже стоит: `npm --prefix backend run db:migrate`). Сайт `http://localhost:5198/korean/translate-sets`, токен `local-demo-token-2026`.
+3. Что посмотреть глазами: выбор грамматики и уровня, корзина (обновление страницы её не стирает), «Взять в работу», копирование и печать набора, пустая вкладка «Статистика».
+4. Проверка через API (токен записи Claude или владельца): `GET /api/translation-sets/pool`, `POST /api/translation-sets {"ids":[…]}`, `GET /:id/key`, `POST /:id/review {"score":N,"mistakes":[{"sentenceId":"…","mine":"…","right":"","why":"…","topic":""}]}`; после этого в `GET /api/learning` в `homework.mistakes` появятся ошибки.
+5. Тесты по одному: `node --test --test-concurrency=1 tests/translation-pool.test.mjs`, `tests/sync.test.mjs`, `tests/seo.test.mjs`, `tests/docs-sync.test.mjs`, `tests/about.test.mjs`; `cd backend && npx vitest run test/materials.spec.ts`; потом `npm run type-check` и `npm run lint`.
+6. Дома стоит посмотреть: вид на телефоне, печать набора, сколько тестовых предложений остаётся (убрать: `TEST_PER_CELL = 0` в `scripts/build-translation-pool.mjs` и `npm run sync`).
+
 ## Что не сделано / решить
 
 - Связи «какие темы подмешивать» берутся из самих предложений, отдельного списка вручную нет (карта `DEPS` из `lab.ts` не подключена).
