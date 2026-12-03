@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import { useQueryParam } from '@/composables/useQueryParam'
 import { askConfirm } from '@/composables/useConfirm'
@@ -42,6 +42,37 @@ const gName = (id: string) => store.grammars.find(g => g.id === id)?.ko ?? id
 const chosen = computed(() => Object.entries(basket.value).map(([id, v]) => ({ id, ...v })))
 /** Не взятые идут первыми, взятые ниже (с пометкой, но выбрать их можно снова). */
 const shown = computed(() => (showTaken.value ? [...list.value] : list.value.filter(s => !s.taken)).sort((a, b) => Number(!!a.taken) - Number(!!b.taken)))
+
+/** Страницы списка: двадцать предложений на страницу, чтобы не листать до самого низа. */
+const PAGE = 20
+const page = ref(1)
+const pages = computed(() => Math.max(1, Math.ceil(shown.value.length / PAGE)))
+const pageItems = computed(() => shown.value.slice((page.value - 1) * PAGE, page.value * PAGE))
+/** Номера кнопок: первая, последняя и по одной рядом с текущей, между ними «…». */
+const pageNums = computed<(number | '…')[]>(() => {
+  const n = pages.value
+  const keep = [...new Set([1, page.value - 1, page.value, page.value + 1, n].filter(x => x >= 1 && x <= n))].sort((a, b) => a - b)
+  return keep.flatMap((x, i) => (i && x - keep[i - 1]! > 1 ? ['…' as const, x] : [x]))
+})
+watch(pages, n => {
+  if (page.value > n) page.value = n
+})
+watch([gid, level, showTaken], () => (page.value = 1))
+
+const RANDOM_N = 15
+/** Случайный набор: 15 свободных предложений выбранной грамматики и уровня (меньше, если их меньше) вместо прежней корзины. */
+function randomSet() {
+  const free = list.value.filter(s => !s.taken)
+  for (let i = free.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[free[i], free[j]] = [free[j]!, free[i]!]
+  }
+  const pick = free.slice(0, RANDOM_N)
+  if (!pick.length) return toast.error('Свободных предложений здесь нет')
+  basket.value = Object.fromEntries(pick.map(s => [s.id, { ru: s.ru, g: gid.value, l: level.value }]))
+  basketOpen.value = true
+  toast.ok(`Случайный набор: ${pick.length} предложений, корзина заменена`)
+}
 
 async function loadList() {
   if (!gid.value) return (list.value = [])
@@ -235,6 +266,7 @@ onMounted(async () => {
       <button v-for="t in TABS" :key="t" type="button" role="tab" :aria-selected="tab === t" class="trs-tab" :class="{ on: tab === t }" @click="tab = t; if (t === 'stats') void store.loadStats()">
         {{ TAB_NAME[t] }}<small v-if="t === 'sets' && store.sets.length">{{ store.sets.length }}</small>
       </button>
+      <button v-if="tab === 'pick'" type="button" class="chip trs-rand" :disabled="!gram || loading" title="Выбрать случайно 15 свободных предложений этой грамматики и уровня" @click="randomSet">Случайный набор из {{ RANDOM_N }}</button>
     </div>
 
     <!-- ВЫБОР -->
@@ -263,8 +295,17 @@ onMounted(async () => {
           </div>
           <p v-if="loading" class="trs-empty">Загружаю…</p>
           <p v-else-if="!shown.length" class="trs-empty">Здесь пока пусто.</p>
-          <ul v-else class="trs-list">
-            <li v-for="s in shown" :key="s.id" :class="{ taken: s.taken, on: basket[s.id] }">
+          <nav v-if="pages > 1 && !loading" class="trs-pager" aria-label="Страницы">
+            <button type="button" class="chip" :disabled="page === 1" @click="page--">‹</button>
+            <template v-for="(n, i) in pageNums" :key="i">
+              <span v-if="n === '…'">…</span>
+              <button v-else type="button" class="chip" :class="{ on: n === page }" @click="page = n">{{ n }}</button>
+            </template>
+            <button type="button" class="chip" :disabled="page === pages" @click="page++">›</button>
+            <small>{{ shown.length }} предл.</small>
+          </nav>
+          <ul v-if="!loading && shown.length" class="trs-list">
+            <li v-for="s in pageItems" :key="s.id" :class="{ taken: s.taken, on: basket[s.id] }">
               <label>
                 <input type="checkbox" :checked="!!basket[s.id]" @change="toggle(s)" />
                 <span class="trs-ru">{{ s.ru }}</span>
@@ -274,6 +315,14 @@ onMounted(async () => {
               </label>
             </li>
           </ul>
+          <nav v-if="pages > 1 && !loading" class="trs-pager" aria-label="Страницы">
+            <button type="button" class="chip" :disabled="page === 1" @click="page--">‹</button>
+            <template v-for="(n, i) in pageNums" :key="i">
+              <span v-if="n === '…'">…</span>
+              <button v-else type="button" class="chip" :class="{ on: n === page }" @click="page = n">{{ n }}</button>
+            </template>
+            <button type="button" class="chip" :disabled="page === pages" @click="page++">›</button>
+          </nav>
         </template>
         <p v-else class="trs-empty">Выбери грамматику слева.</p>
       </section>
@@ -440,6 +489,13 @@ onMounted(async () => {
 .trs-lv:disabled { opacity: .4; cursor: default; }
 .trs-hint { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--ok-bg); color: var(--ok); font-size: 14px; }
 .trs-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.trs-rand { margin-left: auto; padding: 7px 14px; border: 1px solid var(--line-soft); border-radius: 999px; background: #fff; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.trs-rand:disabled { opacity: .5; cursor: default; }
+.trs-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; }
+.trs-pager .chip { min-width: 36px; padding: 6px 10px; border: 1px solid var(--line-soft); border-radius: 999px; background: #fff; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.trs-pager .chip.on { background: var(--pink-soft, #fde4ee); border-color: var(--pink, #e9a3bf); }
+.trs-pager .chip:disabled { opacity: .4; cursor: default; }
+.trs-pager small { margin-left: 8px; color: var(--muted); }
 .trs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 10px; font-size: 14px; }
 .trs-empty, .trs-sub { color: var(--muted); }
 .trs-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }

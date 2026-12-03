@@ -19,11 +19,13 @@ const calls: { url: string; init?: RequestInit }[] = []
 let status: 'work' | 'done' | 'checked' = 'work'
 const SET = () => ({ id: 'ff0efa6b', status, created: 1, reviewed: null, score: null, items: [{ no: 1, id: 's1', ru: 'Пью кофе или чай.', g: 'ina', l: 1 }], mistakes: [] })
 let copied = ''
+let many = false
 
 beforeEach(() => {
   calls.length = 0
   status = 'work'
   copied = ''
+  many = false
   localStorage.clear()
   sessionStorage.clear()
   vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: async (t: string) => void (copied = t) } })
@@ -42,6 +44,7 @@ beforeEach(() => {
         { id: 'a', ru: 'Взятое.', words: 3, extra: [], test: false, taken: { set: 'ff0efa6b', no: 1 } },
         { id: 'b', ru: 'Первое свободное.', words: 3, extra: [], test: false, taken: null },
         { id: 'c', ru: 'Второе свободное.', words: 3, extra: [], test: false, taken: null },
+        ...(many ? Array.from({ length: 40 }, (_, i) => ({ id: `m${i}`, ru: `Ещё ${i}.`, words: 3, extra: [], test: false, taken: null })) : []),
       ] })
     if (url.endsWith('/api/translation-sets/stats')) return json({ rows: [] })
     if (url.endsWith('/api/translation-sets')) return json({ sets: [{ id: 'ff0efa6b', status, created: 1, reviewed: null, score: null, count: 1, mistakes: 0 }] })
@@ -125,6 +128,23 @@ describe('наборы перевода: выполнено и проверка 
     expect(rows[2].find('.trs-tag.taken').text()).toContain('ff0efa6b')
     await rows[2].find('input').setValue(true)
     expect(w.findAll('.trs-list li')[2].classes()).toContain('on')
+  })
+
+  it('длинный список листается страницами по 20, «Случайный набор» кладёт в корзину 15 свободных', async () => {
+    many = true
+    const w = await mountSuspended(TranslateSetsView, { route: '/korean/translate-sets?tab=pick' })
+    await flushPromises()
+    await w.find('.trs-gl .trs-g').trigger('click')
+    await flushPromises()
+    expect(w.findAll('.trs-list li')).toHaveLength(20)
+    expect(w.find('.trs-pager').exists()).toBe(true)
+    await w.findAll('.trs-pager .chip').find(b => b.text() === '3')!.trigger('click')
+    expect(w.findAll('.trs-list li')).toHaveLength(3)
+    await w.find('.trs-rand').trigger('click')
+    await flushPromises()
+    const on = w.findAll('.trs-list li.on')
+    expect(on.length).toBeLessThanOrEqual(3)
+    expect(document.body.textContent).toContain('Выбрано: 15') // корзина вынесена в body
   })
 
   it('у проверенного набора кнопок «Выполнено» и «Для Claude» нет', async () => {
