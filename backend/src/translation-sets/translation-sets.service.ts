@@ -2,7 +2,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
 import { createHash, randomBytes } from 'node:crypto'
 import { Db } from '../db/db.service.js'
-import { TR_GRAMMARS, TR_POOL_JSON } from './pool.data.js'
+import { TR_GRAMMARS, TR_POOL_JSON, TR_TAGS } from './pool.data.js'
 
 export interface PoolRow {
   id: string
@@ -42,6 +42,9 @@ export const MAX_SETS = 300
 let staticPool: PoolRow[] | null = null
 const fixed = () => (staticPool ??= JSON.parse(TR_POOL_JSON) as PoolRow[])
 const gramIds = new Set(TR_GRAMMARS.map(g => g.id))
+const tags = new Set(TR_TAGS)
+/** Предложение относится к грамматике: она главная, а для тем-меток (звуки, даты, `저는/제가`…) ещё и подмешанная. */
+export const inGrammar = (r: PoolRow, g: string) => r.g === g || (tags.has(g) && r.x.includes(g))
 export const levelOf = (words: number) => (words <= 8 ? 1 : words <= 14 ? 2 : words <= 20 ? 3 : 4)
 
 const text = (v: unknown, field: string, max: number): string => {
@@ -97,7 +100,7 @@ export class TranslationSetsService {
       grammars: TR_GRAMMARS.map(g => {
         const levels = Object.fromEntries(LEVELS.map(l => [l, { n: 0, test: 0, taken: 0 }])) as Record<number, { n: number; test: number; taken: number }>
         for (const r of pool) {
-          if (r.g !== g.id) continue
+          if (!inGrammar(r, g.id)) continue
           const c = levels[r.l]!
           c.n++
           if (r.t) c.test++
@@ -114,14 +117,17 @@ export class TranslationSetsService {
     if (typeof grammar !== 'string' || !gramIds.has(grammar) || !LEVELS.includes(l as 1)) throw new BadRequestException({ error: 'нужны grammar и level 1–4' })
     const taken = this.taken(await this.allSets())
     const items = (await this.pool())
-      .filter(r => r.g === grammar && r.l === l)
+      .filter(r => inGrammar(r, grammar) && r.l === l)
       .sort((a, b) => b.w - a.w) // сначала подлиннее: на уровне 1 есть и совсем короткие (в уровень входит всё до 8 слов)
       .map(r => ({ id: r.id, ru: r.ru, words: r.w, extra: r.x, test: !!r.t, taken: taken.get(r.id) ?? null }))
     return { grammar, level: l, items }
   }
 
   async create(body: unknown) {
-    const ids = (body as { ids?: unknown } | undefined)?.ids
+    const b = (body ?? {}) as { ids?: unknown; grammars?: unknown }
+    const ids = b.ids
+    // grammars: id предложения → грамматика, из списка которой оно выбрано (нужно для тем-меток; без неё записывается главная)
+    const chosen = b.grammars && typeof b.grammars === 'object' && !Array.isArray(b.grammars) ? (b.grammars as Record<string, unknown>) : {}
     if (!Array.isArray(ids) || !ids.length || ids.length > MAX_SET || ids.some(i => typeof i !== 'string')) throw new BadRequestException({ error: `ids: от 1 до ${MAX_SET} предложений` })
     const unique = [...new Set(ids as string[])]
     const pool = new Map((await this.pool()).map(r => [r.id, r]))
@@ -130,7 +136,9 @@ export class TranslationSetsService {
     const items: SetItem[] = unique.map((id, i) => {
       const r = pool.get(id)
       if (!r) throw new BadRequestException({ error: `нет предложения ${id}` })
-      return { no: i + 1, id, ru: r.ru, ko: r.ko, g: r.g, l: r.l }
+      const want = chosen[id]
+      const g = typeof want === 'string' && gramIds.has(want) && inGrammar(r, want) ? want : r.g
+      return { no: i + 1, id, ru: r.ru, ko: r.ko, g, l: r.l }
     })
     const row = await db.trSet.create({ data: { id: randomBytes(4).toString('hex'), created: BigInt(Date.now()), items: JSON.stringify(items) } })
     return this.publicView(view(row), false)

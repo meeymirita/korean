@@ -34,7 +34,7 @@ export const useTranslationSetsStore = defineStore('translationSets', () => {
   const loadSets = async () => (sets.value = (await call<{ sets: TrSetRow[] }>('')).sets)
   const loadStats = async () => (stats.value = (await call<{ rows: TrStat[] }>('/stats')).rows)
   const sentences = (grammar: string, level: number) => call<{ items: TrSentence[] }>(`/pool/sentences?grammar=${encodeURIComponent(grammar)}&level=${level}`).then(r => r.items)
-  const create = (ids: string[]) => call<TrSet>('', { method: 'POST', body: JSON.stringify({ ids }) })
+  const create = (ids: string[], grammars: Record<string, string> = {}) => call<TrSet>('', { method: 'POST', body: JSON.stringify({ ids, grammars }) })
   const get = (id: string) => call<TrSet>(`/${id}`)
   const remove = async (id: string) => {
     await call(`/${id}`, { method: 'DELETE' })

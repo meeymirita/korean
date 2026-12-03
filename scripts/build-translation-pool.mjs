@@ -17,6 +17,12 @@ export const BASE = ['iyo', 'eun', 'iga', 'ayo', 'eul']
 
 /** Запасные признаки для тем, которые `analyze` не размечает (поле `g` у частицы или окончания пустое). Ловят только очевидное. */
 export const EXTRA_MARKS = {
+  /* темы-метки (TAGS) */
+  past_my: /[았었였]어요|했어요|[았었]습니다/,
+  je_ga: /(^|\s)(저는|제가|저의)(\s|$)/,
+  thanks: /감사합니다|감사해요|고마워요|고맙습니다/,
+  date_my: /(일월|이월|삼월|사월|오월|유월|칠월|팔월|구월|시월|십일월|십이월|[월화수목금토일]요일|몇 월|며칠)/,
+  next_sigan: /(^|\s)(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) ?시(\s|[.,?!]|$|에|가|예요|이에요|까지|부터)|몇 시/,
   anie: /아니에요|이 아니|가 아니/,
   an: /(^|\s)안 \S+/,
   pos: /(^|\s)(앞|뒤|옆|위|아래|밑)(에|은|는|이|가|도)?(\s|[.,?!]|$)/,
@@ -30,6 +36,34 @@ export const EXTRA_MARKS = {
   q_words: /(^|\s)(뭐|무엇|어디|언제|몇)/,
 }
 
+/** Темы-метки: предложение показывается в их списке, если содержит их, но главной темой не становится (звуки, даты и «лёгкие» темы не должны отбирать предложения у грамматики). */
+export const TAGS = ['past_my', 'je_ga', 'thanks', 'ui', 'wagwa_my', 'date_my', 'yeon', 'pyeong', 'assim', 'rieul']
+
+/** Слоги слова: [начальная, гласная, конечная] (индексы ㄱ…ㅎ, ㅏ…ㅣ, 받침) или null для не хангыля. */
+const L = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
+const T = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ']
+const syl = ch => {
+  const c = ch.charCodeAt(0) - 0xac00
+  return c < 0 || c > 11171 ? null : { i: L[Math.floor(c / 588)], f: T[c % 28] }
+}
+const tokens = ko => ko.split(/[\s.,?!]+/).filter(Boolean).map(t => [...t].map(syl))
+/** Есть ли в слове пара соседних слогов, для которой верно условие. */
+const pair = (ko, ok) => tokens(ko).some(t => t.some((a, k) => a && t[k + 1] && ok(a, t[k + 1], k)))
+const HAS = (ko, ok) => tokens(ko).some(t => t.some(a => a && ok(a)))
+
+export const EXTRA_MARKS_FN = {
+  /** 연음: конечная согласная и следующий слог на ㅇ внутри слова (한국어, 음악) */
+  yeon: ko => pair(ko, (a, b) => a.f && a.f !== 'ㅇ' && b.i === 'ㅇ'),
+  /** 동화: ㄱ / ㄷ / ㅂ-подобная конечная и следующий ㄴ или ㅁ (합니다, 학년) */
+  assim: ko => pair(ko, (a, b) => 'ㄱㄲㅋㄷㅅㅆㅈㅊㅌㅂㅍㄳㅄ'.includes(a.f.charAt(0) || '-') && 'ㄴㅁ'.includes(b.i)),
+  /** 평음: ㄱ ㄷ ㅂ ㅈ в середине слова после гласной или ㄴ ㄹ ㅁ ㅇ звучит звонко (아기, 바다, 친구) */
+  pyeong: ko => pair(ko, (a, b) => 'ㄱㄷㅂㅈ'.includes(b.i) && (!a.f || 'ㄴㄹㅁㅇ'.includes(a.f))),
+  /** ㄹ: в слове есть ㄹ в начале слога или в конце */
+  rieul: ko => HAS(ko, a => a.i === 'ㄹ' || a.f === 'ㄹ'),
+}
+
+/** Относится ли предложение к грамматике (так же считает сервер). */
+export const inGrammar = (s, g) => s.g === g || (TAGS.includes(g) && s.x.includes(g))
 export const levelOf = words => (words <= 8 ? 1 : words <= 14 ? 2 : words <= 20 ? 3 : 4)
 export const wordsOf = ko => ko.trim().split(/\s+/).length
 export const idOf = ko => 's' + createHash('sha1').update(ko).digest('hex').slice(0, 8)
@@ -64,14 +98,21 @@ export async function data() {
   /** Все пройденные темы предложения: по разбору и по запасным признакам. */
   const tagsOf = (ko, segs = analyze(ko)) => {
     const ids = new Set(segs.map(s => s.g).filter(g => g && okIds.has(g)))
+    for (const sg of segs) {
+      if (sg.type !== 'particle') continue
+      if (sg.text === '와' || sg.text === '과') ids.add('wagwa_my')
+      if (sg.text === '의') ids.add('ui')
+    }
     for (const [id, re] of Object.entries(EXTRA_MARKS)) if (okIds.has(id) && re.test(ko)) ids.add(id)
-    return [...ids]
+    for (const [id, fn] of Object.entries(EXTRA_MARKS_FN)) if (okIds.has(id) && fn(ko)) ids.add(id)
+    return [...ids].filter(i => okIds.has(i))
   }
 
   /** Главная тема: самая поздняя из не базовых, иначе самая поздняя из базовых. */
   const pick = ids => {
-    const rest = ids.filter(i => !BASE.includes(i))
-    const from = rest.length ? rest : ids
+    const main = ids.filter(i => !TAGS.includes(i))
+    const rest = main.filter(i => !BASE.includes(i))
+    const from = rest.length ? rest : main.length ? main : ids
     return from.slice().sort((a, b) => pos(b) - pos(a))[0]
   }
 
@@ -136,6 +177,8 @@ export async function build() {
 /** Пройденные грамматики в порядке прохождения. */
 export const TR_GRAMMARS: { id: string; ko: string; ru: string }[] = ${JSON.stringify(grammars)}
 /** Предложения пула. */
+/** Темы-метки: их список составляют предложения, где они подмешаны (поле x), а не только где они главные. */
+export const TR_TAGS: string[] = ${JSON.stringify(TAGS)}
 export const TR_POOL_JSON = ${JSON.stringify(`[\n${rows}\n]\n`)}
 `
 }

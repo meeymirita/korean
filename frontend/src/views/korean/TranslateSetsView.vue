@@ -80,7 +80,7 @@ async function take() {
   if (!chosen.value.length || busy.value) return
   busy.value = true
   try {
-    const set = await store.create(chosen.value.map(c => c.id))
+    const set = await store.create(chosen.value.map(c => c.id), Object.fromEntries(chosen.value.map(c => [c.id, c.g])))
     basket.value = {}
     basketOpen.value = false
     toast.ok(`Набор ${set.id} взят в работу: ${set.items.length} предложений`)

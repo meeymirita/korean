@@ -2,7 +2,7 @@ import { after, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { close, load } from './_load.mjs'
-import { BASE, OUT, TEST_PER_CELL, build, data, levelOf, wordsOf } from '../scripts/build-translation-pool.mjs'
+import { BASE, OUT, TAGS, inGrammar, TEST_PER_CELL, build, data, levelOf, wordsOf } from '../scripts/build-translation-pool.mjs'
 
 after(close)
 
@@ -44,22 +44,20 @@ describe('«Перевод по грамматикам»: пул предлож�
     assert.ok(sentences.filter(s => s.t).every(s => s.ko.includes(', 그리고 ')))
   })
 
-  test('у каждой грамматики с достаточным числом предложений заполнены все четыре уровня', async () => {
+  test('у каждой пройденной грамматики заполнены все четыре уровня (метки считаются по подмешанным темам)', async () => {
     const { grammars, sentences } = await data()
-    let filled = 0
     for (const g of grammars) {
-      const own = sentences.filter(s => s.g === g.id)
-      if (own.filter(s => s.l === 1).length < 3) continue
-      filled++
+      const own = sentences.filter(s => inGrammar(s, g.id))
       for (const l of [1, 2, 3, 4]) assert.ok(own.some(s => s.l === l), `${g.id}: нет уровня ${l}`)
     }
-    assert.ok(filled >= 20, `заполнено грамматик: ${filled}`)
+    assert.ok(TAGS.every(t => grammars.some(g => g.id === t)), 'метка не из списка пройденных')
     assert.ok(TEST_PER_CELL >= 5)
   })
 
   test('базовые темы не становятся главными, если есть другая', async () => {
     const { sentences } = await data()
     const base = sentences.filter(s => !s.t && BASE.includes(s.g))
-    assert.ok(base.every(s => s.x.every(x => BASE.includes(x))), 'главная базовая, а подмешана небазовая')
+    assert.ok(base.every(s => s.x.every(x => BASE.includes(x) || TAGS.includes(x))), 'главная базовая, а подмешана небазовая')
+    assert.ok(sentences.every(s => !TAGS.includes(s.g) || s.t || s.x.every(x => TAGS.includes(x))), 'метка стала главной, хотя есть настоящая грамматика')
   })
 })
