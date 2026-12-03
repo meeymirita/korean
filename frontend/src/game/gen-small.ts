@@ -72,7 +72,40 @@ const POS_AT: [string,string,string,string][]=[
   ['집 앞',' 친구가 있어요.','Перед домом друг.','에'],
   ['집 앞',' 친구를 만나요.','Встречаюсь с другом перед домом.','에서'],
 ];
+/** Русские названия мест для разбора ответа */
+const POS_PLACES: Record<string,string>={'은행':'банк','병원':'больница','약국':'аптека','학교':'школа','우체국':'почта','백화점':'универмаг','공원':'парк','식당':'столовая'};
+const POS_REL=['앞','뒤','옆','위','아래'];
+const POS_REL_RU: Record<string,string>={'앞':'перед','뒤':'за','옆':'рядом','위':'над','아래':'под'};
+const POS_INV: Record<string,string>={'앞':'뒤','뒤':'앞','옆':'옆','위':'아래','아래':'위'};
+const topicOf=(w: string)=>w+(hasJong(w)?'은':'는');
+/** Сложные задания: прочитать описание и ответить, не видя перевода (обратное положение или «кто где» по двум фразам) */
+function genPosHard(): Question{
+  const places=shuffle(Object.keys(POS_PLACES));
+  const A=places[0]!,B=places[1]!,C=places[2]!;
+  if(Math.random()<.5){
+    const rel=rnd(['앞','뒤','위','아래','앞','뒤','위','아래','옆']);
+    const inv=POS_INV[rel]!;
+    const right=B+' '+inv+'에';
+    const others=shuffle(POS_REL.filter(r=>r!==inv));
+    const set=shuffle([right,B+' '+others[0]+'에',B+' '+others[1]+'에',B+' '+others[2]+'에']);
+    const opts=set.map(t=>({text:t,ko:true}));
+    const text=topicOf(B)+' '+A+' '+rel+'에 있어요. '+topicOf(A)+' 어디에 있어요?';
+    return {type:'choice',mode:'pos',key:'ph:i:'+A+B+rel,word:null,label:'Прочитай и ответь: где находится?',prompt:text,promptKo:true,
+      options:opts,correct:opts.findIndex(o=>o.text===right),right:right,
+      explain:[text+' → '+B+' '+inv+'에 있어요.',POS_PLACES[B]+' — '+POS_REL_RU[rel]+' ('+rel+') — '+POS_PLACES[A]+'. Значит, «'+POS_PLACES[A]+'» — с другой стороны: '+B+' '+inv+' ('+POS_REL_RU[inv]+').'],hp:text,hr:right,icon:'📍'};
+  }
+  const r1=rnd(POS_REL);
+  const r2=rnd(POS_REL.filter(r=>r!==r1));
+  const right=B+' '+r2+'에';
+  const set=shuffle([right,A+' '+r2+'에',B+' '+r1+'에',A+' '+r1+'에']);
+  const opts=set.map(t=>({text:t,ko:true}));
+  const text=topicOf(B)+' '+A+' '+r1+'에 있어요. '+topicOf(C)+' '+B+' '+r2+'에 있어요. '+topicOf(C)+' 어디에 있어요?';
+  return {type:'choice',mode:'pos',key:'ph:s:'+A+B+C+r1+r2,word:null,label:'Прочитай и ответь: где находится?',prompt:text,promptKo:true,
+    options:opts,correct:opts.findIndex(o=>o.text===right),right:right,
+    explain:[text+' → '+B+' '+r2+'에 있어요.',POS_PLACES[B]+' — '+POS_REL_RU[r1]+' ('+r1+') — '+POS_PLACES[A]+'. '+POS_PLACES[C]+' — '+POS_REL_RU[r2]+' ('+r2+') — '+POS_PLACES[B]+'. Вопрос про «'+POS_PLACES[C]+'»: берём вторую фразу.'],hp:text,hr:right,icon:'📍'};
+}
 function genPos(): Question{
+  if(Math.random()<.7)return genPosHard();
   const at=Math.random()<.3;
   if(at){
     const i=pickW(POS_AT.map((y,k)=>k),k=>'pa:'+k);
@@ -108,7 +141,57 @@ const CLOCK_P: [string,string,string,string][]=[
   ['몇 시',' 일어나요?','В котором часу ты встаёшь?','에'],
   ['열한 시부터 열두 시',' 쉬어요.','Отдыхаю с одиннадцати до двенадцати.','까지'],
 ];
+const timeKo=(h: number,m: number)=>m===0?CLOCK_H[h]!+' 시':CLOCK_H[h]!+' 시 '+sinoUnder60(m)+' 분';
+const pad2=(n: number)=>(n<10?'0':'')+n;
+const CLOCK_START=[5,10,15,20,25,35,40,45,50];
+const CLOCK_ADD=[10,15,20,25,35,40,45,50];
+const CLOCK_DUR=[5,10,15,20,25,35,40,45,50,55];
+/** Сложные задания: сложить время, сосчитать минуты между двумя временами, найти самое раннее; всё записано по-корейски */
+function genClockHard(kind: 'add'|'dur'|'early'): Question{
+  if(kind==='add'){
+    for(let t=0;t<40;t++){
+      const h0=1+Math.floor(Math.random()*11),m0=rnd(CLOCK_START),add=rnd(CLOCK_ADD);
+      const tot=m0+add,h=h0+Math.floor(tot/60),m=tot%60;
+      if(m===0||m===30)continue;
+      const right=timeKo(h,m);
+      const wrong=[timeKo(h0,m),timeKo(h%12+1,m),timeKo(h,(m+10)%60===0||(m+10)%60===30?(m+20)%60:(m+10)%60),timeKo(h0+1,(m+5)%60===0||(m+5)%60===30?(m+15)%60:(m+5)%60)].filter((v,k,a)=>v!==right&&a.indexOf(v)===k).slice(0,3);
+      if(wrong.length<3)continue;
+      const opts=shuffle([right].concat(wrong)).map(x=>({text:x,ko:true}));
+      const text='Сейчас '+h0+':'+pad2(m0)+'. Какое время будет через '+add+' минут?';
+      return {type:'choice',mode:'clock',key:'ca:'+h0+':'+m0+':'+add,word:null,label:'Сложи время и скажи по-корейски',prompt:text,promptKo:false,
+        options:opts,correct:opts.findIndex(o=>o.text===right),right:right,
+        explain:[h0+':'+pad2(m0)+' + '+add+' мин = '+h+':'+pad2(m)+' → '+right,'Минуты складываются, при 60 минутах час прибавляется. Читаем: часы исконным числом ('+CLOCK_H[h]!+' 시), минуты китайским ('+sinoUnder60(m)+' 분).'],hp:text,hr:right,icon:'🕒'};
+    }
+  }
+  if(kind==='dur'){
+    const h1=1+Math.floor(Math.random()*10),m1=rnd([0,10,20,40,50]),d=rnd(CLOCK_DUR);
+    const tot=m1+d,h2=h1+Math.floor(tot/60),m2=tot%60;
+    const right=sinoUnder60(d)+' 분';
+    const near=shuffle([d-10,d-5,d+5,d+10,d+15].filter(v=>v>0&&v<=60&&v!==d)).slice(0,3);
+    const opts=shuffle([right].concat(near.map(v=>sinoUnder60(v)+' 분'))).map(x=>({text:x,ko:true}));
+    const text='Фильм идёт с '+timeKo(h1,m1)+' до '+timeKo(h2,m2)+'. Сколько минут?';
+    return {type:'choice',mode:'clock',key:'cd:'+h1+':'+m1+':'+d,word:null,label:'Сколько это минут?',prompt:text,promptKo:false,
+      options:opts,correct:opts.findIndex(o=>o.text===right),right:right,
+      explain:[h1+':'+pad2(m1)+' → '+h2+':'+pad2(m2)+' = '+d+' мин → '+right,'Прочитай оба времени и вычти: минуты называются китайским числом + 분.'],hp:text,hr:right,icon:'🕒'};
+  }
+  const hs=shuffle([2,3,4,5,6,7,8,9,10,11]).slice(0,2);
+  const all: {h: number;m: number}[]=[];
+  for(let t=0;all.length<4&&t<60;t++){
+    const x={h:rnd(hs),m:rnd([5,10,15,20,40,45,50])};
+    if(!all.some(y=>y.h===x.h&&y.m===x.m))all.push(x);
+  }
+  const early=[...all].sort((x,y)=>x.h*60+x.m-(y.h*60+y.m))[0]!;
+  const right=timeKo(early.h,early.m);
+  const opts=all.map(x=>({text:timeKo(x.h,x.m),ko:true}));
+  return {type:'choice',mode:'clock',key:'ce:'+all.map(x=>x.h+':'+x.m).join(','),word:null,label:'Какое время самое раннее?',prompt:'Прочитай все четыре и выбери самое раннее',promptKo:false,
+    options:opts,correct:opts.findIndex(o=>o.text===right),right:right,
+    explain:[all.map(x=>x.h+':'+pad2(x.m)).join(' · ')+' → раньше всех '+early.h+':'+pad2(early.m),right+' — самое раннее: сначала сравни часы, при равных часах минуты.'],hp:'самое раннее',hr:right,icon:'🕒'};
+}
 function genClock(): Question{
+  const r=Math.random();
+  if(r<.3)return genClockHard('add');
+  if(r<.55)return genClockHard('dur');
+  if(r<.75)return genClockHard('early');
   if(Math.random()<.45){
     const i=pickW(CLOCK_P.map((y,k)=>k),k=>'cp:'+k);
     const x=CLOCK_P[i]!;

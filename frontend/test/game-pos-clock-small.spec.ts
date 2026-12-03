@@ -25,23 +25,29 @@ function play(mode: string, n: number) {
 
 describe('режим «Где находится?»', () => {
   it('верный ответ: слово положения или 에 / 에서', () => {
-    const r = play('pos', 120)
-    for (const x of r) expect(['앞', '뒤', '옆', '위', '아래', '안', '밖', '에', '에서']).toContain(x)
-    for (const x of ['위', '뒤', '에서']) expect(r, x).toContain(x)
+    const r = play('pos', 160)
+    // простые задания: слово положения или 에 / 에서; сложные (около 70%): фраза «<место> <слово положения>에»
+    for (const x of r) expect(x).toMatch(/^(앞|뒤|옆|위|아래|안|밖|에|에서|\S+ (앞|뒤|옆|위|아래)에)$/)
+    expect(r.filter(x => x.includes(' ')).length, 'сложных заданий больше половины').toBeGreaterThan(80)
+    expect(r, '에서').toContain('에서')
+    expect(r.filter(x => !x.includes(' ') && x !== '에서').length, 'есть и простые слова положения').toBeGreaterThan(5)
   })
 })
 
 describe('режим «Который час?»', () => {
   it('время читается двумя наборами чисел, частицы 부터 / 까지 / 에', () => {
-    const r = play('clock', 150)
+    const r = play('clock', 200)
     const times = r.filter(x => / 시 /.test(x))
     expect(times.length).toBeGreaterThan(30)
+    // сложные задания: сложить время, сосчитать минуты между двумя временами, найти раннее
+    expect(r.filter(x => /^[가-힣]+ 분$/.test(x)).length, 'минуты между временами').toBeGreaterThan(5)
     // час исконным числом, минуты китайским: «일 시», «칠 시» (китайский час) и «열 분» (исконные минуты) в верных ответах недопустимы
     for (const t of times) {
       expect(t).toMatch(/^(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) 시 /)
       expect(t).not.toMatch(/(다섯|열|스무|마흔|쉰)\S* 분$/)
     }
     for (const x of ['부터', '까지', '에']) expect(r, x).toContain(x)
+    expect(r.filter(x => x === '부터' || x === '까지' || x === '에').length, 'простые задания не больше трети').toBeLessThan(80)
   })
 })
 
