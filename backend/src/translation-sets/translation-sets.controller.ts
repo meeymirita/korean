@@ -24,6 +24,12 @@ export class TranslationSetsController {
     return this.sets.sentences(grammar, level)
   }
 
+  /** Случайный набор из всех свободных предложений (`?count=15`, не больше 50): русские предложения с грамматикой и уровнем. */
+  @Get('random')
+  random(@Query('count') count?: string) {
+    return this.sets.random(count)
+  }
+
   @Get('stats')
   stats() {
     return this.sets.stats()

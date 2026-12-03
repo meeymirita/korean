@@ -3,6 +3,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { createHash, randomBytes } from 'node:crypto'
 import { Db } from '../db/db.service.js'
 import { TR_GRAMMARS, TR_POOL_JSON, TR_TAGS } from './pool.data.js'
+import { pickRandom } from './random.js'
 
 export interface PoolRow {
   id: string
@@ -121,6 +122,14 @@ export class TranslationSetsService {
       .sort((a, b) => b.w - a.w) // сначала подлиннее: на уровне 1 есть и совсем короткие (в уровень входит всё до 8 слов)
       .map(r => ({ id: r.id, ru: r.ru, words: r.w, extra: r.x, test: !!r.t, taken: taken.get(r.id) ?? null }))
     return { grammar, level: l, items }
+  }
+
+  /** Случайный набор из всего пула: свободные предложения, у которых есть уровень и главная грамматика (id и русский текст, корейского нет). */
+  async random(count: unknown) {
+    const n = Math.min(Math.max(Math.trunc(Number(count)) || 15, 1), 50)
+    const taken = this.taken(await this.allSets())
+    const free = (await this.pool()).filter(r => !taken.has(r.id) && gramIds.has(r.g))
+    return { items: pickRandom(free, n).map(r => ({ id: r.id, ru: r.ru, g: r.g, l: r.l })) }
   }
 
   async create(body: unknown) {

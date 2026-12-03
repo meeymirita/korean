@@ -39,6 +39,7 @@ beforeEach(() => {
     }
     if (url.endsWith('/api/translation-sets/ff0efa6b')) return json(SET())
     if (url.endsWith('/api/translation-sets/pool')) return json({ grammars: [{ id: 'ina', ko: '(이)나', ru: 'или', levels: { 1: { n: 3, test: 0, taken: 1 }, 2: { n: 0, test: 0, taken: 0 }, 3: { n: 0, test: 0, taken: 0 }, 4: { n: 0, test: 0, taken: 0 } } }] })
+    if (url.includes('/api/translation-sets/random')) return json({ items: Array.from({ length: 15 }, (_, i) => ({ id: `r${i}`, ru: `Случайное ${i}.`, g: i % 2 ? 'ina' : 'eun', l: 1 + (i % 4) })) })
     if (url.includes('/api/translation-sets/pool/sentences'))
       return json({ items: [
         { id: 'a', ru: 'Взятое.', words: 3, extra: [], test: false, taken: { set: 'ff0efa6b', no: 1 } },
@@ -130,7 +131,7 @@ describe('наборы перевода: выполнено и проверка 
     expect(w.findAll('.trs-list li')[2].classes()).toContain('on')
   })
 
-  it('длинный список листается страницами по 20, «Случайный набор» кладёт в корзину 15 свободных', async () => {
+  it('длинный список листается страницами по 20 (одна пагинация снизу), «Случайный набор» берёт 15 из всего пула', async () => {
     many = true
     const w = await mountSuspended(TranslateSetsView, { route: '/korean/translate-sets?tab=pick' })
     await flushPromises()
@@ -140,10 +141,10 @@ describe('наборы перевода: выполнено и проверка 
     expect(w.find('.trs-pager').exists()).toBe(true)
     await w.findAll('.trs-pager .chip').find(b => b.text() === '3')!.trigger('click')
     expect(w.findAll('.trs-list li')).toHaveLength(3)
+    expect(w.findAll('.trs-pager')).toHaveLength(1) // пагинация одна, снизу
     await w.find('.trs-rand').trigger('click')
     await flushPromises()
-    const on = w.findAll('.trs-list li.on')
-    expect(on.length).toBeLessThanOrEqual(3)
+    expect(calls.some(c => c.url.includes('/api/translation-sets/random?count=15'))).toBe(true)
     expect(document.body.textContent).toContain('Выбрано: 15') // корзина вынесена в body
   })
 

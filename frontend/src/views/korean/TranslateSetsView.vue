@@ -60,18 +60,21 @@ watch(pages, n => {
 watch([gid, level, showTaken], () => (page.value = 1))
 
 const RANDOM_N = 15
-/** Случайный набор: 15 свободных предложений выбранной грамматики и уровня (меньше, если их меньше) вместо прежней корзины. */
-function randomSet() {
-  const free = list.value.filter(s => !s.taken)
-  for (let i = free.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[free[i], free[j]] = [free[j]!, free[i]!]
+/** Случайный набор из всего пула: 15 свободных предложений из разных грамматик и уровней вместо прежней корзины (выбор делает сервер). */
+async function randomSet() {
+  if (busy.value) return
+  busy.value = true
+  try {
+    const pick = await store.random(RANDOM_N)
+    if (!pick.length) return toast.error('Свободных предложений нет')
+    basket.value = Object.fromEntries(pick.map(s => [s.id, { ru: s.ru, g: s.g, l: s.l }]))
+    basketOpen.value = true
+    toast.ok(`Случайный набор: ${pick.length} предложений, корзина заменена`)
+  } catch (e) {
+    toast.error(errText(e))
+  } finally {
+    busy.value = false
   }
-  const pick = free.slice(0, RANDOM_N)
-  if (!pick.length) return toast.error('Свободных предложений здесь нет')
-  basket.value = Object.fromEntries(pick.map(s => [s.id, { ru: s.ru, g: gid.value, l: level.value }]))
-  basketOpen.value = true
-  toast.ok(`Случайный набор: ${pick.length} предложений, корзина заменена`)
 }
 
 async function loadList() {
@@ -266,7 +269,7 @@ onMounted(async () => {
       <button v-for="t in TABS" :key="t" type="button" role="tab" :aria-selected="tab === t" class="trs-tab" :class="{ on: tab === t }" @click="tab = t; if (t === 'stats') void store.loadStats()">
         {{ TAB_NAME[t] }}<small v-if="t === 'sets' && store.sets.length">{{ store.sets.length }}</small>
       </button>
-      <button v-if="tab === 'pick'" type="button" class="chip trs-rand" :disabled="!gram || loading" title="Выбрать случайно 15 свободных предложений этой грамматики и уровня" @click="randomSet">Случайный набор из {{ RANDOM_N }}</button>
+      <button v-if="tab === 'pick'" type="button" class="chip trs-rand" :disabled="busy" title="Выбрать случайно 15 свободных предложений из всех грамматик и уровней" @click="randomSet">Случайный набор из {{ RANDOM_N }}</button>
     </div>
 
     <!-- ВЫБОР -->
@@ -295,15 +298,6 @@ onMounted(async () => {
           </div>
           <p v-if="loading" class="trs-empty">Загружаю…</p>
           <p v-else-if="!shown.length" class="trs-empty">Здесь пока пусто.</p>
-          <nav v-if="pages > 1 && !loading" class="trs-pager" aria-label="Страницы">
-            <button type="button" class="chip" :disabled="page === 1" @click="page--">‹</button>
-            <template v-for="(n, i) in pageNums" :key="i">
-              <span v-if="n === '…'">…</span>
-              <button v-else type="button" class="chip" :class="{ on: n === page }" @click="page = n">{{ n }}</button>
-            </template>
-            <button type="button" class="chip" :disabled="page === pages" @click="page++">›</button>
-            <small>{{ shown.length }} предл.</small>
-          </nav>
           <ul v-if="!loading && shown.length" class="trs-list">
             <li v-for="s in pageItems" :key="s.id" :class="{ taken: s.taken, on: basket[s.id] }">
               <label>
@@ -322,6 +316,7 @@ onMounted(async () => {
               <button v-else type="button" class="chip" :class="{ on: n === page }" @click="page = n">{{ n }}</button>
             </template>
             <button type="button" class="chip" :disabled="page === pages" @click="page++">›</button>
+            <small>{{ shown.length }} предл.</small>
           </nav>
         </template>
         <p v-else class="trs-empty">Выбери грамматику слева.</p>
