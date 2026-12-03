@@ -5,6 +5,7 @@ import { useQueryParam } from '@/composables/useQueryParam'
 import { askConfirm } from '@/composables/useConfirm'
 import { usePersisted } from '@/composables/usePersisted'
 import { errText } from '@/lib/http'
+import { useNewWordsStore } from '@/stores/newWords'
 import { useToastStore } from '@/stores/toast'
 import { useTranslationSetsStore, type TrSentence, type TrSet } from '@/stores/translationSets'
 
@@ -133,7 +134,40 @@ async function removeSet(s: { id: string }) {
   }
 }
 const mistakeOf = (s: TrSet, id: string) => s.mistakes.find(m => m.sentenceId === id)
-const STATUS = { work: 'в работе', checked: 'проверено' } as const
+const STATUS = { work: 'в работе', done: 'ждёт проверки', checked: 'проверено' } as const
+
+/** «Выполнено»: набор написан в тетради и ждёт проверки; можно вернуть в работу, пока Claude не проверил. */
+async function mark(s: TrSet, status: 'work' | 'done') {
+  try {
+    open.value = await store.setStatus(s.id, status)
+    toast.ok(status === 'done' ? 'Набор выполнен: ждёт проверки' : 'Набор снова в работе')
+  } catch (e) {
+    toast.error(errText(e))
+  }
+}
+/** В списке сначала ждущие проверки, потом в работе, потом проверенные */
+const orderedSets = computed(() => [...store.sets].sort((a, b) => ({ done: 0, work: 1, checked: 2 })[a.status] - ({ done: 0, work: 1, checked: 2 })[b.status]))
+const words = useNewWordsStore()
+/** «Для Claude»: токен записи на 60 минут и готовая просьба проверить именно этот набор по фото тетради; копируется в буфер, вставляется в десктопное приложение вместе с фото. */
+async function forClaude(s: TrSet) {
+  try {
+    const t = await words.createToken(true)
+    const base = location.origin
+    const text = [
+      `Вот токен для платформы 우리말: ${t.token} (запись, действует 60 минут).`,
+      `Проверь набор перевода ${s.id} по фото тетради, которое приложено.`,
+      `1. Прочитай ${base}/api/public/rules (сценарий translation-set) и ключ набора: GET ${base}/api/translation-sets/${s.id}/key с заголовком Authorization: Bearer <токен>. В ключе русские предложения, корейские ответы и id предложений.`,
+      '2. Сверь фото построчно по номерам. Если почерк непонятен, сначала спроси.',
+      '3. В чате дай короткую сводку и таблицу ошибок: № | как написано | как верно | почему.',
+      `4. Отправь результат именно в этот набор одним запросом: POST ${base}/api/translation-sets/${s.id}/review с телом {"score": сколько верно, "mistakes": [{"sentenceId": "id из ключа", "mine": "как написано в тетради", "why": "почему"}]}. right и topic можно не писать: сайт подставит их из ключа.`,
+      '5. Больше ничего не отправляй, токен нигде не сохраняй. В конце одной строкой: номер набора и сколько верно из скольких.',
+    ].join('\n')
+    await navigator.clipboard.writeText(text)
+    toast.ok('Просьба для Claude скопирована: вставь её в десктопное приложение и приложи фото тетради')
+  } catch (e) {
+    toast.error(errText(e))
+  }
+}
 
 /* ---------- статистика и подсказка ---------- */
 const statOf = (g: string, l: number) => store.stats.find(s => s.grammar === g && s.level === l)
@@ -216,7 +250,7 @@ onMounted(async () => {
       <aside class="trs-gl">
         <h3>Наборы</h3>
         <p v-if="!store.sets.length" class="trs-empty">Наборов пока нет.</p>
-        <button v-for="s in store.sets" :key="s.id" type="button" class="trs-g" :class="{ on: open?.id === s.id }" @click="openSet(s.id)">
+        <button v-for="s in orderedSets" :key="s.id" type="button" class="trs-g" :class="{ on: open?.id === s.id }" @click="openSet(s.id)">
           <span>Набор {{ s.id }}</span>
           <small>{{ date(s.created) }} · {{ s.count }} предл. · {{ STATUS[s.status] }}<template v-if="s.score !== null"> · {{ s.score }}/{{ s.count }}</template></small>
         </button>
@@ -225,11 +259,15 @@ onMounted(async () => {
         <template v-if="open">
           <h2 class="trs-h">Набор {{ open.id }} <span class="trs-state" :class="open.status">{{ STATUS[open.status] }}</span></h2>
           <div class="trs-bar">
+            <button v-if="open.status === 'work'" type="button" class="chip trs-done" @click="mark(open, 'done')">Выполнено</button>
+            <button v-if="open.status !== 'checked'" type="button" class="chip trs-ask" @click="forClaude(open)">Для Claude</button>
+            <button v-if="open.status === 'done'" type="button" class="chip" @click="mark(open, 'work')">Вернуть в работу</button>
             <button type="button" class="chip" @click="copy(open)">Скопировать</button>
             <button type="button" class="chip" @click="print(open)">Печать</button>
             <button type="button" class="chip trs-del" @click="removeSet(open)">Удалить</button>
           </div>
-          <p v-if="open.status === 'work'" class="trs-sub">Переведи в тетради, сфотографируй и отправь Claude: скажи номер набора <b>{{ open.id }}</b>. Он проверит и запишет ошибки сюда.</p>
+          <p v-if="open.status === 'work'" class="trs-sub">Напечатай набор, переведи в тетради и сфотографируй. Когда напишешь, нажми «Выполнено», потом «Для Claude»: просьба с токеном и номером набора <b>{{ open.id }}</b> скопируется, вставь её в десктопное приложение вместе с фото. Claude проверит и запишет ошибки именно сюда.</p>
+          <p v-else-if="open.status === 'done'" class="trs-sub">Набор выполнен и ждёт проверки. Нажми «Для Claude», вставь просьбу в десктопное приложение и приложи фото тетради: результат придёт в набор <b>{{ open.id }}</b>.</p>
           <p v-else class="trs-sub">Верно {{ open.score }} из {{ open.items.length }}, ошибок в разборе: {{ open.mistakes.length }}.</p>
           <ol class="trs-items">
             <li v-for="i in open.items" :key="i.id" :class="{ bad: mistakeOf(open, i.id) }">
@@ -317,6 +355,9 @@ onMounted(async () => {
 .trs-tag.taken { background: var(--gold-soft); color: inherit; }
 .trs-state { margin-left: 8px; font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(120, 99, 255, .12); color: #4a3fb3; font-family: inherit; }
 .trs-state.checked { background: var(--ok-bg); color: var(--ok); }
+.trs-state.done { background: var(--gold-soft); color: inherit; }
+.trs-done { border-color: var(--ok); color: var(--ok); font-weight: 700; }
+.trs-ask { border-color: var(--gold); font-weight: 700; }
 .trs-del { color: var(--bad); }
 .trs-items { margin: 0; padding-left: 26px; display: grid; gap: 10px; }
 .trs-items li { padding: 6px 4px; }

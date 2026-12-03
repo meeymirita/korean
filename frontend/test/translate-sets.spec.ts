@@ -1,0 +1,89 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { mountSuspended } from '@nuxt/test-utils/runtime'
+import TranslateSetsView from '@/views/korean/TranslateSetsView.vue'
+
+// «Перевод по грамматикам»: набор «в работе» → «Выполнено» (ждёт проверки) → «Для Claude» (токен и просьба с номером набора).
+vi.mock('@/stores/progress', async original => {
+  const real = await original<typeof import('@/stores/progress')>()
+  return {
+    ...real,
+    useProgressStore: (...a: Parameters<typeof real.useProgressStore>) =>
+      new Proxy(real.useProgressStore(...a), {
+        get: (t, k, r) => (k === 'unlocked' ? true : k === 'role' ? 'owner' : k === 'bearer' ? 'токен' : Reflect.get(t, k, r)),
+      }),
+  }
+})
+
+const calls: { url: string; init?: RequestInit }[] = []
+let status: 'work' | 'done' | 'checked' = 'work'
+const SET = () => ({ id: 'ff0efa6b', status, created: 1, reviewed: null, score: null, items: [{ no: 1, id: 's1', ru: 'Пью кофе или чай.', g: 'ina', l: 1 }], mistakes: [] })
+let copied = ''
+
+beforeEach(() => {
+  calls.length = 0
+  status = 'work'
+  copied = ''
+  localStorage.clear()
+  sessionStorage.clear()
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: async (t: string) => void (copied = t) } })
+  vi.stubGlobal('fetch', async (u: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(u)
+    calls.push({ url, init })
+    const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200 })
+    if (url.endsWith('/api/translation-sets/ff0efa6b') && init?.method === 'PATCH') {
+      status = JSON.parse(String(init.body)).status
+      return json(SET())
+    }
+    if (url.endsWith('/api/translation-sets/ff0efa6b')) return json(SET())
+    if (url.endsWith('/api/translation-sets/pool')) return json({ grammars: [] })
+    if (url.endsWith('/api/translation-sets/stats')) return json({ rows: [] })
+    if (url.endsWith('/api/translation-sets')) return json({ sets: [{ id: 'ff0efa6b', status, created: 1, reviewed: null, score: null, count: 1, mistakes: 0 }] })
+    if (url.endsWith('/api/new-words/token')) return json({ token: 'tok123', expires: Date.now() + 3600000, write: true })
+    return json({})
+  })
+})
+
+async function openSet() {
+  const w = await mountSuspended(TranslateSetsView, { route: '/korean/translate-sets?tab=sets' })
+  await flushPromises()
+  await w.find('.trs-sets .trs-g').trigger('click')
+  await flushPromises()
+  return w
+}
+const btn = (w: Awaited<ReturnType<typeof openSet>>, name: string) => w.findAll('.trs-bar .chip').find(b => b.text() === name)
+
+describe('наборы перевода: выполнено и проверка Claude', () => {
+  it('«Выполнено» переводит набор в «ждёт проверки», «Вернуть в работу» возвращает', async () => {
+    const w = await openSet()
+    expect(w.find('.trs-state').text()).toBe('в работе')
+    await btn(w, 'Выполнено')!.trigger('click')
+    await flushPromises()
+    const patch = calls.find(c => c.init?.method === 'PATCH')!
+    expect(JSON.parse(String(patch.init!.body))).toEqual({ status: 'done' })
+    expect(w.find('.trs-state').text()).toBe('ждёт проверки')
+    expect(btn(w, 'Выполнено')).toBeUndefined()
+    await btn(w, 'Вернуть в работу')!.trigger('click')
+    await flushPromises()
+    expect(w.find('.trs-state').text()).toBe('в работе')
+  })
+
+  it('«Для Claude» копирует токен и просьбу с номером набора и адресом проверки', async () => {
+    const w = await openSet()
+    await btn(w, 'Для Claude')!.trigger('click')
+    await flushPromises()
+    expect(calls.some(c => c.url.endsWith('/api/new-words/token') && JSON.parse(String(c.init?.body)).write === true)).toBe(true)
+    expect(copied).toContain('tok123')
+    expect(copied).toContain('ff0efa6b')
+    expect(copied).toContain('/api/translation-sets/ff0efa6b/key')
+    expect(copied).toContain('/api/translation-sets/ff0efa6b/review')
+    expect(copied).not.toMatch(/сам[аи]? (перевел|написал)/)
+  })
+
+  it('у проверенного набора кнопок «Выполнено» и «Для Claude» нет', async () => {
+    status = 'checked'
+    const w = await openSet()
+    expect(btn(w, 'Выполнено')).toBeUndefined()
+    expect(btn(w, 'Для Claude')).toBeUndefined()
+  })
+})
