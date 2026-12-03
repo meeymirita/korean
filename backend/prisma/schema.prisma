@@ -106,6 +106,19 @@ model Material {
   @@map("materials")
 }
 
+/// Наборы «Перевод по грамматикам»: взятые в работу русские предложения (`items` JSON со снимком ko) и итог проверки (`mistakes` JSON)
+model TrSet {
+  id       String  @id
+  status   String  @default("work")
+  created  BigInt
+  reviewed BigInt?
+  score    Int?
+  items    String
+  mistakes String  @default("[]")
+  @@index([created], map: "tr_sets_created")
+  @@map("tr_sets")
+}
+
 model Image {
   id          String @id
   name        String

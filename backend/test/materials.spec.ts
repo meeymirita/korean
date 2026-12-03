@@ -21,6 +21,12 @@ describe('проверка пачки материалов', () => {
       expect(() => ok([bad]), JSON.stringify(bad)).toThrow(BadRequestException)
   })
 
+  it('предложение для «Перевода по грамматикам»: grammar и level необязательны, уровень только 1–4', () => {
+    expect(ok([{ type: 'sentence', ko: '가게 뒤에 공원이 있어요.', ru: 'За магазином есть парк.', grammar: 'pos', level: 2 }]).items[0]).toMatchObject({ grammar: 'pos', level: 2 })
+    expect(ok([{ type: 'sentence', ko: '사과가 싸요.' }]).items[0]).not.toHaveProperty('level')
+    for (const level of [0, 5, 1.5, '2']) expect(() => ok([{ type: 'sentence', ko: '가요.', level }]), String(level)).toThrow(BadRequestException)
+  })
+
   it('ошибка из проверки тетради: номер числом или строкой, обязательны «у тебя» и «как правильно»', () => {
     const m = ok([{ type: 'mistake', no: 3, mine: '일요일에 약속이 있어요.', right: '일요일에만 약속이 있어요.', why: 'Пропущено 만', topic: '만' }, { type: 'mistake', mine: 'a', right: 'b' }])
     expect(m.items[0]).toMatchObject({ type: 'mistake', no: '3', topic: '만' })

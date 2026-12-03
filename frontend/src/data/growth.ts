@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-02",
- "commits": 1201,
+ "generated": "2026-12-03",
+ "commits": 1203,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 118823,
+ "lines": 119987,
  "days": [
   {
    "d": "2026-10-21",
@@ -249,6 +249,13 @@ export const GROWTH: Growth = {
    "cum": 1201,
    "add": 259,
    "del": 120
+  },
+  {
+   "d": "2026-12-03",
+   "n": 2,
+   "cum": 1203,
+   "add": 381,
+   "del": 76
   }
  ],
  "marks": [
@@ -660,10 +667,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-03",
-   "title": "Игра: три новых режима для пройденных тем",
-   "summary": "У слов положения, времени по часам и пяти мелких тем появились свои игры: «Где находится?», «Который час?» и «Малые правила».",
+   "title": "Перевод по грамматикам: наборы предложений и проверка",
+   "summary": "Новая страница: выбираешь пройденную грамматику и уровень, отмечаешь русские предложения, берёшь набор в работу, а Claude проверяет перевод и записывает ошибки к набору.",
    "items": 4,
-   "cum": 1201
+   "cum": 1203
   }
  ]
 }

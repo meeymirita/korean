@@ -366,12 +366,10 @@ function analyzeToken(tok: string, depth = 0): Segment[] | null {
   // «먹고», «공부하고»: основа глагола или прилагательного + -고 («и», «а потом»)
   if (tok.length > 1 && tok.endsWith('고')) {
     const stem = tok.slice(0, -1)
+    // только глагол из словаря: «빵하고» — это существительное с частицей 하고 («хлеб и»), а не 하다 + 고
     const verb = LEX.get(stem + '다')
-    const noun = !verb && stem.length > 1 && stem.endsWith('하') ? LEX.get(stem.slice(0, -1)) : undefined
-    if (verb || noun) {
-      const head: Segment[] = verb
-        ? [{ ...entrySeg(stem, verb), lemma: stem + '다' }]
-        : [entrySeg(stem.slice(0, -1), noun!), { text: '하', type: 'verb', gloss: 'делать', lemma: '하다' }]
+    if (verb) {
+      const head: Segment[] = [{ ...entrySeg(stem, verb), lemma: stem + '다' }]
       return [...head, { text: '고', type: 'ending', reading: 'го', gloss: '«и», «а потом»', explain: `${stem} + 고: основа + 고 соединяет два действия или признака; время ставится только в последнем глаголе`, g: 'next_go' }]
     }
   }
