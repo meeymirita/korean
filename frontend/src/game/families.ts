@@ -29,4 +29,4 @@ export const PFAMS: RuleFamily[] = [
 export const famOfCard = (cardId: string): string | undefined => BASE.find(f => f.g.includes(cardId))?.id
 
 /** Игра движка, которая тренирует именно это правило (кнопка «Игра по правилу» в окне карточки). */
-export const gameOfCard = (cardId: string): string | undefined => ({ future_my: 'fut', man: 'only', ina: 'link', geona: 'link', next_go: 'link' } as Record<string, string>)[cardId]
+export const gameOfCard = (cardId: string): string | undefined => ({ future_my: 'fut', man: 'only', ina: 'link', geona: 'link', next_go: 'link', pos: 'pos', next_sigan: 'clock', next_buteo: 'clock', an: 'small', deul: 'small', juse: 'small', je_ga: 'small', ui: 'small' } as Record<string, string>)[cardId]

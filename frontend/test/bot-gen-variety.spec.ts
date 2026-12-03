@@ -65,7 +65,7 @@ describe(`бот-игрок: разнообразие (зерно ${SEED}, ${COU
   it('«Микс» даёт все свои режимы', () => {
     const list = generate('mix', 'simple', 2000, SEED)
     const seen = new Set(list.map(g => g.q.mode))
-    for (const m of ['word', 'rev', 'form', 'qw', 'part', 'build', 'spot', 'type', 'err', 'pair', 'ord', 'dlg', 'days', 'when', 'too', 'neg', 'place', 'dem', 'polite', 'fut', 'only', 'link'])
+    for (const m of ['word', 'rev', 'form', 'qw', 'part', 'build', 'spot', 'type', 'err', 'pair', 'ord', 'dlg', 'days', 'when', 'too', 'neg', 'place', 'dem', 'polite', 'fut', 'only', 'link', 'pos', 'clock', 'small'])
       expect(seen.has(m), `в «Миксе» нет режима ${m}`).toBe(true)
     const byMode = new Map<string, number>()
     list.forEach(g => byMode.set(g.q.mode, (byMode.get(g.q.mode) ?? 0) + 1))

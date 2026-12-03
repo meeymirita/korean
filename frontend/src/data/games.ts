@@ -69,6 +69,7 @@ export const GAME_GROUPS: GameGroup[] = [
       { id: 'err', name: 'Найди ошибку', desc: 'Найди неверное слово в предложении', icon: 'eraser', to: '/game/home?game=err' },
       { id: 'finderr', name: 'Найди ошибки в тексте', desc: 'Текст из 6–8 предложений: в каких частица неверная, отметь «верно» или «ошибка»', icon: 'eraser', to: '/game/home?game=finderr' },
       { id: 'only', name: 'Только (만)', desc: '«Только» или «тоже»: 만 и 도, а ещё 에만, 에서만', icon: 'sparkle', to: '/game/home?game=only' },
+      { id: 'small', name: 'Малые правила', desc: 'Пять маленьких тем: 안, 들, 주세요, 저는 / 제가, 의', icon: 'pen', to: '/game/home?game=small' },
       { id: 'link', name: 'Связки: «или» и «и»', desc: '(이)나, 거나, 하고, 고: выбери связку по смыслу, а для «или» ещё и по 받침', icon: 'comet', to: '/game/home?game=link' },
     ],
   },
@@ -77,7 +78,10 @@ export const GAME_GROUPS: GameGroup[] = [
     title: 'Место и направление',
     desc: 'Куда, где и где что-то делают: 에, 에서, 있어요.',
     icon: 'home',
-    games: [{ id: 'place', name: 'Куда, где', desc: 'Вставь 에 или 에서 при месте', icon: 'home', to: '/game/home?game=place' }],
+    games: [
+      { id: 'place', name: 'Куда, где', desc: 'Вставь 에 или 에서 при месте', icon: 'home', to: '/game/home?game=place' },
+      { id: 'pos', name: 'Где находится?', desc: 'Слова положения 앞, 뒤, 옆, 위, 아래, 안, 밖 и 에 / 에서', icon: 'home', to: '/game/home?game=pos' },
+    ],
   },
   {
     id: 'verbs',
@@ -134,6 +138,7 @@ export const GAME_GROUPS: GameGroup[] = [
       { id: 'num', name: 'Числа', desc: 'Число и цифра: корейский и китайский счёт', icon: 'dice', to: '/game/home?game=num' },
       { id: 'price', name: 'Сколько стоит?', desc: 'Прочитай цену в вонах', icon: 'croissant', to: '/game/home?game=price' },
       { id: 'assemble', name: 'Собери число', desc: 'Число, дата или цена крупно: собери по слогам', icon: 'dice', to: '/game/home?game=assemble' },
+      { id: 'clock', name: 'Который час?', desc: 'Время по часам: 시 и 분, а ещё 부터, 까지 и 에', icon: 'clock', to: '/game/home?game=clock' },
       { id: 'count', name: 'Счётные слова', desc: 'Бутылка, чашка, штука: выбери слово и число', icon: 'macaron', to: '/game/home?game=count' },
     ],
   },
@@ -176,9 +181,9 @@ export interface CatalogSection {
 export const CATALOG_SECTIONS: CatalogSection[] = [
   { id: 'words', title: 'Слова', ko: '단어', icon: 'dict', bg: '#FCE3F0', fg: '#D6488E', ids: ['word', 'rev', 'match', 'pair', 'typewords', 'pics', 'pairs', 'neg', 'speech'] },
   { id: 'forms', title: 'Формы и правила', ko: '문법', icon: 'pen', bg: '#FFE9D6', fg: '#D9722A', ids: ['form', 'type', 'tenses', 'fut', 'polite', 'qw', 'dem', 'ptext', 'expert'] },
-  { id: 'particles', title: 'Частицы', ko: '조사', icon: 'macaron', bg: '#D9F2E8', fg: '#2B9470', ids: ['particles', 'part', 'only', 'link', 'too', 'when', 'place'] },
+  { id: 'particles', title: 'Частицы', ko: '조사', icon: 'macaron', bg: '#D9F2E8', fg: '#2B9470', ids: ['particles', 'part', 'only', 'link', 'small', 'too', 'when', 'place', 'pos'] },
   { id: 'sentences', title: 'Предложения', ko: '문장', icon: 'board', bg: '#E0ECFF', fg: '#4A6FE0', ids: ['build', 'ord', 'spot', 'err', 'translate', 'explain'] },
-  { id: 'numbers', title: 'Числа и время', ko: '숫자', icon: 'clock', bg: '#E5F3D6', fg: '#5B9128', ids: ['num', 'assemble', 'count', 'price', 'days'] },
+  { id: 'numbers', title: 'Числа и время', ko: '숫자', icon: 'clock', bg: '#E5F3D6', fg: '#5B9128', ids: ['num', 'assemble', 'clock', 'count', 'price', 'days'] },
   { id: 'texts', title: 'Тексты и диалоги', ko: '대화', icon: 'mail', bg: '#ECE3FF', fg: '#8357E0', ids: ['dlg', 'read', 'oddone', 'finderr'] },
   { id: 'hangul', title: 'Хангыль', ko: '한글', icon: 'han', bg: '#DCEFFA', fg: '#2783B8', ids: ['han', 'syllables', 'keyboard'] },
 ]

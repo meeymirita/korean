@@ -5,12 +5,12 @@ export interface Growth { generated: string; commits: number; first: { d: string
 
 export const GROWTH: Growth = {
  "generated": "2026-12-02",
- "commits": 1199,
+ "commits": 1201,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 118647,
+ "lines": 118823,
  "days": [
   {
    "d": "2026-10-21",
@@ -245,10 +245,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-02",
-   "n": 8,
-   "cum": 1199,
-   "add": 135,
-   "del": 49
+   "n": 10,
+   "cum": 1201,
+   "add": 259,
+   "del": 120
   }
  ],
  "marks": [
@@ -656,7 +656,14 @@ export const GROWTH: Growth = {
    "title": "Грамматика: вкладка «2A», (이)나 и -거나",
    "summary": "На странице грамматики появилась третья вкладка «2A» для книги 서울대 한국어+ 2A. В ней первые две карточки: (이)나 и -거나, обе пройдены.",
    "items": 4,
-   "cum": 1199
+   "cum": 1201
+  },
+  {
+   "d": "2026-12-03",
+   "title": "Игра: три новых режима для пройденных тем",
+   "summary": "У слов положения, времени по часам и пяти мелких тем появились свои игры: «Где находится?», «Который час?» и «Малые правила».",
+   "items": 4,
+   "cum": 1201
   }
  ]
 }

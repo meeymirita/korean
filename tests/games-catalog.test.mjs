@@ -39,15 +39,15 @@ test('поиск по названию и описанию, пустой зап�
 
 test('группы по темам: «Числа и деньги» и «Время и дни недели» со своими играми', () => {
   const byId = Object.fromEntries(GAME_GROUPS.map(g => [g.id, g.games.map(x => x.id)]))
-  assert.deepEqual(byId.numbers, ['num', 'price', 'assemble', 'count'])
+  assert.deepEqual(byId.numbers, ['num', 'price', 'assemble', 'clock', 'count'])
   assert.deepEqual(byId.time, ['days', 'when', 'too', 'fut'])
 })
 
 test('группы по разделам грамматики: каждая игра ровно в одной группе', () => {
   const byId = Object.fromEntries(GAME_GROUPS.map(g => [g.id, g.games.map(x => x.id)]))
   assert.deepEqual(byId.be, ['neg'])
-  assert.deepEqual(byId.particles, ['pair', 'ptext', 'expert', 'part', 'particles', 'err', 'finderr', 'only', 'link'])
-  assert.deepEqual(byId.place, ['place'])
+  assert.deepEqual(byId.particles, ['pair', 'ptext', 'expert', 'part', 'particles', 'err', 'finderr', 'only', 'small', 'link'])
+  assert.deepEqual(byId.place, ['place', 'pos'])
   assert.deepEqual(byId.verbs, ['form', 'tenses', 'type'])
   assert.deepEqual(byId.questions, ['qw', 'dem'])
   assert.deepEqual(byId.talk, ['dlg', 'read', 'polite', 'oddone'])
