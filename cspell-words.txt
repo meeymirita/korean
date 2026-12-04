@@ -179,6 +179,7 @@ meeymirita
 Meili
 meilisearch
 menubtn
+metatype
 metrika
 mhelp
 mmss
