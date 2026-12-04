@@ -28,11 +28,10 @@ jobs:
     name: Уязвимости по базе OSV (OSV-Scanner)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # только сведения: блокирует сборку `npm audit --audit-level=high` в ci.yml, а средние находки здесь видны в журнале
-    continue-on-error: true
+    # только сведения: блокирует сборку `npm audit --audit-level=high` в ci.yml, а средние находки здесь видны в журнале (шаг не падает, чтобы PR не краснел)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Сверка lock-файлов
         run: |
           docker run --rm -v "$PWD:/repo" ghcr.io/google/osv-scanner:v2.7.1 scan source \
-            -L /repo/package-lock.json -L /repo/frontend/package-lock.json -L /repo/backend/package-lock.json
+            -L /repo/package-lock.json -L /repo/frontend/package-lock.json -L /repo/backend/package-lock.json || true

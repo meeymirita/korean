@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-02",
- "commits": 1201,
+ "generated": "2026-12-04",
+ "commits": 1224,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 118823,
+ "lines": 119217,
  "days": [
   {
    "d": "2026-10-21",
@@ -249,6 +249,20 @@ export const GROWTH: Growth = {
    "cum": 1201,
    "add": 259,
    "del": 120
+  },
+  {
+   "d": "2026-12-03",
+   "n": 1,
+   "cum": 1202,
+   "add": 282,
+   "del": 68
+  },
+  {
+   "d": "2026-12-04",
+   "n": 22,
+   "cum": 1224,
+   "add": 6369,
+   "del": 1938
   }
  ],
  "marks": [
@@ -663,7 +677,14 @@ export const GROWTH: Growth = {
    "title": "Игра: три новых режима для пройденных тем",
    "summary": "У слов положения, времени по часам и пяти мелких тем появились свои игры: «Где находится?», «Который час?» и «Малые правила».",
    "items": 4,
-   "cum": 1201
+   "cum": 1202
+  },
+  {
+   "d": "2026-12-04",
+   "title": "Автопроверки кода: границы слоёв, лишнее, опечатки, секреты",
+   "summary": "В проверки платформы добавили инструменты, которые следят за порядком в коде: сайт и сервер не путаются, лишнего нет, секреты не попадают в репозиторий.",
+   "items": 4,
+   "cum": 1224
   }
  ]
 }
