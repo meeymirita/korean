@@ -18,6 +18,7 @@
     "deps": "depcruise frontend/src backend/src -c .dependency-cruiser.cjs",
     "knip": "knip",
     "spell": "cspell --no-progress --no-summary \"docs/**/*.md\" README.md CLAUDE.md \"frontend/src/**/*.{ts,vue}\" \"backend/src/**/*.ts\" \"scripts/**/*.mjs\" \"tests/**/*.mjs\"",
+    "check": "npm run deps && npm run knip && npm run spell && npm run lint && npm run type-check",
     "sync": "node scripts/sync.mjs",
     "sync:check": "node scripts/sync.mjs --check",
     "growth": "node scripts/build-commit-graph.mjs",
