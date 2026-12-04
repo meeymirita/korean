@@ -51,6 +51,11 @@ describe('/api/v1 и открытая документация', () => {
     expect(r.headers['content-security-policy']).toContain('cdn.jsdelivr.net')
   })
 
+  it('HEAD тоже отвечает, а POST нет', async () => {
+    expect((await request(app.getHttpServer()).head('/api/v1/docs')).status).toBe(200)
+    expect((await request(app.getHttpServer()).post('/api/v1/docs')).status).toBe(404)
+  })
+
   it('в описании только маршруты с @Public() под /api/v1, без маршрутов владельца', async () => {
     const r = await request(app.getHttpServer()).get('/api/v1/openapi.json')
     expect(r.status).toBe(200)
