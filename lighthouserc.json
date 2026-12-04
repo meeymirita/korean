@@ -1,10 +1,13 @@
 {
   "ci": {
     "collect": {
-      "startServerCommand": "node frontend/.output/server/index.mjs",
-      "startServerReadyPattern": "Listening",
-      "startServerReadyTimeout": 60000,
-      "url": ["http://localhost:3000/", "http://localhost:3000/about", "http://localhost:3000/history"],
+      "url": [
+        "https://korean.meeymirita.ru/",
+        "https://korean.meeymirita.ru/about",
+        "https://korean.meeymirita.ru/history",
+        "https://korean.meeymirita.ru/dict",
+        "https://korean.meeymirita.ru/ru"
+      ],
       "numberOfRuns": 1,
       "settings": { "chromeFlags": "--no-sandbox", "preset": "desktop" }
     },
