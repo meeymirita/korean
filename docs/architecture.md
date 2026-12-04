@@ -36,6 +36,7 @@
 
 Gitleaks ищет ключи и токены во всей истории git (репозиторий открытый). OSV-Scanner сверяет три `package-lock.json` с базой osv.dev;
 шаг информационный (`continue-on-error`), блокирует только `npm audit --audit-level=high` в `ci.yml`. Запуск: push в `main`, pull request, раз в неделю.
+Исключения в `.gitleaks.toml`: два ложных срабатывания (имя ключа `PREFS_KEY` в `manhwa.state.ts`, тест `shortcuts.test.mjs`); новое срабатывание сначала проверь, настоящий секрет перевыпусти.
 Локально: `docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 detect --source /repo --redact` (на этой истории идёт несколько минут).
 
 ## Lighthouse CI (`.github/workflows/lighthouse.yml`, `lighthouserc.json`)
