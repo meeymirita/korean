@@ -2,7 +2,7 @@ import { after, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { close, load } from './_load.mjs'
-import { BASE, OUT, TAGS, inGrammar, TEST_PER_CELL, build, data, levelOf, wordsOf } from '../scripts/build-translation-pool.mjs'
+import { BASE, EXTRA, OUT, TAGS, inGrammar, TEST_PER_CELL, build, data, levelOf, wordsOf } from '../scripts/build-translation-pool.mjs'
 
 after(close)
 
@@ -56,8 +56,25 @@ describe('«Перевод по грамматикам»: пул предлож�
     assert.ok(TEST_PER_CELL === 0 || TEST_PER_CELL >= 5)
   })
 
-  test('базовые темы не становятся главными, если есть другая', async () => {
+  test('написанные отдельно предложения (scripts/translation-sentences.json) все в пуле с заданной грамматикой и верным уровнем', async () => {
+    const extra = JSON.parse(readFileSync(EXTRA, 'utf8'))
+    assert.ok(extra.length > 1000)
     const { sentences } = await data()
+    const byKo = new Map(sentences.map(s => [s.ko, s]))
+    for (const e of extra) {
+      const s = byKo.get(e.ko)
+      assert.ok(s, `нет в пуле: ${e.ko}`)
+      assert.equal(s.g, e.grammar, e.ko)
+      assert.equal(s.l, e.level, `уровень по числу слов: ${e.ko}`)
+      assert.equal(s.ru, e.ru, e.ko)
+    }
+  })
+
+  test('базовые темы не становятся главными, если есть другая', async () => {
+    // написанные отдельно предложения исключены: у них главная грамматика задана автором (в таком предложении может быть и другая тема)
+    const written = new Set(JSON.parse(readFileSync(EXTRA, 'utf8')).map(e => e.ko))
+    const { sentences: all } = await data()
+    const sentences = all.filter(s => !written.has(s.ko))
     const base = sentences.filter(s => !s.t && BASE.includes(s.g))
     assert.ok(base.every(s => s.x.every(x => BASE.includes(x) || TAGS.includes(x))), 'главная базовая, а подмешана небазовая')
     assert.ok(sentences.every(s => !TAGS.includes(s.g) || s.t || s.x.every(x => TAGS.includes(x))), 'метка стала главной, хотя есть настоящая грамматика')

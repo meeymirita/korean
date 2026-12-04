@@ -2,13 +2,15 @@
 // Пишет backend/src/translation-sets/pool.data.ts; руками не править. Запуск: node scripts/build-translation-pool.mjs (его же вызывает `npm run sync`).
 // Уровень по числу корейских слов (через пробел): 1 — до 8, 2 — 9–14, 3 — 15–20, 4 — больше 20.
 // Пустые клетки «грамматика × уровень» заполнены ТЕСТОВЫМИ предложениями (поле `t: 1`): они склеены из настоящих предложений той же грамматики
-// через «, 그리고» и нужны, чтобы проверить страницу. Настоящие предложения Claude присылает через POST /api/materials (поля grammar и level).
+// через «, 그리고» и нужны, чтобы проверить страницу. Настоящие предложения: `translation-sentences.json` (в коде) и те, что Claude присылает через POST /api/materials (поля grammar и level, лежат в базе).
 import { createHash } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { close, load } from '../tests/_load.mjs'
 
 export const OUT = fileURLToPath(new URL('../backend/src/translation-sets/pool.data.ts', import.meta.url))
+/** Настоящие предложения, написанные Claude и проверенные нейросетями (раунд 2026-12-03): `{ grammar, level, ko, ru }`, лежат в коде, а не в базе. */
+export const EXTRA = fileURLToPath(new URL('./translation-sentences.json', import.meta.url))
 
 /** Сколько тестовых предложений держать в каждой клетке уровней 2–4. С 2026-12-03 ноль по слову владельца: только настоящие предложения (тестовые склейки отключены; вернуть 8 и `npm run sync`, если снова нужна проверка страницы). */
 export const TEST_PER_CELL = 0
@@ -123,6 +125,16 @@ export async function data() {
     const w = wordsOf(p.ko)
     const main = pick(ids)
     real.push({ id: idOf(p.ko), ko: p.ko, ru: p.ru, g: main, x: ids.filter(i => i !== main).sort((a, b) => pos(a) - pos(b)), w, l: levelOf(w) })
+  }
+
+  // написанные отдельно: главная грамматика задана, остальные темы ищем разбором (так же попадают в списки тем-меток)
+  const have = new Set(real.map(r => r.ko))
+  for (const e of JSON.parse(readFileSync(EXTRA, 'utf8'))) {
+    if (have.has(e.ko) || !okIds.has(e.grammar)) continue
+    have.add(e.ko)
+    const ids = tagsOf(e.ko)
+    const w = wordsOf(e.ko)
+    real.push({ id: idOf(e.ko), ko: e.ko, ru: e.ru, g: e.grammar, x: ids.filter(i => i !== e.grammar).sort((a, b) => pos(a) - pos(b)), w, l: levelOf(w) })
   }
 
   // тестовые предложения для пустых клеток уровней 2–4
