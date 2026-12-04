@@ -250,12 +250,17 @@ describe('сервер: health и документация API', () => {
     assert.notEqual((await s.call('GET', '/api/docs-json')).status, 200)
   })
 
-  test('/api/v1/docs: страница и описание всех маршрутов, группы по разделу адреса, строгий CSP у остального API', async () => {
+  test('документация: открытая часть без токена, полное описание только владельцу, строгий CSP у остального API', async () => {
     const s = await start()
     const page = await s.call('GET', '/api/v1/docs')
     assert.equal(page.status, 200)
     assert.match(page.headers.get('content-security-policy'), /cdn\.jsdelivr\.net/)
-    const doc = await (await s.call('GET', '/api/v1/openapi.json')).json()
+    const open = await (await s.call('GET', '/api/v1/openapi.json')).json()
+    assert.ok(open.paths['/api/v1/health'] && !open.paths['/api/v1/notes'])
+    assert.equal((await s.call('GET', '/api/v1/docs/full')).status, 200)
+    assert.equal((await s.call('GET', '/api/spec')).status, 401)
+    assert.equal((await s.call('GET', '/api/spec', 'wrong-token')).status, 401)
+    const doc = await (await s.call('GET', '/api/spec', OWNER)).json()
     assert.ok(doc.paths['/api/v1/health'] && doc.paths['/api/v1/notes'])
     assert.deepEqual(doc.paths['/api/v1/health'].get.security, [])
     assert.equal(doc.paths['/api/v1/notes'].get.security, undefined)

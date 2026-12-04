@@ -5,12 +5,12 @@ export interface Growth { generated: string; commits: number; first: { d: string
 
 export const GROWTH: Growth = {
  "generated": "2026-12-04",
- "commits": 1266,
+ "commits": 1269,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 120998,
+ "lines": 121131,
  "days": [
   {
    "d": "2026-10-21",
@@ -259,10 +259,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-04",
-   "n": 45,
-   "cum": 1266,
-   "add": 7303,
-   "del": 2583
+   "n": 48,
+   "cum": 1269,
+   "add": 7495,
+   "del": 2653
   }
  ],
  "marks": [
@@ -684,7 +684,7 @@ export const GROWTH: Growth = {
    "title": "Автопроверки кода: границы слоёв, лишнее, опечатки, секреты",
    "summary": "В проверки платформы добавили инструменты, которые следят за порядком в коде: сайт и сервер не путаются, лишнего нет, секреты не попадают в репозиторий.",
    "items": 5,
-   "cum": 1266
+   "cum": 1269
   }
  ]
 }
