@@ -62,7 +62,7 @@ export function publicOperationIds(app: NestExpressApplication): Set<string> {
 export function setupPublicDocs(app: NestExpressApplication) {
   const config = new DocumentBuilder()
     .setTitle('우리말 API (открытая часть)')
-    .setDescription('Открытые маршруты платформы 우리말: пройденная грамматика, предложения, правила проверки, состояние сервера. Токен не нужен. Адреса с /api/v1 и без версии (/api) одинаковы.')
+    .setDescription('Открытые маршруты платформы 우리말: пройденная грамматика, предложения, правила проверки, состояние сервера.\n\n**Токен не нужен.** Пример: `curl https://korean.meeymirita.ru/api/v1/public/sentences`.\n\nАдреса с `/api/v1` и без версии (`/api`) одинаковы, в ответе есть заголовок `X-API-Version`. Закрытая часть API (прогресс, заметки, картинки) здесь не описана.')
     .setVersion(API_VERSION)
     .addServer('/')
     .build()
