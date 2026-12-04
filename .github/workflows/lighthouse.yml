@@ -1,4 +1,4 @@
-# Lighthouse CI: скорость, доступность и SEO открытых страниц на собранном сайте (без сервера API, поэтому только страницы без данных с сервера).
+# Lighthouse CI: скорость, доступность и SEO открытых страниц боевого сайта (с настоящим сервером, сжатием и данными словаря).
 # Только сведения (предупреждения), сборку не блокирует. Запуск раз в неделю и руками: gh workflow run Lighthouse.
 name: Lighthouse
 
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   lighthouse:
-    name: Lighthouse (Node 26)
+    name: Lighthouse
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -21,13 +21,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Сборка сайта
-        run: |
-          npm --prefix frontend ci
-          npm --prefix frontend run build
 
       - name: Lighthouse CI
         run: npx --yes @lhci/cli@0.16.1 autorun --config=lighthouserc.json
