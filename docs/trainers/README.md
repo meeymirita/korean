@@ -42,7 +42,7 @@
 Свои компоненты вне `TaskSession`: `match`, `typing`, `syllables`, `keyboard`, движок «Хлебушек».
 
 **Что уходит в прогресс** (`stores/progress.ts`): `progress.record({ word, ok, source, mode, detail? })`: очки слова (+1/−1, выучено на 5, `KNOWN_STREAK`), опыт, ответ в историю кабинета и отчёт по режиму (`mode`).
-Гость ничего не сохраняет (`record` и `roundDone` его не пишут).
+Гость ничего не сохраняет (`record` его не пишет).
 
 **Регистрация нового тренажёра** (чтобы он появился): id в `TOOL_IDS` и карточка в `data/games.ts`; компонент в `TOOLS` в `views/GameHomeView.vue`; страница в `data/korean/sections.ts`;
 строка в шторке `data/guide.ts`; запись в `data/history.ts`; тест в `tests/`. Состояние, которое должно пережить обновление, держи в `usePersisted` (sessionStorage) или `?параметре` (`useQueryParam`).
