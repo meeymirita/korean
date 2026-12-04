@@ -5,6 +5,7 @@ import { Owner } from '../auth/auth.js'
 import { DATA_DIR } from '../config.js'
 import { YaDiskService } from '../yadisk/yadisk.service.js'
 import { BackupArchiveService, STEPS } from './backup-archive.service.js'
+import { ApiOperation } from '@nestjs/swagger'
 
 /** GET /api/backup/status: итог последнего запуска scripts/backup.sh (он пишет DATA/backup-status.json). Только владельцу: кабинет показывает, свежая ли копия. */
 @Owner()
@@ -16,6 +17,7 @@ export class BackupStatusController {
   ) {}
 
   /** POST /api/backup/run: собрать полный архив, зашифровать и отправить на почту; идёт в фоне, ход виден в status. */
+  @ApiOperation({ summary: 'Собрать архив и отправить на почту (в фоне)' })
   @Post('run')
   @HttpCode(202)
   async run() {
@@ -25,6 +27,7 @@ export class BackupStatusController {
   }
 
   /** POST /api/backup/test: короткая проверка почты (письмо), без архива. */
+  @ApiOperation({ summary: 'Проверка почты для копий' })
   @Post('test')
   @HttpCode(200)
   test() {
@@ -32,6 +35,7 @@ export class BackupStatusController {
   }
 
   /** POST /api/backup/media-sync: залить на Диск все картинки и файлы, которых там ещё нет (первый перенос). */
+  @ApiOperation({ summary: 'Залить на Диск недостающие картинки и файлы' })
   @Post('media-sync')
   @HttpCode(200)
   async mediaSync() {
@@ -39,6 +43,7 @@ export class BackupStatusController {
     return { ok: true, ...(await this.disk.syncMedia()) }
   }
 
+  @ApiOperation({ summary: 'Состояние копий' })
   @Get('status')
   async status() {
     return { ...this.script(), archive: { steps: STEPS, job: this.archive.job, last: this.archive.last(), targets: await this.archive.targets(), problems: await this.archive.problems() } }

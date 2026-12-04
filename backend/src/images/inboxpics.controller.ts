@@ -5,6 +5,7 @@ import { memoryStorage } from 'multer'
 import { InboxRead, InboxWrite, Owner } from '../auth/auth.js'
 import { MAX_IMAGE } from '../config.js'
 import { ImagesService } from './images.service.js'
+import { ApiOperation } from '@nestjs/swagger'
 
 /**
  * /api/inbox-pics: картинки во «Входящих» → «Грамматика» (фото страниц, заметки, объяснения) с описанием и статусом new / added.
@@ -15,6 +16,7 @@ import { ImagesService } from './images.service.js'
 export class InboxPicsController {
   constructor(private readonly images: ImagesService) {}
 
+  @ApiOperation({ summary: 'Картинки из тетрадей (Входящие)' })
   @Get()
   @Owner()
   @InboxRead()
@@ -23,6 +25,7 @@ export class InboxPicsController {
   }
 
   /** Загрузка: multipart/form-data, поле file и необязательные description (до 1000 знаков) и status (new по умолчанию | added). */
+  @ApiOperation({ summary: 'Загрузить картинку во Входящие' })
   @Post()
   @Owner()
   @InboxWrite()
@@ -31,6 +34,7 @@ export class InboxPicsController {
     return this.images.add(file, '', body?.description, 'grammar', undefined, body?.status)
   }
 
+  @ApiOperation({ summary: 'Файл картинки' })
   @Get(':id/file')
   @Owner()
   @InboxRead()
@@ -41,6 +45,7 @@ export class InboxPicsController {
     return new StreamableFile(createReadStream(f.path), { type: f.mime })
   }
 
+  @ApiOperation({ summary: 'Миниатюра картинки' })
   @Get(':id/thumb')
   @Owner()
   @InboxRead()
@@ -52,6 +57,7 @@ export class InboxPicsController {
   }
 
   /** Описание и/или статус: `{ description?, status?: 'new' | 'added' }`. */
+  @ApiOperation({ summary: 'Описание и статус картинки' })
   @Patch(':id')
   @Owner()
   async update(@Param('id') id: string, @Body() body: { description?: unknown; status?: unknown }) {
@@ -59,6 +65,7 @@ export class InboxPicsController {
     return this.images.update(id, { description: body?.description, status: body?.status })
   }
 
+  @ApiOperation({ summary: 'Удалить картинку' })
   @Delete(':id')
   @Owner()
   async remove(@Param('id') id: string) {

@@ -7,6 +7,7 @@ import { Owner } from '../auth/auth.js'
 import { ConfirmService } from '../auth/confirm.service.js'
 import { MAX_IMAGE } from '../config.js'
 import { ImagesService } from './images.service.js'
+import { ApiOperation } from '@nestjs/swagger'
 
 /** /api/images: картинки только для владельца. Файлы отдаются по токену (сайт запрашивает их с заголовком и показывает через blob). */
 @Owner()
@@ -14,6 +15,7 @@ import { ImagesService } from './images.service.js'
 export class ImagesController {
   constructor(private readonly images: ImagesService, private readonly confirm: ConfirmService) {}
 
+  @ApiOperation({ summary: 'Список картинок' })
   @Get()
   /** ?kind=gallery (по умолчанию) | note | cover */
   list(@Query('kind') kind?: string) {
@@ -21,6 +23,7 @@ export class ImagesController {
   }
 
   /** Загрузка: multipart/form-data, поле file (до 50 МБ) и необязательные поля caption, description и kind (gallery / note / cover). */
+  @ApiOperation({ summary: 'Загрузить картинку (multipart, поле file)' })
   @Post()
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: MAX_IMAGE, files: 1, fields: 5, fieldSize: 4096, parts: 7, headerPairs: 30 } }))
   add(@UploadedFile() file: Express.Multer.File | undefined, @Body() body: { caption?: unknown; description?: unknown; kind?: unknown; tags?: unknown }) {
@@ -28,11 +31,13 @@ export class ImagesController {
   }
 
   /** Корзина «Картинок» (30 дней). */
+  @ApiOperation({ summary: 'Корзина картинок' })
   @Get('trash')
   trash() {
     return this.images.trash()
   }
 
+  @ApiOperation({ summary: 'Файл картинки' })
   @Get(':id/file')
   @Header('Cache-Control', 'private, max-age=3600')
   @Header('X-Content-Type-Options', 'nosniff')
@@ -41,6 +46,7 @@ export class ImagesController {
     return new StreamableFile(createReadStream(f.path), { type: f.mime })
   }
 
+  @ApiOperation({ summary: 'Миниатюра картинки' })
   @Get(':id/thumb')
   @Header('Cache-Control', 'private, max-age=3600')
   @Header('X-Content-Type-Options', 'nosniff')
@@ -49,17 +55,20 @@ export class ImagesController {
     return new StreamableFile(createReadStream(f.path), { type: f.mime })
   }
 
+  @ApiOperation({ summary: 'Изменить подпись, описание и назначение' })
   @Patch(':id')
   update(@Param('id') id: string, @Body() body: { caption?: unknown; description?: unknown; tags?: unknown }) {
     return this.images.update(id, body)
   }
 
   /** Картинка «Картинок» уходит в корзину (файлы остаются); вложение заметки и обложка стираются сразу. */
+  @ApiOperation({ summary: 'Убрать картинку в корзину' })
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.images.remove(id)
   }
 
+  @ApiOperation({ summary: 'Вернуть картинку из корзины' })
   @Post(':id/restore')
   @HttpCode(200)
   restore(@Param('id') id: string) {
@@ -67,6 +76,7 @@ export class ImagesController {
   }
 
   /** Удалить из корзины насовсем (стираются файлы и копия на Диске): только с повторным токеном (X-Confirm-Token). */
+  @ApiOperation({ summary: 'Удалить картинку насовсем (нужен X-Confirm-Token)' })
   @Delete(':id/permanent')
   async purge(@Req() req: Request, @Param('id') id: string) {
     await this.confirm.require(req)
