@@ -5,7 +5,6 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common'
 import { Redis } from 'ioredis'
 import type { NextFunction, Request, Response } from 'express'
-import { SWAGGER } from './config.js'
 import { logWarn } from './log.js'
 
 const num = (name: string, fallback: number) => {
@@ -248,11 +247,8 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
   res.setHeader('Referrer-Policy', 'no-referrer')
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
-  // страница Swagger (только при SWAGGER=1) грузит свои скрипты, стили и картинки
-  const docs = SWAGGER && req.path.startsWith('/api/docs')
-  res.setHeader('Content-Security-Policy', docs
-    ? "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
-    : "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+  // страница документации (api-docs.ts) ставит свою политику сама, остальной API строгая
+  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=()')
   res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
   if (!res.getHeader('Cache-Control')) res.setHeader('Cache-Control', 'no-store')

@@ -7,9 +7,8 @@ import 'reflect-metadata'
 import { NestFactory } from '@nestjs/core'
 import { NestExpressApplication } from '@nestjs/platform-express'
 import { AppModule } from './app.module.js'
-import { DATA_DIR, MAX_JSON, PORT, SWAGGER, TOKEN } from './config.js'
+import { DATA_DIR, MAX_JSON, PORT, TOKEN } from './config.js'
 import { RateLimiter, requestTimeout, securityHeaders } from './security.js'
-import { DOCS_PATH, setupSwagger } from './swagger.js'
 import { MetricsService } from './metrics.service.js'
 import { checkEnv } from './env-check.js'
 import { apiVersion } from './api-version.js'
@@ -37,7 +36,6 @@ async function bootstrap() {
   app.setGlobalPrefix('api')
   app.enableShutdownHooks()
   setupPublicDocs(app)
-  if (SWAGGER) setupSwagger(app)
   const server = await app.listen(PORT, process.env.HOST || '127.0.0.1')
   // медленные и зависшие соединения закрываются (защита от «медленных» атак)
   server.headersTimeout = 15_000
@@ -47,6 +45,6 @@ async function bootstrap() {
   server.maxHeadersCount = 60
   server.maxRequestsPerSocket = 200
   console.log(`Сервер: http://127.0.0.1:${PORT}/api, данные в ${DATA_DIR}`)
-  if (SWAGGER) console.warn(`Swagger открыт без токена: http://127.0.0.1:${PORT}/${DOCS_PATH} (на боевом сервере SWAGGER не включать)`)
+  console.log(`Документация API: http://127.0.0.1:${PORT}/api/v1/docs`)
 }
 void bootstrap()

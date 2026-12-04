@@ -127,17 +127,7 @@ BLOCKS
 caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
 ```
 В старом Caddy (до 2.8) директива называется `basicauth` вместо `basic_auth`. У Grafana свой вход (`admin` и `GRAFANA_PASSWORD` из `.env`). У Meilisearch в боевом режиме нет веб-панели: адрес `/health` показывает состояние, а API требует ключ `MEILI_MASTER_KEY`.
-**Swagger** (`https://swagger.korean.meeymirita.ru/api/docs`): нужна A-запись `swagger.korean` в DNS, строка `SWAGGER=1` в `.env` (`docker compose up -d backend`) и блок в Caddy. Страница документации отдаётся без токена, поэтому её закрываем паролем Caddy, а остальной API на этом адресе остаётся под обычным токеном (кнопка «Try it out» работает с вашим токеном):
-```
-swagger.korean.meeymirita.ru {
-	@docs path /api/docs*
-	basicauth @docs {
-		korean ТУТ_ХЭШ_ПАРОЛЯ
-	}
-	reverse_proxy 127.0.0.1:3001
-}
-```
-Хэш тот же, что в блоках Prometheus и поиска (строка после `korean ` в `/etc/caddy/Caddyfile`). Без `SWAGGER=1` страницы нет, ссылка отдаст 404.
+**Документация API** теперь на самом сайте: `https://korean.meeymirita.ru/api/v1/docs` (Scalar, открыта всем, закрытые маршруты просят токен; `docs/server.md`). Отдельный поддомен `swagger.korean.meeymirita.ru` больше не нужен: уберите блок `swagger.korean.meeymirita.ru { … }` из Caddy (`/etc/caddy/Caddyfile`, затем `caddy validate` и `systemctl reload caddy`), A-запись `swagger.korean` в DNS и строку `SWAGGER=1` из `.env`, если она есть (переменная больше ничего не делает).
 PostgreSQL и Redis наружу не открываем никогда: их смотрят через SSH-туннель.
 
 **Память и версии образов (2026-11-10).** У `meilisearch`, `prometheus` и `grafana` стоит потолок памяти (`mem_limit`: 1 ГБ, 512 МБ, 512 МБ; меняется в `.env`: `MEILI_MEM_LIMIT`, `PROMETHEUS_MEM_LIMIT`, `GRAFANA_MEM_LIMIT`). В `.env.example` образы закреплены до младшей версии: `postgres:17.11-alpine`, `redis:7.4.12-alpine`, `getmeili/meilisearch:v1.12.8`, `caddy:2.11.9-alpine`. Боевой сервер берёт версии из своего `.env`: чтобы закрепить их там, владелец правит `.env` и делает `docker compose up -d`.

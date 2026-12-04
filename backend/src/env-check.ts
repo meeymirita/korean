@@ -11,7 +11,7 @@ export type EnvKind = 'string' | 'secret' | 'flag' | 'int' | 'num' | 'port' | 'u
 /** Имя → вид значения. Пустое значение считается «не задано» и не проверяется. */
 export const ENV_VARS: Record<string, EnvKind> = {
   // сервер
-  PORT: 'port', HOST: 'string', DATA_DIR: 'path', PROGRESS_TOKEN: 'secret', SWAGGER: 'flag', TRUST_PROXY: 'string',
+  PORT: 'port', HOST: 'string', DATA_DIR: 'path', PROGRESS_TOKEN: 'secret', TRUST_PROXY: 'string',
   NODE_ENV: 'string', VITEST: 'string', TZ: 'string', OWNER_SESSION_HOURS: 'num', DISABLE_2FA: 'flag', SITE_URL: 'url',
   RATE_LIMIT_PER_MIN: 'int', RATE_HEAVY_PER_MIN: 'int', RATE_DICT_PER_MIN: 'int', RATE_INTERNAL_FACTOR: 'int', RATE_BULK_PER_HOUR: 'int', RATE_BAD_LIMIT: 'int', RATE_LOCK_MIN: 'int',
   // база и поиск
