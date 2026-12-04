@@ -252,3 +252,20 @@
 - **Скорость главной** (LCP на боевом сайте был 4,8 с, после правки картинки 2,2 с, общий балл скорости 0,69–0,76 колеблется от замера к замеру; 2026-12-04): остаток даёт тяжёлый CSS первой страницы (`entry.css`, 125 КБ, разрезать по страницам) и сторонние куки Яндекс.Метрики (best-practices 0,73 на всех страницах); Метрика остаётся решением владельца.
 - **Уязвимости OSV во фронте** (9 средних в боевых зависимостях, `@nuxt/nitro-server` и цепочки `minimatch`, `glob`, `terser`): исправлений выше по цепочке пока нет, смотреть на Dependabot раз в неделю.
 - **Lighthouse для закрытых страниц** не нужен (нужен токен), для открытых замер идёт по боевому сайту.
+
+---
+
+## 12. Следующее дело: вся документация API в Scalar, Swagger удалить (решение владельца 2026-12-04, не начато)
+
+Владельцу нравится вид `https://korean.meeymirita.ru/api/v1/docs` (Scalar). Нужно: показать на этой странице **все** маршруты API, а старый Swagger убрать.
+Решение по доступу: **полная документация видна всем посетителям** (ответ владельца на вопрос; закрытые маршруты, их адреса и параметры станут публичными, токен по-прежнему нужен, чтобы их вызвать).
+Предупреди владельца при выполнении одной строкой: список закрытых и админских адресов будет виден всем.
+
+**Что сделать** (по одному коммиту):
+1. `backend/src/api-docs.ts`: убрать `publicOnly` и `publicOperationIds` из выдачи, отдавать весь документ (`SwaggerModule.createDocument`), адреса переписать на `/api/v1/...`; группы по разделу адреса (`/api/notes/...` → `notes`, как было в `swagger.ts`); у маршрутов с `@Public()` поставить `security: []`, у остальных остаётся `bearer` (`addBearerAuth` и `addSecurityRequirements('bearer')` из `swagger.ts`); в Scalar `preferredSecurityScheme: 'bearer'`, чтобы владелец вставил токен и пробовал запросы. Обновить описание страницы (сейчас сказано «закрытая часть здесь не описана»). Тесты `backend/test/api-docs.spec.ts` и `api-version.spec.ts` переписать: в описании есть и открытые, и закрытые маршруты, у открытых `security: []`.
+2. Удалить Swagger: `backend/src/swagger.ts`, вызов `setupSwagger` и `SWAGGER` в `backend/src/main.ts`, `config.ts`, `security.ts` (ветка CSP для `/api/docs` и переменная `SWAGGER`), `env-check.ts` (проверка, что `SWAGGER` не включён на боевом сервере), `.env.example`, `docker-compose.yml`, `tests/server.test.mjs` (проверки Swagger), `frontend/src/data/korean/services.ts` (ссылка на Swagger, если есть), `docs/server.md`, `docs/docker.md`, `CLAUDE.md` (строка «Swagger: `SWAGGER=1`...»). Пакет `@nestjs/swagger` остаётся: на нём собирается описание.
+3. Описания маршрутов: у закрытых контроллеров нет `@ApiOperation` и схем, Scalar покажет только адреса и методы. Добавить `@ApiOperation({ summary })` хотя бы к самым используемым (`progress`, `ops`, `new-words`, `materials`, `learning`, `notes`, `images`), по образцу `backend/src/public/study.controller.ts`.
+4. Проверить: `cd backend && npx vitest run test/api-docs.spec.ts test/api-version.spec.ts`, `npm --prefix backend run build`, затем локально страницу в Chrome (временный spec с `app.listen`, как делали 2026-12-04, потом удалить), `npm run check`, обновить `docs/architecture.md` и `docs/server.md`, запись в `HISTORY`, `npm run growth`.
+5. Запись в «Что осталось» в `docs/architecture.md` убрать, раздел 12 здесь удалить.
+
+Файлы, где сейчас встречается Swagger: `docs/server.md`, `docker-compose.yml`, `.env.example`, `CLAUDE.md`, `docs/docker.md`, `backend/package.json`, `backend/src/{health.controller,swagger,security,env-check,config,main,api-docs}.ts`, `backend/src/public/study.controller.ts`, `frontend/src/data/korean/services.ts`, `tests/server.test.mjs`.
