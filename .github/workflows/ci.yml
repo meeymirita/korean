@@ -108,6 +108,9 @@ jobs:
           npm run deps
           npm run knip
 
+      - name: Опечатки в коде и документации (cspell)
+        run: npm run spell
+
       - name: Типы сайта
         run: npm --prefix frontend run type-check
 

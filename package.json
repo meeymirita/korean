@@ -17,6 +17,7 @@
     "test": "npm --prefix backend run build && npm run test:nest && npm run test:nuxt && node --test \"tests/*.test.mjs\"",
     "deps": "depcruise frontend/src backend/src -c .dependency-cruiser.cjs",
     "knip": "knip",
+    "spell": "cspell --no-progress --no-summary \"docs/**/*.md\" README.md CLAUDE.md \"frontend/src/**/*.{ts,vue}\" \"backend/src/**/*.ts\" \"scripts/**/*.mjs\" \"tests/**/*.mjs\"",
     "sync": "node scripts/sync.mjs",
     "sync:check": "node scripts/sync.mjs --check",
     "growth": "node scripts/build-commit-graph.mjs",
@@ -25,6 +26,7 @@
     "test:nuxt": "npm --prefix frontend test"
   },
   "devDependencies": {
+    "@cspell/dict-ru_ru": "^2.3.4",
     "@types/node": "^26.6.6",
     "cspell": "^10.7.0",
     "dependency-cruiser": "^18.9.0",
