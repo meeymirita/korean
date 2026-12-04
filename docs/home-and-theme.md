@@ -63,3 +63,5 @@
 `lib/siteImagesDom.ts` следит за `<img>`, `data-si-skip` исключает картинку. Хранилище `stores/siteImages.ts` (кэш в `localStorage['site_images_cache']`), сервер `backend/src/siteimg/`, файлы в `data/site` и входят в копии. Новая картинка в `assets` редактируема сама; фоны из CSS `url()` нет.
 
 **Скриншот за замком (2026-11-29).** У слайда «О платформе» может быть `hideShot: true` (`data/about.ts`, только у `private`): пока нет входа по токену, вместо скриншота показывается замок «Откроется после входа по токену» (`.shot-lock` в `AboutView.vue`), вошедший владелец видит скриншот. Так сейчас у слайда «Грамматика». Тест `tests/about.test.mjs`.
+
+**Главная картинка главной (2026-12-04):** `img.yuna` в `HomeLightView.vue` это LCP страницы. У неё `fetchpriority="high"`, `width`/`height` и `srcset`: `yuna-720.webp` (139 КБ) для обычных экранов и `yuna.webp` (475 КБ, 1372 px) для 2x. Узкую версию делает `sharp` из широкой (`resize width 720, quality 84`); нарисовал владелец, исходник не менять без него. При замене картинки в режиме редактирования `lib/siteImagesDom.ts` снимает `srcset` (`syncSrcset`), иначе замена не видна.

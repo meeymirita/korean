@@ -9,6 +9,23 @@ import { useSiteImagesStore } from '@/stores/siteImages'
  * а если владелец картинку заменил или подвинул, показывает новую (`data-si-orig` помнит исходный адрес).
  * Картинки со своим слоем (`data-si-own`, фон блоков главной) рисуются сами и сюда не подменяются.
  */
+/**
+ * У картинки с `srcset` (главная картинка главной) браузер берёт адрес из `srcset`, а не из `src`: пока картинка заменена владельцем,
+ * `srcset` снимается (и запоминается), когда замену убрали, возвращается.
+ */
+export function syncSrcset(img: Pick<HTMLImageElement, 'getAttribute' | 'setAttribute' | 'removeAttribute' | 'dataset'>, overridden: boolean) {
+  if (overridden) {
+    const set = img.getAttribute('srcset')
+    if (set) {
+      img.dataset.siSrcset = set
+      img.removeAttribute('srcset')
+    }
+  } else if (img.dataset.siSrcset) {
+    img.setAttribute('srcset', img.dataset.siSrcset)
+    delete img.dataset.siSrcset
+  }
+}
+
 export function initSiteImages(pinia: Pinia) {
   const store = useSiteImagesStore(pinia)
 
@@ -28,6 +45,7 @@ export function initSiteImages(pinia: Pinia) {
     const o = store.effective(key)
     const want = o?.src ? o.src : (img.dataset.siOrig ?? cur)
     if (cur !== want) img.setAttribute('src', want)
+    syncSrcset(img, !!o?.src)
     if (o?.src) img.dataset.siSet = o.src
     else delete img.dataset.siSet
     const place = o ?? { ...NEUTRAL }
