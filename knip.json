@@ -15,8 +15,7 @@
         "vue",
         "nuxt",
         "prisma",
-        "sharp",
-        "cspell"
+        "sharp"
       ],
       "ignoreBinaries": [
         ".*"

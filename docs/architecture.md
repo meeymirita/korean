@@ -19,14 +19,11 @@
 Порядок слоёв на сайте: `lib`, `data` → `game`, `stores` → `composables` → `components` → `views` → `pages`.
 Тест `tests/deps.test.mjs` запускает проверку, CI тоже (внутри `npm test`).
 
-Известная находка: `multer` импортируется в `backend/src` напрямую, но не объявлен в `backend/package.json`
-(приходит через `@nestjs/platform-express`, версию держит `overrides`).
 
 ## knip (`npm run knip`)
 
 Ищет неиспользуемые файлы и пакеты и пакеты без записи в `package.json`. Настройка в `knip.json` (по рабочим папкам `frontend`, `backend`).
 Неиспользуемые экспорты и типы выключены: их около 260, и часть нужна тестам и автоимпортам Nuxt; включать по одному.
-Известная находка: `perfect-freehand` в `frontend/package.json` нигде не используется (пока в `ignoreDependencies`, удалить по слову владельца).
 Запускается в CI перед типами.
 
 ## cspell (`npm run spell`)
