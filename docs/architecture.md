@@ -34,3 +34,14 @@
 Ищет опечатки в `docs/`, README, CLAUDE.md и коде (русский словарь `@cspell/dict-ru_ru`, корейские знаки и ссылки пропускаются).
 Настройка в `cspell.json`, слова проекта (имена, сокращения, транслит) в `cspell-words.txt`. Список собран из текущего кода, чтобы ловить только **новые** опечатки.
 Слово верное, но подчёркнуто: допиши его в `cspell-words.txt` (по алфавиту). Данные `frontend/src/data/korean/` не проверяются.
+
+## Gitleaks и OSV-Scanner (`.github/workflows/security.yml`)
+
+Gitleaks ищет ключи и токены во всей истории git (репозиторий открытый). OSV-Scanner сверяет три `package-lock.json` с базой osv.dev;
+шаг информационный (`continue-on-error`), блокирует только `npm audit --audit-level=high` в `ci.yml`. Запуск: push в `main`, pull request, раз в неделю.
+Локально: `docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 detect --source /repo --redact` (на этой истории идёт несколько минут).
+
+## Lighthouse CI (`.github/workflows/lighthouse.yml`, `lighthouserc.json`)
+
+Раз в неделю и руками (`gh workflow run Lighthouse`) собирает сайт и меряет `/`, `/about`, `/history` (без сервера API, поэтому `/dict` и `/ru` не входят).
+Пороги только предупреждения. Не проверялось локально (тяжёлая сборка), первый запуск смотри в журнале.
