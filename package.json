@@ -16,6 +16,7 @@
     "server:dev": "npm --prefix backend run dev",
     "test": "npm --prefix backend run build && npm run test:nest && npm run test:nuxt && node --test \"tests/*.test.mjs\"",
     "deps": "depcruise frontend/src backend/src -c .dependency-cruiser.cjs",
+    "knip": "knip",
     "sync": "node scripts/sync.mjs",
     "sync:check": "node scripts/sync.mjs --check",
     "growth": "node scripts/build-commit-graph.mjs",

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/*.mjs",
+        "tests/*.mjs"
+      ],
+      "project": [
+        "scripts/*.mjs",
+        "tests/*.mjs"
+      ],
+      "ignoreDependencies": [
+        "pinia",
+        "vue",
+        "nuxt",
+        "prisma",
+        "sharp",
+        "cspell"
+      ],
+      "ignoreBinaries": [
+        ".*"
+      ]
+    },
+    "frontend": {
+      "entry": [
+        "src/pages/**/*.vue",
+        "src/plugins/*.ts",
+        "src/nitro/**/*.ts",
+        "test/**/*.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,vue}"
+      ],
+      "vitest": false,
+      "ignoreDependencies": [
+        "nitropack",
+        "@nuxt/schema",
+        "@vitejs/plugin-vue",
+        "@vue/tsconfig",
+        "vue-tsc",
+        "perfect-freehand"
+      ]
+    },
+    "backend": {
+      "entry": [
+        "src/main.ts",
+        "test/**/*.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ],
+      "ignoreDependencies": [
+        "multer",
+        "@nestjs/schematics",
+        "@prisma/client"
+      ]
+    }
+  },
+  "rules": {
+    "exports": "off",
+    "types": "off",
+    "nsExports": "off",
+    "nsTypes": "off",
+    "duplicates": "off",
+    "enumMembers": "off"
+  }
+}

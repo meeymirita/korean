@@ -103,6 +103,11 @@ jobs:
       - name: Линтер (ошибки в коде и забытый await)
         run: npm run lint
 
+      - name: Границы слоёв (dependency-cruiser) и лишние файлы и пакеты (knip)
+        run: |
+          npm run deps
+          npm run knip
+
       - name: Типы сайта
         run: npm --prefix frontend run type-check
 
