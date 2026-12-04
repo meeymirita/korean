@@ -48,3 +48,8 @@ Gitleaks ищет ключи и токены во всей истории git (�
 
 Подряд: `deps`, `knip`, `spell`, `lint`, `type-check`. Хуков git нет (решение: ноутбук слабый, одна тяжёлая команда за раз). Тесты отдельно, по файлу.
 Dependabot (`.github/dependabot.yml`) следит за пакетами, Actions и Dockerfile'ами сайта и сервера. Образы Gitleaks и OSV-Scanner в `security.yml` записаны в строках `run:`, его проверка их не видит: версии обновляй руками раз в несколько месяцев.
+
+## Бюджет размера сборки (`scripts/check-build-size.mjs`)
+
+После сборки CI считает сумму JS и CSS в `frontend/.output/public/_nuxt` (на 2026-12-04 было 4,99 МБ) и падает, если она больше лимита из `scripts/build-size-budget.json` (5,5 МБ, запас около 10%).
+Выросло законно: подними лимит в том же коммите и напиши, почему. Картинки в бюджет не входят. Локально: `npm run build`, затем `node scripts/check-build-size.mjs`.

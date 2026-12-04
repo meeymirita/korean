@@ -117,6 +117,9 @@ jobs:
       - name: Сборка сайта
         run: npm --prefix frontend run build
 
+      - name: Размер сборки (бюджет JS и CSS)
+        run: node scripts/check-build-size.mjs
+
       - name: Тесты (собирают сервер и запускают все проверки)
         run: npm test
 
