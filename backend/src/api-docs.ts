@@ -5,8 +5,10 @@
  * политике CSP для этой страницы хватает своего заголовка, остальной API отдаёт строгую.
  */
 import { NestExpressApplication } from '@nestjs/platform-express'
+import { ModulesContainer } from '@nestjs/core'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import type { NextFunction, Request, Response } from 'express'
+import { PUBLIC } from './auth/auth.js'
 import { API_VERSION } from './api-version.js'
 
 const SCALAR_VERSION = '1.86.2'
@@ -29,14 +31,32 @@ const PAGE = `<!doctype html>
 
 const CSP = "default-src 'self'; script-src https://cdn.jsdelivr.net 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.scalar.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
-/** Оставляет в документе открытые маршруты и переписывает адреса на /api/v1. */
-export function publicOnly<T extends { paths: Record<string, unknown> }>(doc: T): T {
-  const paths: Record<string, unknown> = {}
-  for (const [url, item] of Object.entries(doc.paths)) {
-    if (!(url.startsWith('/api/public/') || url === '/api/public' || url === '/api/health')) continue
-    paths[`/api/v${API_VERSION}${url.slice('/api'.length)}`] = item
+type Op = { operationId?: string; tags?: string[] }
+type Doc = { paths: object }
+
+/** Оставляет в документе открытые маршруты (с пометкой @Public) из /api/public и /api/health и переписывает адреса на /api/v1. */
+export function publicOnly<T extends Doc>(doc: T, publicOps: ReadonlySet<string>): T {
+  const paths: Record<string, object> = {}
+  for (const [url, item] of Object.entries(doc.paths as Record<string, object>)) {
+    if (!(url.startsWith('/api/public/') || url === '/api/health')) continue
+    const ops = Object.fromEntries(Object.entries(item).filter(([, op]) => publicOps.has((op as Op).operationId ?? '')))
+    if (Object.keys(ops).length) paths[`/api/v${API_VERSION}${url.slice('/api'.length)}`] = ops
   }
   return { ...doc, paths }
+}
+
+/** operationId (`Контроллер_метод`) всех обработчиков с @Public(): так в описание не попадают маршруты владельца в тех же адресах. */
+export function publicOperationIds(app: NestExpressApplication): Set<string> {
+  const ids = new Set<string>()
+  for (const mod of app.get(ModulesContainer).values()) for (const w of mod.controllers.values()) {
+    const proto = w.metatype?.prototype as Record<string, unknown> | undefined
+    if (!proto || !w.metatype) continue
+    for (const key of Object.getOwnPropertyNames(proto)) {
+      const fn = proto[key]
+      if (key !== 'constructor' && typeof fn === 'function' && Reflect.getMetadata(PUBLIC, fn)) ids.add(`${w.metatype.name}_${key}`)
+    }
+  }
+  return ids
 }
 
 export function setupPublicDocs(app: NestExpressApplication) {
@@ -46,10 +66,10 @@ export function setupPublicDocs(app: NestExpressApplication) {
     .setVersion(API_VERSION)
     .addServer('/')
     .build()
-  const doc = publicOnly(SwaggerModule.createDocument(app, config))
+  const doc = publicOnly(SwaggerModule.createDocument(app, config), publicOperationIds(app))
   for (const [url, item] of Object.entries(doc.paths)) {
     const tag = url.split('/')[4] || 'api'
-    for (const op of Object.values(item as object)) if (op && typeof op === 'object' && 'responses' in op) (op as { tags: string[] }).tags = [tag]
+    for (const op of Object.values(item as object)) if (op && typeof op === 'object' && 'responses' in op) (op as Op).tags = [tag]
   }
   app.use(`/${PUBLIC_SPEC_PATH}`, (req: Request, res: Response, next: NextFunction) => {
     if (req.method !== 'GET' || req.path !== '/') return next()

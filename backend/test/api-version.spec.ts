@@ -37,8 +37,13 @@ describe('версии API', () => {
     expect(res.setHeader).not.toHaveBeenCalled()
   })
 
-  it('в открытое описание попадают только /api/public и /api/health под /api/v1', () => {
-    const doc = publicOnly({ paths: { '/api/public/rules': { get: {} }, '/api/health': { get: {} }, '/api/notes': { get: {} }, '/api/publication': { get: {} } } })
+  it('в открытое описание попадают только открытые операции /api/public и /api/health под /api/v1', () => {
+    const doc = publicOnly({ paths: {
+      '/api/public/rules': { get: { operationId: 'P_rules' } },
+      '/api/public/settings': { get: { operationId: 'P_settings' } },
+      '/api/health': { get: { operationId: 'H_health' } },
+      '/api/notes': { get: { operationId: 'N_list' } },
+    } }, new Set(['P_rules', 'H_health', 'N_list']))
     expect(Object.keys(doc.paths).sort()).toEqual(['/api/v1/health', '/api/v1/public/rules'])
   })
 })

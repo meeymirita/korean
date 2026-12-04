@@ -5,11 +5,13 @@ import type { NestExpressApplication } from '@nestjs/platform-express'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { apiVersion } from '../src/api-version'
+import { Owner, Public } from '../src/auth/auth'
 import { setupPublicDocs } from '../src/api-docs'
 
 @Controller('public')
 class PubStub {
-  @Get('rules') rules() { return { ok: true } }
+  @Public() @Get('rules') rules() { return { ok: true } }
+  @Owner() @Get('settings') settings() { return { secret: true } }
 }
 @Controller('notes')
 class PrivStub {
@@ -17,7 +19,7 @@ class PrivStub {
 }
 @Controller('health')
 class HealthStub {
-  @Get() health() { return { ok: true } }
+  @Public() @Get() health() { return { ok: true } }
 }
 @Module({ controllers: [PubStub, PrivStub, HealthStub] })
 class StubModule {}
@@ -49,7 +51,7 @@ describe('/api/v1 и открытая документация', () => {
     expect(r.headers['content-security-policy']).toContain('cdn.jsdelivr.net')
   })
 
-  it('в описании только открытые маршруты под /api/v1', async () => {
+  it('в описании только маршруты с @Public() под /api/v1, без маршрутов владельца', async () => {
     const r = await request(app.getHttpServer()).get('/api/v1/openapi.json')
     expect(r.status).toBe(200)
     expect(Object.keys(r.body.paths).sort()).toEqual(['/api/v1/health', '/api/v1/public/rules'])
