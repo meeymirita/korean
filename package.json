@@ -15,6 +15,7 @@
     "server:build": "npm --prefix backend run build",
     "server:dev": "npm --prefix backend run dev",
     "test": "npm --prefix backend run build && npm run test:nest && npm run test:nuxt && node --test \"tests/*.test.mjs\"",
+    "deps": "depcruise frontend/src backend/src -c .dependency-cruiser.cjs",
     "sync": "node scripts/sync.mjs",
     "sync:check": "node scripts/sync.mjs --check",
     "growth": "node scripts/build-commit-graph.mjs",
@@ -24,6 +25,9 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "cspell": "^10.7.0",
+    "dependency-cruiser": "^18.9.0",
+    "knip": "^6.51.0",
     "oxlint": "^1.93.0",
     "oxlint-tsgolint": "^7.0.2006",
     "typescript": "~6.0.0",
