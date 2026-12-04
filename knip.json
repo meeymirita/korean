@@ -38,8 +38,7 @@
         "@nuxt/schema",
         "@vitejs/plugin-vue",
         "@vue/tsconfig",
-        "vue-tsc",
-        "perfect-freehand"
+        "vue-tsc"
       ]
     },
     "backend": {
@@ -51,7 +50,6 @@
         "src/**/*.ts"
       ],
       "ignoreDependencies": [
-        "multer",
         "@nestjs/schematics",
         "@prisma/client"
       ]
