@@ -72,12 +72,12 @@ export function setupPublicDocs(app: NestExpressApplication) {
     for (const op of Object.values(item as object)) if (op && typeof op === 'object' && 'responses' in op) (op as Op).tags = [tag]
   }
   app.use(`/${PUBLIC_SPEC_PATH}`, (req: Request, res: Response, next: NextFunction) => {
-    if (req.method !== 'GET' || req.path !== '/') return next()
+    if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path !== '/') return next()
     res.setHeader('Cache-Control', 'public, max-age=300')
     res.json(doc)
   })
   app.use(`/${PUBLIC_DOCS_PATH}`, (req: Request, res: Response, next: NextFunction) => {
-    if (req.method !== 'GET' || req.path !== '/') return next()
+    if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path !== '/') return next()
     res.setHeader('Content-Security-Policy', CSP)
     res.setHeader('Cache-Control', 'public, max-age=300')
     res.type('html').send(PAGE)
