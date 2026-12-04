@@ -33,6 +33,7 @@ const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behav
         우리말 это личный учебник корейского: словарь, грамматика, справочник, тренажёры и игра «Хлебушек», заметки и календарь занятий, музыка для учёбы.
         Ниже каждая страница платформы с живым скриншотом и описанием, а в конце все игры.
       </p>
+      <p class="api-note">Часть данных открыта всем: <a href="/api/v1/docs">описание открытого API</a> (грамматика, предложения, правила), без токена.</p>
       <div class="facts">
         <span><b>{{ ABOUT_SLIDES.length }}</b> страниц в обзоре</span>
         <span><b>{{ PAGES.length }}</b> разделов</span>
@@ -82,6 +83,8 @@ const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behav
 </template>
 
 <style scoped>
+.api-note { margin: 8px 0 0; font-size: 14px; opacity: 0.8; }
+.api-note a { color: inherit; text-decoration: underline; }
 .about { width: 100%; max-width: 1220px; margin: 0 auto; display: flex; flex-direction: column; gap: clamp(48px, 8vh, 104px); padding: clamp(32px, 6vw, 80px) 0 24px; }
 :where(.about) button { font: inherit; cursor: pointer; border: 0; color: inherit; background: none; text-align: left; }
 

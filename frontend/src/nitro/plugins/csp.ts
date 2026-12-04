@@ -34,7 +34,7 @@ export function cspPolicy(hashes: string[]): string {
     "font-src 'self' data:",
     "connect-src 'self' https://api.openai.com https://mc.yandex.ru https://mc.yandex.com wss://mc.yandex.ru",
     "worker-src 'self' blob:",
-    "frame-src 'self' blob: https://www.youtube-nocookie.com https://mc.yandex.ru https://yandexmetrica.com",
+    "frame-src 'self' blob: https://www.youtube-nocookie.com https://mc.yandex.ru https://mc.yandex.com https://yandexmetrica.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

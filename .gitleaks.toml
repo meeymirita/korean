@@ -1,0 +1,11 @@
+# Настройки Gitleaks: стандартные правила плюс исключения для двух ложных срабатываний (проверено 2026-12-04).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "имя ключа localStorage PREFS_KEY, не секрет"
+paths = ['''backend/src/manhwa/manhwa\.state\.ts''']
+
+[[allowlists]]
+description = "тест сочетаний клавиш (KeyT и т.п.), не секрет"
+paths = ['''tests/shortcuts\.test\.mjs''']

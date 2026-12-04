@@ -57,6 +57,8 @@ npm run dev            # сайт на http://localhost:3000, /api прокси�
 
 `npm test` собирает сервер и запускает все проверки (более 1600 тестов: игра, данные, сервер на настоящей PostgreSQL, скрипты выкладки и копий); `npm run type-check`, `npm run build`. Как поднять PostgreSQL, Redis и Meilisearch для тестов: последний раздел `docs/docker.md`.
 
+Перед пушем удобно одной командой `npm run check`: границы слоёв (`deps`), лишние файлы и пакеты (`knip`), опечатки (`spell`), линтер и типы. В CI дополнительно идут поиск секретов (Gitleaks), сверка с базой уязвимостей (OSV-Scanner), бюджет размера сборки и раз в неделю замер скорости боевого сайта (Lighthouse). Подробности: [`docs/architecture.md`](docs/architecture.md).
+
 На каждый пуш в `main` GitHub запускает те же проверки и сборку образов, а при зелёном результате сам выкладывает сайт на сервер: `scripts/deploy.sh` делает копию базы, собирает образы, перезапускает службы и сам откатывается, если сайт не ответил. Вручную на сервере: `cd /var/sites/korean && bash scripts/deploy.sh`.
 
 ## Устройство репозитория
@@ -80,6 +82,7 @@ docs/       документация по темам
 | [`docs/disk-and-telegram.md`](docs/disk-and-telegram.md) | Яндекс.Диск (копии, картинки, видео), вход на неделю |
 | [`docs/telegram.md`](docs/telegram.md) | уведомления в Telegram: группа с темами, баннеры, оформление, вкладка в кабинете |
 | [`docs/server.md`](docs/server.md) | сервер: модули, таблицы, API, защита, двухфакторный вход |
+| [`docs/architecture.md`](docs/architecture.md) | границы слоёв и проверки кода: dependency-cruiser, knip, cspell, Gitleaks, OSV, Lighthouse |
 | [`docs/data.md`](docs/data.md) | словарь, грамматика, переводы, разбор предложений |
 | [`docs/dict.md`](docs/dict.md) | большой словарь `/dict`: данные krdict, индекс Meilisearch, поиск, страница слова |
 | [`docs/progress.md`](docs/progress.md) | тренажёры, «Сегодня», прогресс, кабинет, заметки, гости |

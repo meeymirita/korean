@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import '@/assets/home/fonts.css'
 import yunaImg from '@/assets/home/yuna.webp'
+import yuna720 from '@/assets/home/yuna-720.webp'
 import HomeGuideDrawer from '@/components/home/HomeGuideDrawer.vue'
 import { D } from '@/data/korean/words'
 import { RULES_COUNT } from '@/data/korean/grammar'
@@ -82,7 +83,8 @@ const wordLink = computed(() => (word.k ? { path: '/korean/words', query: { q: w
         <div class="dots"><span class="on"></span><span></span><span></span><span></span></div>
       </aside>
 
-      <img class="yuna" :src="yunaImg" alt="Юна с котиком у окна с сакурой" draggable="false" />
+      <!-- главная картинка и есть LCP: высокий приоритет и узкая версия для обычных экранов (475 КБ → 139 КБ), широкая для 2x -->
+      <img class="yuna" :src="yunaImg" :srcset="`${yuna720} 720w, ${yunaImg} 1372w`" sizes="(max-width: 1024px) min(80vw, 420px), min(60vw, 100vh, 720px)" width="1372" height="1146" fetchpriority="high" alt="Юна с котиком у окна с сакурой" draggable="false" />
 
       <section class="center">
         <div class="kick-row">
