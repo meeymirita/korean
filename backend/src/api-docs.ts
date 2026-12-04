@@ -23,7 +23,7 @@ const PAGE = `<!doctype html>
 <title>우리말 API</title>
 </head>
 <body>
-<script id="api-reference" data-url="/${PUBLIC_SPEC_PATH}"></script>
+<script id="api-reference" data-url="/${PUBLIC_SPEC_PATH}" data-configuration='{"showDeveloperTools":"never","hideClientButton":true,"agent":{"disabled":true},"telemetry":false,"hideDownloadButton":false}'></script>
 <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@${SCALAR_VERSION}"></script>
 </body>
 </html>
