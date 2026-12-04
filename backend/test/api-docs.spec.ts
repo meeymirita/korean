@@ -48,6 +48,7 @@ describe('/api/v1 и открытая документация', () => {
     const r = await request(app.getHttpServer()).get('/api/v1/docs')
     expect(r.status).toBe(200)
     expect(r.text).toContain('/api/v1/openapi.json')
+    expect(r.text).toContain('preferredSecurityScheme')
     expect(r.headers['content-security-policy']).toContain('cdn.jsdelivr.net')
   })
 
@@ -56,9 +57,14 @@ describe('/api/v1 и открытая документация', () => {
     expect((await request(app.getHttpServer()).post('/api/v1/docs')).status).toBe(404)
   })
 
-  it('в описании только маршруты с @Public() под /api/v1, без маршрутов владельца', async () => {
+  it('в описании все маршруты под /api/v1: у открытых security [], у закрытых нужен bearer', async () => {
     const r = await request(app.getHttpServer()).get('/api/v1/openapi.json')
     expect(r.status).toBe(200)
-    expect(Object.keys(r.body.paths).sort()).toEqual(['/api/v1/health', '/api/v1/public/rules'])
+    expect(Object.keys(r.body.paths).sort()).toEqual(['/api/v1/health', '/api/v1/notes', '/api/v1/public/rules', '/api/v1/public/settings'])
+    expect(r.body.paths['/api/v1/public/rules'].get.security).toEqual([])
+    expect(r.body.paths['/api/v1/health'].get.security).toEqual([])
+    expect(r.body.paths['/api/v1/notes'].get.security).toBeUndefined()
+    expect(r.body.security).toEqual([{ bearer: [] }])
+    expect(r.body.components.securitySchemes.bearer).toMatchObject({ type: 'http', scheme: 'bearer' })
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { apiVersion, stripVersion } from '../src/api-version'
-import { publicOnly } from '../src/api-docs'
+import { versioned } from '../src/api-docs'
 
 describe('версии API', () => {
   it('приставка /v1 снимается, остальное не трогается', () => {
@@ -37,13 +37,21 @@ describe('версии API', () => {
     expect(res.setHeader).not.toHaveBeenCalled()
   })
 
-  it('в открытое описание попадают только открытые операции /api/public и /api/health под /api/v1', () => {
-    const doc = publicOnly({ paths: {
-      '/api/public/rules': { get: { operationId: 'P_rules' } },
-      '/api/public/settings': { get: { operationId: 'P_settings' } },
-      '/api/health': { get: { operationId: 'H_health' } },
-      '/api/notes': { get: { operationId: 'N_list' } },
-    } }, new Set(['P_rules', 'H_health', 'N_list']))
-    expect(Object.keys(doc.paths).sort()).toEqual(['/api/v1/health', '/api/v1/public/rules'])
+  it('в описании все операции под /api/v1, группа по разделу, у открытых security: []', () => {
+    const doc = versioned({ paths: {
+      '/api/public/rules': { get: { operationId: 'P_rules', responses: {} } },
+      '/api/public/settings': { get: { operationId: 'P_settings', responses: {} } },
+      '/api/health': { get: { operationId: 'H_health', responses: {} } },
+      '/api/notes': { parameters: [], get: { operationId: 'N_list', responses: {} } },
+    } }, new Set(['P_rules', 'H_health']))
+    const p = doc.paths as Record<string, Record<string, { tags?: string[]; security?: unknown[] }>>
+    expect(Object.keys(p).sort()).toEqual(['/api/v1/health', '/api/v1/notes', '/api/v1/public/rules', '/api/v1/public/settings'])
+    expect(p['/api/v1/public/rules']!.get!.security).toEqual([])
+    expect(p['/api/v1/health']!.get!.security).toEqual([])
+    expect(p['/api/v1/notes']!.get!.security).toBeUndefined()
+    expect(p['/api/v1/public/settings']!.get!.security).toBeUndefined()
+    expect(p['/api/v1/notes']!.get!.tags).toEqual(['notes'])
+    expect(p['/api/v1/public/rules']!.get!.tags).toEqual(['public'])
+    expect(p['/api/v1/notes']!.parameters).toEqual([])
   })
 })
