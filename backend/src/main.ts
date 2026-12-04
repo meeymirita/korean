@@ -12,7 +12,7 @@ import { RateLimiter, requestTimeout, securityHeaders } from './security.js'
 import { MetricsService } from './metrics.service.js'
 import { checkEnv } from './env-check.js'
 import { apiVersion } from './api-version.js'
-import { setupPublicDocs } from './api-docs.js'
+import { setupApiDocs } from './api-docs.js'
 
 async function bootstrap() {
   if (!TOKEN) {
@@ -35,7 +35,7 @@ async function bootstrap() {
   app.useBodyParser('json', { limit: MAX_JSON, type: ['application/json', 'application/csp-report', 'application/reports+json'] })
   app.setGlobalPrefix('api')
   app.enableShutdownHooks()
-  setupPublicDocs(app)
+  setupApiDocs(app)
   const server = await app.listen(PORT, process.env.HOST || '127.0.0.1')
   // медленные и зависшие соединения закрываются (защита от «медленных» атак)
   server.headersTimeout = 15_000

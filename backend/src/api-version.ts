@@ -8,7 +8,7 @@ import type { NextFunction, Request, Response } from 'express'
 export const API_VERSION = '1'
 const PREFIX = `/api/v${API_VERSION}`
 /** Адреса документации /api/v1: их отдаёт api-docs.ts, снимать приставку с них нельзя. */
-const DOC_PATHS = new Set([`${PREFIX}/docs`, `${PREFIX}/openapi.json`])
+const DOC_PATHS = new Set([`${PREFIX}/docs`, `${PREFIX}/docs/full`, `${PREFIX}/openapi.json`])
 
 /** `/api/v1/x?a=1` → `/api/x?a=1`; адреса без версии и адреса документации возвращаются как есть. */
 export function stripVersion(url: string): string {

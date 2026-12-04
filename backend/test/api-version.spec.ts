@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { apiVersion, stripVersion } from '../src/api-version'
-import { versioned } from '../src/api-docs'
+import { publicSubset, versioned } from '../src/api-docs'
 
 describe('версии API', () => {
   it('приставка /v1 снимается, остальное не трогается', () => {
@@ -16,6 +16,7 @@ describe('версии API', () => {
     expect(stripVersion('/api/v1/docs')).toBe('/api/v1/docs')
     expect(stripVersion('/api/v1/openapi.json')).toBe('/api/v1/openapi.json')
     expect(stripVersion('/api/v1/docs/')).toBe('/api/v1/docs/')
+    expect(stripVersion('/api/v1/docs/full')).toBe('/api/v1/docs/full')
   })
 
   it('middleware переписывает адрес, ставит заголовок и пропускает дальше', () => {
@@ -53,5 +54,18 @@ describe('версии API', () => {
     expect(p['/api/v1/notes']!.get!.tags).toEqual(['notes'])
     expect(p['/api/v1/public/rules']!.get!.tags).toEqual(['public'])
     expect(p['/api/v1/notes']!.parameters).toEqual([])
+  })
+
+  it('открытая часть: только /api/v1/public и /api/v1/health, и только операции с security []', () => {
+    const doc = publicSubset({ paths: {
+      '/api/v1/public/rules': { get: { security: [] }, post: { security: [{ bearer: [] }] } },
+      '/api/v1/public/settings': { get: {} },
+      '/api/v1/health': { get: { security: [] } },
+      '/api/v1/notes': { get: { security: [] } },
+    } })
+    expect(Object.keys(doc.paths).sort()).toEqual(['/api/v1/health', '/api/v1/public/rules'])
+    const p = doc.paths as Record<string, Record<string, { tags?: string[] }>>
+    expect(Object.keys(p['/api/v1/public/rules']!)).toEqual(['get'])
+    expect(p['/api/v1/public/rules']!.get!.tags).toEqual(['rules'])
   })
 })
