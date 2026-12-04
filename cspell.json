@@ -1,0 +1,48 @@
+{
+  "version": "0.2",
+  "language": "en,ru",
+  "dictionaries": [
+    "ru-ru",
+    "softwareTerms",
+    "typescript",
+    "node",
+    "npm",
+    "html",
+    "css",
+    "project"
+  ],
+  "import": [
+    "@cspell/dict-ru_ru/cspell-ext.json"
+  ],
+  "files": [
+    "docs/**/*.md",
+    "README.md",
+    "CLAUDE.md",
+    "frontend/src/**/*.{ts,vue}",
+    "backend/src/**/*.ts",
+    "scripts/**/*.mjs",
+    "tests/**/*.mjs"
+  ],
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/generated/**",
+    "**/dist/**",
+    "frontend/src/data/korean/**",
+    "frontend/src/assets/**",
+    "package-lock.json",
+    "docs/map-notes/**"
+  ],
+  "ignoreRegExpList": [
+    "/[\\u3130-\\u318F\\uAC00-\\uD7AF]+/g",
+    "/https?:\\/\\/\\S+/g",
+    "/`[^`]*`/g"
+  ],
+  "words": [],
+  "dictionaryDefinitions": [
+    {
+      "name": "project",
+      "path": "./cspell-words.txt",
+      "addWords": true
+    }
+  ]
+}

@@ -12,6 +12,8 @@ import { RateLimiter, requestTimeout, securityHeaders } from './security.js'
 import { DOCS_PATH, setupSwagger } from './swagger.js'
 import { MetricsService } from './metrics.service.js'
 import { checkEnv } from './env-check.js'
+import { apiVersion } from './api-version.js'
+import { setupPublicDocs } from './api-docs.js'
 
 async function bootstrap() {
   if (!TOKEN) {
@@ -25,6 +27,7 @@ async function bootstrap() {
   // за Caddy (на сервере или в Docker-сети): настоящий адрес берётся из X-Forwarded-For только от своих прокси (loopback и частные сети Docker).
   // Без этого все посетители выглядели бы одним адресом, а неверные попытки одного блокировали бы всех, включая владельца.
   app.set('trust proxy', (process.env.TRUST_PROXY || 'loopback, linklocal, uniquelocal').split(',').map(x => x.trim()).filter(Boolean))
+  app.use(apiVersion)
   app.use(securityHeaders)
   app.use(app.get(RateLimiter).middleware)
   app.use(requestTimeout)
@@ -33,6 +36,7 @@ async function bootstrap() {
   app.useBodyParser('json', { limit: MAX_JSON, type: ['application/json', 'application/csp-report', 'application/reports+json'] })
   app.setGlobalPrefix('api')
   app.enableShutdownHooks()
+  setupPublicDocs(app)
   if (SWAGGER) setupSwagger(app)
   const server = await app.listen(PORT, process.env.HOST || '127.0.0.1')
   // медленные и зависшие соединения закрываются (защита от «медленных» атак)

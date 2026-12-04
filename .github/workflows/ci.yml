@@ -103,11 +103,22 @@ jobs:
       - name: Линтер (ошибки в коде и забытый await)
         run: npm run lint
 
+      - name: Границы слоёв (dependency-cruiser) и лишние файлы и пакеты (knip)
+        run: |
+          npm run deps
+          npm run knip
+
+      - name: Опечатки в коде и документации (cspell)
+        run: npm run spell
+
       - name: Типы сайта
         run: npm --prefix frontend run type-check
 
       - name: Сборка сайта
         run: npm --prefix frontend run build
+
+      - name: Размер сборки (бюджет JS и CSS)
+        run: node scripts/check-build-size.mjs
 
       - name: Тесты (собирают сервер и запускают все проверки)
         run: npm test

@@ -80,6 +80,7 @@ docs/       документация по темам
 | [`docs/disk-and-telegram.md`](docs/disk-and-telegram.md) | Яндекс.Диск (копии, картинки, видео), вход на неделю |
 | [`docs/telegram.md`](docs/telegram.md) | уведомления в Telegram: группа с темами, баннеры, оформление, вкладка в кабинете |
 | [`docs/server.md`](docs/server.md) | сервер: модули, таблицы, API, защита, двухфакторный вход |
+| [`docs/architecture.md`](docs/architecture.md) | границы слоёв и проверки кода: dependency-cruiser, knip, cspell, Gitleaks, OSV, Lighthouse |
 | [`docs/data.md`](docs/data.md) | словарь, грамматика, переводы, разбор предложений |
 | [`docs/dict.md`](docs/dict.md) | большой словарь `/dict`: данные krdict, индекс Meilisearch, поиск, страница слова |
 | [`docs/progress.md`](docs/progress.md) | тренажёры, «Сегодня», прогресс, кабинет, заметки, гости |
