@@ -240,6 +240,7 @@ petalbot
 pfam
 PFAMS
 pgslot
+pickable
 pline
 plohih
 PNUAX
@@ -276,6 +277,7 @@ rlist
 rname
 rpron
 rrel
+rsyl
 ruline
 rulinks
 sakura

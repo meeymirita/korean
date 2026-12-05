@@ -5,13 +5,13 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import MarkStar from '@/components/korean/MarkStar.vue'
-import SentenceBreakdown from '@/components/korean/SentenceBreakdown.vue'
-import { CATN, D, parseQuery, score, similarWords, type Word } from '@/data/korean/words'
+import WordWindows from '@/components/korean/WordWindows.vue'
+import SyllableSheet from '@/components/korean/SyllableSheet.vue'
+import { CATN, D, parseQuery, score, type Word } from '@/data/korean/words'
 import { esc, hl } from '@/data/korean/render'
 import { usePersisted } from '@/composables/usePersisted'
 import { useProgressStore } from '@/stores/progress'
-import { useShareCard } from '@/composables/useShareCard'
-import { TRANSLATIONS } from '@/data/korean/translations'
+import { useWordWindows } from '@/composables/useWordWindows'
 import { EXTRA } from '@/data/korean/study'
 import { TENSES, TENSE_NAMES, TENSE_ORDER } from '@/data/korean/tenses'
 import InboxPanel from '@/components/korean/InboxPanel.vue'
@@ -31,27 +31,13 @@ const picked = ref<Word | null>(null)
 const API_NAME = 'API'
 /** Страница «API» вместо таблицы слов: JSON-адреса для всех и «Входящие» (слова и материалы, присланные Claude по токену) только владельцу; слова вручную не добавляются */
 const apiOn = usePersisted('words_inbox', false, v => typeof v === 'boolean')
-const openN = ref<number | null>(null)
-const toggle = (n: number) => ((openN.value = openN.value === n ? null : n), (simN.value = null), (tenseN.value = 0))
-/** Какое время слова показано в разборе: 0–2 — настоящее, прошедшее, будущее (у слов без `tenses.ts` — предложение из списка) */
-const tenseN = ref(0)
+/** Лист «Корневые слоги» вместо таблицы (кнопка среди тем), с печатной версией */
+const sylOn = usePersisted('words_syl', false, v => typeof v === 'boolean')
+/** Слово или предложение открывается окном по центру; слово внутри окна открывает соседнее окно (`WordWindows.vue`) */
+const windows = useWordWindows()
+const showWord = (d: Word) => windows.open(d.n)
 /** Колонки «Настоящее / Прошедшее / Будущее» появляются, когда в `tenses.ts` есть слова */
 const HAS_TENSES = Object.keys(TENSES).length > 0
-/** Предложение и перевод для разбора раскрытого слова (с учётом выбранного времени) */
-const shown = (d: Word) => {
-  const s = TENSES[d.k]?.s[tenseN.value]
-  return s ? { sentence: s[0], translation: s[1] } : { sentence: d.s, translation: undefined }
-}
-/** Для какого слова показаны «похожие» */
-const simN = ref<number | null>(null)
-const similar = computed(() => { const w = D.find(d => d.n === simN.value); return w ? similarWords(w) : [] })
-function openWord(d: Word) {
-  q.value = d.k
-  picked.value = null
-  openN.value = null
-  simN.value = null
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
 const input = ref<HTMLInputElement>()
 
 
@@ -102,10 +88,6 @@ function onKey(e: KeyboardEvent) {
 onMounted(() => document.addEventListener('keydown', onKey))
 onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
-const { share, busy: sharing } = useShareCard()
-const shareWord = (d: Word) =>
-  share({ kicker: 'слово', title: d.k, sub: d.t, lines: [d.r, d.s, TRANSLATIONS[d.s] ?? ''].filter(Boolean), icon: 'sakura' }, `слово-${d.k}`)
-import { picThumb } from '@/data/korean/word-pics'
 </script>
 
 <template>
@@ -124,6 +106,7 @@ import { picThumb } from '@/data/korean/word-pics'
       </div>
       <InboxPanel v-if="progress.unlocked" />
     </section>
+    <SyllableSheet v-else-if="sylOn" @back="sylOn = false" />
     <template v-else>
     <div class="searchbar">
       <div class="sb">
@@ -147,6 +130,7 @@ import { picThumb } from '@/data/korean/word-pics'
         <button class="chip" :class="{ on: !cat }" @click="((cat = ''), (picked = null))"><Icon name="dict" /> Все</button>
         <button v-if="marked || fav" class="chip" :class="{ on: fav }" :aria-pressed="fav" title="Показать только слова со звёздочкой" @click="((fav = !fav), (picked = null))"><Icon name="goldstar" /> Важное · {{ marked }}</button>
         <RouterLink v-if="progress.unlocked" to="/korean/forms" class="chip"><Icon name="wrench" /> Формы глаголов</RouterLink>
+        <button type="button" class="chip" title="Слоги-корни со словами из словаря и печатная версия" @click="sylOn = true"><Icon name="book" /> Корневые слоги</button>
         <button
           v-for="(name, c) in CATN"
           :key="c"
@@ -167,28 +151,13 @@ import { picThumb } from '@/data/korean/word-pics'
       <template v-for="(d, i) in rows" :key="d.n">
         <div v-show="i < limit" class="row">
           <span class="n"><MarkStar kind="w" :id="d.k" />{{ d.n }}</span>
-          <span class="k" v-html="h(d.k)"></span>
+          <span class="k"><button class="k-btn" type="button" title="Открыть слово" @click="showWord(d)" v-html="h(d.k)"></button></span>
           <template v-if="HAS_TENSES"><span v-for="(name, i) in TENSE_ORDER" :key="name" class="tn" :data-t="TENSE_NAMES[name]">{{ TENSES[d.k]?.f[i] }}</span></template>
           <span class="rd" v-html="h(d.r)"></span>
           <span class="tr"><span v-html="h(d.t)"></span><small v-if="EXTRA.has(d.k)" class="w-extra" title="Слово выше начального уровня: в игры, «Сегодня» и экзамен пока не попадает">дополнительно</small></span>
           <span class="se">
-            <button class="se-btn" :class="{ open: openN === d.n }" title="Разобрать предложение" @click="toggle(d.n)" v-html="h(d.s)"></button>
+            <button class="se-btn" title="Разобрать предложение" @click="showWord(d)" v-html="h(d.s)"></button>
           </span>
-        </div>
-        <div v-if="openN === d.n" v-show="i < limit" class="row-detail">
-          <div v-if="TENSES[d.k]" class="tn-pick" role="group" aria-label="Предложение в разном времени">
-            <button v-for="(name, i) in TENSE_ORDER" :key="name" type="button" class="chip" :class="{ on: tenseN === i }" :aria-pressed="tenseN === i" @click="tenseN = i">{{ TENSE_NAMES[name] }}</button>
-          </div>
-          <img v-if="picThumb(d.k)" class="wd-pic" :src="picThumb(d.k)" alt="" width="256" height="256" loading="lazy" />
-          <SentenceBreakdown :sentence="shown(d).sentence" :translation="shown(d).translation" :extra="[`Слово из списка: ${d.k} (${d.r}) — ${d.t}`]" />
-          <button class="share-btn" :disabled="sharing" @click="shareWord(d)"><Icon name="picture" /> Поделиться словом</button>
-          <button class="share-btn" :aria-pressed="simN === d.n" @click="simN = simN === d.n ? null : d.n">≈ Похожие слова</button>
-          <div v-if="simN === d.n" class="sim">
-            <template v-if="similar.length">
-              <button v-for="s in similar" :key="s.n" class="chip" :title="s.r" @click="openWord(s)"><span class="ko">{{ s.k }}</span> · {{ s.t }}</button>
-            </template>
-            <span v-else class="sim-none">Похожих слов пока не нашлось.</span>
-          </div>
         </div>
       </template>
     </div>
@@ -201,14 +170,14 @@ import { picThumb } from '@/data/korean/word-pics'
       <template v-else>Ничего не нашлось по «<span v-html="esc(q)"></span>».<br />Попробуй другое слово или русскую форму («ем» → «есть»).</template>
     </div>
     </template>
+    <WordWindows />
   </div>
 </template>
 
 <style>
-.words-page .wd-pic, .study .wd-pic { float: right; width: 150px; height: 150px; margin: 0 0 8px 16px; border-radius: 16px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
-/* выбор времени в разборе слова (формы глагола и предложения во всех временах: `data/korean/tenses.ts`) */
-.study .tn-pick { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 10px; }
-.study .tn-pick .chip { cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); }
+/* корейское слово в списке нажимается и открывает окно слова (как предложение справа) */
+.study .row .k .k-btn { padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; transition: color .15s; }
+.study .row .k .k-btn:hover { color: var(--pink); }
 /* пометка «дополнительно» у слов выше начального уровня (data/korean/study.ts) */
 .study .row .tr .w-extra { display: inline-block; margin-left: 8px; padding: 1px 9px; border-radius: 99px; background: rgba(150, 130, 230, .14); color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; vertical-align: middle; }
 /* кнопка и три ссылки в одну строку с ровными отступами, на узком экране переносятся */

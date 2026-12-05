@@ -22,6 +22,12 @@
 .study .bd-card.particle .bd-k, .study .bd-card.ending .bd-k, .study .bd-card.verb .bd-k,
 .study .bd-card.particle .bd-kind, .study .bd-card.ending .bd-kind, .study .bd-card.verb .bd-kind { color: var(--bd-ink); }
 .study .bd-card.unknown { border-style: dashed; opacity: .75; }
+.study .bd-card.bd-pick { cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.study .bd-card.bd-pick:hover, .study .bd-card.bd-pick:focus-visible { transform: translateY(-2px); box-shadow: 0 8px 18px -8px rgba(80, 70, 160, .45); outline: none; }
+.study .bd-card.bd-active { box-shadow: 0 0 0 2px var(--bd-line); }
+.study .bd-open { margin-top: 4px; font-size: 11.5px; font-weight: 600; color: var(--bd-ink); opacity: .75; }
+.study .bd-open-rule { align-self: flex-start; padding: 0; background: none; border: 0; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.study .bd-open-rule:hover { opacity: 1; }
 .study .bd-note { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
 
 .study .se-btn { padding: 0; font: inherit; font-family: var(--ko); color: inherit; text-align: left; background: none; border: 0;
