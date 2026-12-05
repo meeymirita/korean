@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-04",
- "commits": 1272,
+ "generated": "2026-12-05",
+ "commits": 1280,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 121175,
+ "lines": 123094,
  "days": [
   {
    "d": "2026-10-21",
@@ -259,10 +259,17 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-04",
-   "n": 51,
-   "cum": 1272,
-   "add": 9015,
-   "del": 2685
+   "n": 57,
+   "cum": 1278,
+   "add": 9774,
+   "del": 2745
+  },
+  {
+   "d": "2026-12-05",
+   "n": 2,
+   "cum": 1280,
+   "add": 1321,
+   "del": 90
   }
  ],
  "marks": [
@@ -684,7 +691,14 @@ export const GROWTH: Growth = {
    "title": "Автопроверки кода: границы слоёв, лишнее, опечатки, секреты",
    "summary": "В проверки платформы добавили инструменты, которые следят за порядком в коде: сайт и сервер не путаются, лишнего нет, секреты не попадают в репозиторий.",
    "items": 5,
-   "cum": 1272
+   "cum": 1278
+  },
+  {
+   "d": "2026-12-05",
+   "title": "Слова: окна по центру и лист «Корневые слоги»",
+   "summary": "На странице «Слова» слово и предложение открываются окном по центру, а слово внутри окна открывает ещё одно окно рядом. Появился лист «Корневые слоги» с печатной версией.",
+   "items": 4,
+   "cum": 1280
   }
  ]
 }
