@@ -43,4 +43,4 @@
 `tests/chat-server.test.mjs` (поддельный сервер модели: лимит, ошибки, обрезка, 401/403/503), `tests/chat-history.test.mjs` (сохранение, список, удаление, чужой номер; нужна база), `tests/chat.test.mjs` (включая `richReply`), `tests/chat-prompt.test.mjs`, `frontend/test/chat-history.spec.ts` (экран: история, «Новый чат», удаление). Серверные тесты запускают сервер с пустым `OPENROUTER_API_KEY`.
 
 ## Не сделано
-Список открытого ведётся в локальном `../plan-and-fixes/plan-new.md` в корне проекта (пункты 9.3 и 9.5).
+Список открытого ведётся в локальном `../plan-and-fixes/plan-new.md` в корне проекта.

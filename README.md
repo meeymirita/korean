@@ -55,7 +55,7 @@ npm run dev            # сайт на http://localhost:3000, /api прокси�
 
 ## Тесты и выкладка
 
-`npm test` собирает сервер и запускает все проверки (более 1600 тестов: игра, данные, сервер на настоящей PostgreSQL, скрипты выкладки и копий); `npm run type-check`, `npm run build`. Как поднять PostgreSQL, Redis и Meilisearch для тестов: последний раздел `docs/docker.md`.
+`npm test` собирает сервер и запускает все проверки (около 1700 тестов: игра, данные, сервер на настоящей PostgreSQL, скрипты выкладки и копий); `npm run type-check`, `npm run build`. Как поднять PostgreSQL, Redis и Meilisearch для тестов: последний раздел `docs/docker.md`.
 
 Перед пушем удобно одной командой `npm run check`: границы слоёв (`deps`), лишние файлы и пакеты (`knip`), опечатки (`spell`), линтер и типы. В CI дополнительно идут поиск секретов (Gitleaks), сверка с базой уязвимостей (OSV-Scanner), бюджет размера сборки и раз в неделю замер скорости боевого сайта (Lighthouse). Подробности: [`docs/architecture.md`](docs/architecture.md).
 
@@ -96,6 +96,8 @@ docs/       документация по темам
 | [`docs/chat.md`](docs/chat.md) | помощник-чат |
 | [`docs/desktop-skill.md`](docs/desktop-skill.md) | навык десктопного Claude: отправка слов, материалов и проверок тетради во «Входящие» через API |
 | [`docs/voice.md`](docs/voice.md) | голосовой собеседник (OpenAI Realtime): окно как у музыки, лимит минут, расшифровки |
+| [`docs/ui.md`](docs/ui.md) | общие компоненты интерфейса (`UiSelect`, `UiSearch`, `UiPlay`) |
+| [`docs/trainers/README.md`](docs/trainers/README.md) | по файлу на каждый тренажёр и режим: файлы, как собирается набор, что идёт в прогресс |
 | [`docs/home-and-theme.md`](docs/home-and-theme.md) | главная, «О платформе», тема, общие окна, SEO |
 | [`docs/ideas.md`](docs/ideas.md) | идеи улучшений и нового функционала |
 
