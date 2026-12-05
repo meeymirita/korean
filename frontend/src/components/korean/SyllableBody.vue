@@ -4,6 +4,15 @@ import { SYL_BUILD, SYL_MAIN, SYL_MORE, SYL_SKIP, SYL_TRAPS, SYL_TRAPS_MORE } fr
 
 /** Содержимое листа «Корневые слоги»: одно и то же на экране и в печатной копии (`print`: слова не нажимаются). */
 defineProps<{ print?: boolean }>()
+
+/** разделы листа: у каждого своя таблица (обычные строки, ловушки с группами значений, «просто знать» со словами и пометкой) */
+const SECTIONS = [
+  { id: 'main', h: 'Главные слоги', sub: 'Самые частые: с них стоит начать.', kind: 'rows', rows: SYL_MAIN.map(r => ({ s: r.s, m: r.m, w: r.w })) },
+  { id: 'traps', h: 'Ловушки: один слог, разные значения', sub: 'Смотри на всё слово целиком, а не на слог: один и тот же слог в разных словах значит разное.', kind: 'traps', traps: SYL_TRAPS },
+  { id: 'more', h: 'Ещё полезные слоги', sub: '', kind: 'rows', rows: SYL_MORE.map(r => ({ s: r.s, m: r.m, w: r.w })) },
+  { id: 'traps2', h: 'Ещё ловушки', sub: '', kind: 'traps', traps: SYL_TRAPS_MORE },
+  { id: 'skip', h: 'Сложные или пока не нужные: просто знать', sub: 'У этих слогов слишком много значений или их нет. Запоминай слова целиком.', kind: 'skip', rows: SYL_SKIP.map(r => ({ s: r.s, m: r.note, w: r.w })) },
+] as const
 </script>
 
 <template>
@@ -28,126 +37,103 @@ defineProps<{ print?: boolean }>()
       </div>
     </section>
 
-    <section class="rsyl-sec">
-      <h2 class="rsyl-h">Главные слоги</h2>
-      <p class="rsyl-sub">Самые частые: с них стоит начать.</p>
-      <div class="rsyl-rows">
-        <div v-for="r in SYL_MAIN" :key="r.s" class="rsyl-row">
-          <div class="rsyl-tile">{{ r.s }}</div>
-          <div class="rsyl-mean">{{ r.m }}</div>
-          <div class="rsyl-words"><SyllableWord v-for="w in r.w" :key="w" :entry="w" :hl="r.s" :print="print" /></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="rsyl-sec">
-      <h2 class="rsyl-h">Ловушки: один слог, разные значения</h2>
-      <p class="rsyl-sub">Смотри на всё слово целиком, а не на слог: один и тот же слог в разных словах значит разное.</p>
-      <div class="rsyl-rows">
-        <div v-for="t in SYL_TRAPS" :key="t.s" class="rsyl-row rsyl-trap">
-          <div class="rsyl-tile warn">{{ t.s }}</div>
-          <div class="rsyl-groups">
-            <div v-for="g in t.m" :key="g.m" class="rsyl-group">
-              <div class="rsyl-gm">{{ g.m }}</div>
-              <div class="rsyl-words"><SyllableWord v-for="w in g.w" :key="w" :entry="w" :hl="t.s" :print="print" /></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="rsyl-sec">
-      <h2 class="rsyl-h">Ещё полезные слоги</h2>
-      <div class="rsyl-rows">
-        <div v-for="r in SYL_MORE" :key="r.s" class="rsyl-row">
-          <div class="rsyl-tile">{{ r.s }}</div>
-          <div class="rsyl-mean">{{ r.m }}</div>
-          <div class="rsyl-words"><SyllableWord v-for="w in r.w" :key="w" :entry="w" :hl="r.s" :print="print" /></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="rsyl-sec">
-      <h2 class="rsyl-h">Ещё ловушки</h2>
-      <div class="rsyl-rows">
-        <div v-for="t in SYL_TRAPS_MORE" :key="t.s" class="rsyl-row rsyl-trap">
-          <div class="rsyl-tile warn">{{ t.s }}</div>
-          <div class="rsyl-groups">
-            <div v-for="g in t.m" :key="g.m" class="rsyl-group">
-              <div class="rsyl-gm">{{ g.m }}</div>
-              <div class="rsyl-words"><SyllableWord v-for="w in g.w" :key="w" :entry="w" :hl="t.s" :print="print" /></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="rsyl-sec">
-      <h2 class="rsyl-h">Сложные или пока не нужные: просто знать</h2>
-      <p class="rsyl-sub">У этих слогов слишком много значений или их нет. Запоминай слова целиком.</p>
-      <div class="rsyl-rows">
-        <div v-for="r in SYL_SKIP" :key="r.s + r.note" class="rsyl-row rsyl-skip">
-          <div class="rsyl-tile mute">{{ r.s }}</div>
-          <div class="rsyl-mean">{{ r.note }}</div>
-          <div class="rsyl-words"><SyllableWord v-for="w in r.w" :key="w" :entry="w" :hl="r.s" :print="print" /></div>
-        </div>
-      </div>
+    <section v-for="sec in SECTIONS" :key="sec.id" class="rsyl-sec">
+      <h2 class="rsyl-h">{{ sec.h }}</h2>
+      <p v-if="sec.sub" class="rsyl-sub">{{ sec.sub }}</p>
+      <table v-if="sec.kind === 'traps'" class="rsyl-table">
+        <thead><tr><th class="rsyl-th-s">Слог</th><th>Значения и слова</th></tr></thead>
+        <tbody>
+          <tr v-for="t in sec.traps" :key="t.s">
+            <td class="rsyl-s">{{ t.s }}</td>
+            <td>
+              <div v-for="g in t.m" :key="g.m" class="rsyl-g">
+                <span class="rsyl-gm">{{ g.m }}</span>
+                <span class="rsyl-words"><SyllableWord v-for="w in g.w" :key="w" :entry="w" :hl="t.s" :print="print" /></span>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <table v-else class="rsyl-table" :class="{ 'rsyl-skip': sec.kind === 'skip' }">
+        <thead><tr><th class="rsyl-th-s">Слог</th><th class="rsyl-th-m">Значение</th><th>Твои слова</th></tr></thead>
+        <tbody>
+          <tr v-for="r in sec.rows" :key="r.s + r.m">
+            <td class="rsyl-s">{{ r.s }}</td>
+            <td class="rsyl-m">{{ r.m }}</td>
+            <td><span class="rsyl-words"><SyllableWord v-for="w in r.w" :key="w" :entry="w" :hl="r.s" :print="print" /></span></td>
+          </tr>
+        </tbody>
+      </table>
     </section>
 
     <p class="rsyl-end">
       Достаточно знать значение слога: тогда новые слова угадываются по знакомым частям.
-      Слова с пунктирной рамкой пока не внесены в словарь сайта, они даны для примера; остальные взяты из твоего словаря.
+      Слова, подчёркнутые пунктиром, пока не внесены в словарь сайта, они даны для примера; остальные взяты из твоего словаря.
     </p>
   </div>
 </template>
 
 <style>
-.rsyl { --rsyl-ink: #2a2a45; --rsyl-muted: #6b6b88; --rsyl-pink: #d64da9; --rsyl-violet: #6c5bd6; --rsyl-line: rgba(143, 124, 240, .28); --rsyl-ko: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif;
+.rsyl { --rsyl-ink: #2a2a45; --rsyl-muted: #6b6b88; --rsyl-pink: #d64da9; --rsyl-violet: #6c5bd6; --rsyl-line: #ece6fb; --rsyl-ko: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif;
   color: var(--rsyl-ink); font-size: 15px; line-height: 1.45; word-break: keep-all; }
-.rsyl-lead { margin: 0 0 6px; padding: 14px 18px; border-radius: 16px; background: linear-gradient(100deg, #fff1fa, #eff1ff); border: 1px solid var(--rsyl-line); }
+.rsyl-lead { margin: 0 0 6px; max-width: 760px; color: var(--rsyl-muted); }
 .rsyl-lead b { font-family: var(--rsyl-ko); color: var(--rsyl-pink); }
 .rsyl-lead .rsyl-mark { font-family: inherit; }
-.rsyl-sec { margin-top: 26px; }
-.rsyl-h { margin: 0; font-family: inherit; font-size: 22px; font-weight: 700; color: var(--rsyl-ink); }
-.rsyl-h::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: linear-gradient(135deg, #e86bc0, #8f7cf0); vertical-align: middle; }
-.rsyl-sub { margin: 4px 0 0; font-size: 13.5px; color: var(--rsyl-muted); }
-.rsyl-rows { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-.rsyl-row { display: grid; grid-template-columns: 74px 150px 1fr; align-items: center; gap: 4px 16px; padding: 10px 14px 10px 10px; background: rgba(255, 255, 255, .78); border: 1px solid #fff; border-radius: 18px; box-shadow: 0 8px 20px -16px rgba(80, 70, 160, .5); }
-.rsyl-trap { grid-template-columns: 74px 1fr; align-items: start; }
-.rsyl-skip { grid-template-columns: 74px 190px 1fr; }
-.rsyl-tile { display: grid; place-items: center; min-height: 58px; padding: 0 6px; border-radius: 16px; font-family: var(--rsyl-ko); font-size: 30px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #e86bc0, #8f7cf0); white-space: nowrap; }
-.rsyl-tile.warn { background: linear-gradient(135deg, #ffb26b, #f0708f); }
-.rsyl-tile.mute { background: linear-gradient(135deg, #b9b7d6, #9c9abf); font-size: 26px; }
-.rsyl-mean { font-size: 15px; font-weight: 600; }
-.rsyl-skip .rsyl-mean { font-size: 13px; font-weight: 500; color: var(--rsyl-muted); }
-.rsyl-words { display: flex; flex-wrap: wrap; gap: 6px 8px; }
-.rsyl-groups { display: flex; flex-direction: column; gap: 8px; }
-.rsyl-group { display: grid; grid-template-columns: 150px 1fr; gap: 4px 16px; align-items: start; }
-.rsyl-gm { padding-top: 4px; font-size: 14px; font-weight: 700; color: #c4572f; }
+.rsyl-sec { margin-top: 38px; }
+.rsyl-h { margin: 0 0 4px; font-family: inherit; font-size: 22px; font-weight: 700; color: var(--rsyl-ink); }
+.rsyl-sub { margin: 0 0 12px; font-size: 13.5px; color: var(--rsyl-muted); }
+
+/* таблица раздела */
+.rsyl-table { width: 100%; margin-top: 12px; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid var(--rsyl-line); border-radius: 18px; overflow: hidden; box-shadow: 0 14px 40px -24px rgba(80, 70, 160, .5); }
+.rsyl-sub + .rsyl-table { margin-top: 0; }
+.rsyl-table th { padding: 10px 16px; text-align: left; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #fff; background: linear-gradient(100deg, #e86bc0, #8f7cf0); }
+.rsyl-table td { padding: 12px 16px; vertical-align: top; border-top: 1px solid #f0ecfa; }
+.rsyl-table tbody tr:nth-child(even) { background: #fcfaff; }
+.rsyl-th-s, .rsyl-s { width: 96px; }
+.rsyl-th-m, .rsyl-m { width: 190px; }
+.rsyl-s { font-family: var(--rsyl-ko); font-size: 30px; font-weight: 700; line-height: 1.2; color: var(--rsyl-violet); white-space: nowrap; }
+.rsyl-m { font-weight: 600; }
+.rsyl-skip .rsyl-m { font-size: 13px; font-weight: 500; color: var(--rsyl-muted); }
+.rsyl-skip .rsyl-s { color: #9c9abf; }
+.rsyl-words { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.rsyl-g { display: flex; gap: 6px 14px; margin-bottom: 8px; }
+.rsyl-g:last-child { margin-bottom: 0; }
+.rsyl-gm { flex: 0 0 160px; padding-top: 1px; font-size: 13.5px; font-weight: 700; color: #c4572f; }
+.rsyl-g .rsyl-words { flex: 1; }
+
 /* слово: корейский сверху, перевод и пометка под ним */
-.rsyl-w { display: inline-flex; flex-direction: column; gap: 0; padding: 4px 10px 5px; font: inherit; color: inherit; text-align: left; background: #fff; border: 1px solid var(--rsyl-line); border-radius: 12px; }
-.rsyl-w.btn { cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; }
-.rsyl-w.btn:hover, .rsyl-w.btn:focus-visible { transform: translateY(-2px); border-color: var(--rsyl-pink); box-shadow: 0 8px 16px -10px rgba(214, 77, 169, .6); outline: none; }
-.rsyl-w.ext { background: transparent; border-style: dashed; }
-.rsyl-ko { font-family: var(--rsyl-ko); font-size: 18px; font-weight: 700; line-height: 1.25; }
+.rsyl-w { display: inline-flex; flex-direction: column; gap: 0; padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; }
+.rsyl-w.btn { cursor: pointer; transition: transform .15s; }
+.rsyl-w.btn:hover, .rsyl-w.btn:focus-visible { transform: translateY(-1px); outline: none; }
+.rsyl-w.btn:hover .rsyl-ko, .rsyl-w.btn:focus-visible .rsyl-ko { color: var(--rsyl-violet); }
+.rsyl-w.ext .rsyl-ko { border-bottom: 1.5px dashed #c9c2e8; }
+.rsyl-ko { font-family: var(--rsyl-ko); font-size: 17px; font-weight: 700; line-height: 1.3; }
 .rsyl-ko b { color: var(--rsyl-pink); }
-.rsyl-ru { font-size: 12.5px; line-height: 1.25; color: var(--rsyl-muted); }
-.rsyl-note { font-size: 11.5px; line-height: 1.25; font-weight: 600; color: var(--rsyl-violet); }
+.rsyl-ru { font-size: 12px; line-height: 1.2; color: var(--rsyl-muted); }
+.rsyl-note { font-size: 12px; line-height: 1.2; font-weight: 600; color: var(--rsyl-violet); }
+
 /* сборка слова: часть + часть = слово */
-.rsyl-build { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; margin-top: 12px; }
-.rsyl-eq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 14px; background: rgba(255, 255, 255, .78); border: 1px solid #fff; border-radius: 18px; box-shadow: 0 8px 20px -16px rgba(80, 70, 160, .5); }
-.rsyl-part { display: inline-flex; flex-direction: column; align-items: center; padding: 3px 12px 4px; border-radius: 12px; background: rgba(143, 124, 240, .13); }
+.rsyl-build { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 10px; margin-top: 12px; }
+.rsyl-eq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 14px; background: #fff; border: 1px solid var(--rsyl-line); border-radius: 14px; }
+.rsyl-part { display: inline-flex; flex-direction: column; align-items: center; padding: 2px 10px; border-radius: 10px; background: #f1edff; }
 .rsyl-pk { font-family: var(--rsyl-ko); font-size: 19px; font-weight: 700; color: var(--rsyl-violet); }
-.rsyl-part small { font-size: 11.5px; color: var(--rsyl-muted); }
-.rsyl-op { font-size: 18px; font-weight: 700; color: var(--rsyl-muted); }
-.rsyl-res .rsyl-w { background: linear-gradient(100deg, #fff1fa, #fff); border-color: #e86bc0; }
-.rsyl-end { margin: 24px 0 0; padding: 12px 16px; border-radius: 14px; background: rgba(143, 124, 240, .1); font-size: 13.5px; color: var(--rsyl-muted); }
+.rsyl-part small { font-size: 11.5px; line-height: 1.2; color: var(--rsyl-muted); }
+.rsyl-op { font-weight: 700; color: var(--rsyl-muted); }
+.rsyl-res { display: inline-flex; padding: 2px 10px; border: 1.5px solid #e86bc0; border-radius: 10px; }
+.rsyl-res .rsyl-ko { font-size: 17px; }
+.rsyl-end { margin: 28px 0 0; padding: 12px 16px; border-radius: 14px; background: rgba(143, 124, 240, .1); font-size: 13.5px; color: var(--rsyl-muted); }
 
 @media screen and (max-width: 760px) {
-  .rsyl-row, .rsyl-skip { grid-template-columns: 62px 1fr; }
-  .rsyl-row .rsyl-words, .rsyl-trap .rsyl-groups { grid-column: 1 / -1; }
-  .rsyl-tile { min-height: 48px; font-size: 26px; }
-  .rsyl-group { grid-template-columns: 1fr; }
+  .rsyl-table, .rsyl-table tbody { display: block; }
+  .rsyl-table thead { display: none; }
+  .rsyl-table tbody tr { display: grid; grid-template-columns: 70px 1fr; border-top: 1px solid #f0ecfa; }
+  .rsyl-table tbody tr:first-child { border-top: 0; }
+  .rsyl-table td { border-top: 0; padding: 10px 14px; }
+  .rsyl-table td:last-child:not(.rsyl-m) { grid-column: 1 / -1; padding-top: 0; }
+  .rsyl-s { width: auto; font-size: 26px; }
+  .rsyl-m { width: auto; }
+  .rsyl-g { flex-direction: column; }
+  .rsyl-gm { flex-basis: auto; }
   .rsyl-build { grid-template-columns: 1fr; }
 }
 
@@ -164,28 +150,29 @@ defineProps<{ print?: boolean }>()
   .rsyl-print .rsyl-print-title { margin: 0 0 6px; font-size: 20pt; font-weight: 700; }
   .rsyl-print .rsyl-print-title span { color: #d64da9; }
   .rsyl-print .rsyl-print-sub { margin: 0 0 8px; font-size: 9.5pt; color: #6b6b88; }
-  .rsyl-print .rsyl-lead { padding: 8px 12px; font-size: 9.5pt; border-radius: 10px; }
+  .rsyl-print .rsyl-lead { font-size: 9.5pt; }
   .rsyl-print .rsyl-sec { margin-top: 14px; }
   .rsyl-print .rsyl-h { font-size: 13pt; break-after: avoid; }
-  .rsyl-print .rsyl-sub { font-size: 9pt; break-after: avoid; }
-  .rsyl-print .rsyl-rows { gap: 4px; margin-top: 7px; }
-  .rsyl-print .rsyl-row, .rsyl-print .rsyl-eq { box-shadow: none; border: 1px solid #ddd9ee; background: #fff; break-inside: avoid; padding: 5px 8px 5px 6px; border-radius: 10px; }
-  .rsyl-print .rsyl-row { grid-template-columns: 46px 100px 1fr; gap: 2px 10px; }
-  .rsyl-print .rsyl-trap { grid-template-columns: 46px 1fr; }
-  .rsyl-print .rsyl-skip { grid-template-columns: 46px 130px 1fr; }
-  .rsyl-print .rsyl-tile { min-height: 34px; border-radius: 10px; font-size: 18pt; }
-  .rsyl-print .rsyl-mean { font-size: 10pt; }
-  .rsyl-print .rsyl-skip .rsyl-mean { font-size: 8.5pt; }
-  .rsyl-print .rsyl-group { grid-template-columns: 100px 1fr; gap: 2px 10px; }
-  .rsyl-print .rsyl-gm { padding-top: 2px; font-size: 9pt; }
-  .rsyl-print .rsyl-words { gap: 3px 5px; }
-  .rsyl-print .rsyl-w { padding: 1px 6px 2px; border-radius: 7px; }
+  .rsyl-print .rsyl-sub { margin-bottom: 6px; font-size: 9pt; break-after: avoid; }
+  .rsyl-print .rsyl-table { margin-top: 6px; box-shadow: none; border-radius: 10px; border-color: #ddd9ee; }
+  .rsyl-print .rsyl-sub + .rsyl-table { margin-top: 0; }
+  .rsyl-print .rsyl-table tr { break-inside: avoid; }
+  .rsyl-print .rsyl-table th { padding: 4px 9px; font-size: 7.5pt; }
+  .rsyl-print .rsyl-table td { padding: 4px 9px; }
+  .rsyl-print .rsyl-th-s, .rsyl-print .rsyl-s { width: 52px; }
+  .rsyl-print .rsyl-th-m, .rsyl-print .rsyl-m { width: 120px; }
+  .rsyl-print .rsyl-s { font-size: 18pt; }
+  .rsyl-print .rsyl-m { font-size: 9.5pt; }
+  .rsyl-print .rsyl-skip .rsyl-m { font-size: 8.5pt; }
+  .rsyl-print .rsyl-words { gap: 2px 10px; }
+  .rsyl-print .rsyl-g { gap: 2px 8px; margin-bottom: 3px; }
+  .rsyl-print .rsyl-gm { flex-basis: 100px; font-size: 9pt; }
   .rsyl-print .rsyl-ko { font-size: 11.5pt; }
   .rsyl-print .rsyl-ru, .rsyl-print .rsyl-note { font-size: 7.5pt; }
   .rsyl-print .rsyl-build { grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 7px; }
-  .rsyl-print .rsyl-eq { gap: 3px 5px; }
+  .rsyl-print .rsyl-eq { gap: 3px 5px; padding: 5px 8px; border-color: #ddd9ee; border-radius: 10px; break-inside: avoid; }
   .rsyl-print .rsyl-pk { font-size: 12pt; }
-  .rsyl-print .rsyl-part { padding: 1px 7px 2px; border-radius: 8px; }
+  .rsyl-print .rsyl-part { padding: 1px 7px; border-radius: 8px; }
   .rsyl-print .rsyl-part small { font-size: 7.5pt; }
   .rsyl-print .rsyl-op { font-size: 11pt; }
   .rsyl-print .rsyl-end { margin-top: 12px; padding: 7px 10px; font-size: 8.5pt; }

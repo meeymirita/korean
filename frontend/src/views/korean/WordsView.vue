@@ -130,7 +130,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         <button class="chip" :class="{ on: !cat }" @click="((cat = ''), (picked = null))"><Icon name="dict" /> Все</button>
         <button v-if="marked || fav" class="chip" :class="{ on: fav }" :aria-pressed="fav" title="Показать только слова со звёздочкой" @click="((fav = !fav), (picked = null))"><Icon name="goldstar" /> Важное · {{ marked }}</button>
         <RouterLink v-if="progress.unlocked" to="/korean/forms" class="chip"><Icon name="wrench" /> Формы глаголов</RouterLink>
-        <button type="button" class="chip" title="Слоги-корни со словами из словаря и печатная версия" @click="sylOn = true"><Icon name="book" /> Корневые слоги</button>
         <button
           v-for="(name, c) in CATN"
           :key="c"
@@ -145,6 +144,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
     <h2 v-if="!qs.length && !fav && !picked" class="wd-topics-h">
       <RouterLink to="/korean/review" class="wd-topics-toggle" title="Повторение: выбери группу слов и повторяй только её"><span class="wd-topics-arrow" aria-hidden="true">▸</span>Закрепление по темам</RouterLink>
+      <button type="button" class="wd-topics-toggle wd-syl-btn" title="Слоги-корни со словами из словаря, с печатной версией (PDF)" @click="sylOn = true"><Icon name="book" /> Корневые слоги</button>
     </h2>
     <div v-if="rows.length" class="tb" :class="{ 'tn-on': HAS_TENSES }">
       <div class="row h"><span>№</span><span>Корейский</span><template v-if="HAS_TENSES"><span>Настоящее</span><span>Прошедшее</span><span>Будущее</span></template><span>Чтение</span><span>Перевод</span><span>Предложение</span></div>
@@ -193,9 +193,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .words-more { display: block; margin: 18px auto 6px; padding: 12px 28px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--pink); font: inherit; font-weight: 700; cursor: pointer; transition: border-color .2s, background .2s; }
 .words-more small { color: var(--muted); font-weight: 500; }
 .words-more:hover { border-color: var(--pink); background: #fff; }
-.study .wd-topics-h { margin: 22px 0 10px; font-size: 18px; font-weight: 700; }
+.study .wd-topics-h { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 22px 0 10px; font-size: 18px; font-weight: 700; }
 .study .wd-topics-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 9px 20px; font: inherit; font-size: 15px; font-weight: 700; color: #fff; text-decoration: none; background: linear-gradient(100deg, #e86bc0, #d64da9); border: 0; border-radius: 99px; box-shadow: 0 6px 16px rgba(214, 77, 169, .3); cursor: pointer; }
 .study .wd-topics-toggle:hover { filter: brightness(1.06); }
+.study .wd-topics-toggle.wd-syl-btn { background: linear-gradient(100deg, #8f7cf0, #6c5bd6); box-shadow: 0 6px 16px rgba(108, 91, 214, .3); }
 /* внизу страницы: ссылка на большой словарь и «API» мелким шрифтом */
 .study .wd-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 4px 0 14px; font-size: 12.5px; color: var(--muted); }
 .study .wd-foot a, .study .wd-foot .wd-api { padding: 0; font: inherit; font-size: 12.5px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; }

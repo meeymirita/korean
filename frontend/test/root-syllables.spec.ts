@@ -5,14 +5,15 @@ import WordsView from '@/views/korean/WordsView.vue'
 import { useWordWindows } from '@/composables/useWordWindows'
 
 describe('страница «Слова»: лист «Корневые слоги»', () => {
-  it('кнопка среди тем открывает лист со словами из словаря; слово открывает окно; печатная копия только на время печати', async () => {
+  it('кнопка рядом с «Закрепление по темам» открывает лист со словами из словаря; слово открывает окно; печатная копия только на время печати', async () => {
     sessionStorage.removeItem('words_syl')
     const w = await mountSuspended(WordsView, { route: '/korean/words' })
     expect(w.find('.rsyl').exists()).toBe(false)
-    const btn = w.findAll('.chips .chip').find(c => c.text().includes('Корневые слоги'))!
+    const btn = w.find('.wd-syl-btn')
+    expect(btn.text()).toContain('Корневые слоги')
     await btn.trigger('click')
     expect(w.find('.rsyl').exists()).toBe(true)
-    expect(w.findAll('.rsyl-row').length).toBeGreaterThan(20)
+    expect(w.findAll('.rsyl-table tbody tr').length).toBeGreaterThan(20)
     expect(w.findAll('.rsyl-w.ext').length).toBeGreaterThan(0)
 
     // слово из словаря: нажатие открывает окно слова
