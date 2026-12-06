@@ -15,12 +15,29 @@ describe('новые страницы раздела', () => {
     w.unmount()
   })
 
-  it('«Мастерская»: конструктор собирает предложение и меняет его при выборе', async () => {
+  it('«Мастерская»: конструктор собирает предложение, переводит, добавляет действие и предупреждает о неверной частице', async () => {
+    sessionStorage.clear()
     const w = await mountSuspended(LabView)
-    expect(w.find('.sentence').text()).toBe('저는 커피를 마셔요.')
-    const chips = w.findAll('.slot .chip')
-    await chips[2]!.trigger('click') // «Не…»
-    expect(w.find('.sentence').text()).toContain('안 ')
+    const ko = () => w.findAll('.sentence .part b').map(b => b.text()).join(' ')
+    const chip = (t: string) => w.findAll('.chip').find(c => c.text() === t)!
+    expect(ko()).toBe('저는 카페에서 커피를 마셔요')
+    expect(w.find('.ru').text()).toBe('Я пью кофе в кафе.')
+    await chip('Не…').trigger('click')
+    expect(ko()).toContain('안 ')
+    await chip('Прошедшее').trigger('click')
+    expect(ko()).toBe('저는 카페에서 커피를 안 마셨어요')
+    await chip('+ ещё действие (-고: «и», «потом»)').trigger('click')
+    expect(w.findAll('.clause').length).toBe(2)
+    expect(ko()).toContain('마시고')
+    // частица места не та, что нужна глаголу: предупреждение и нет перевода
+    const place = w.findAll('.clause select').find(s => s.classes().length === 0 && s.text().includes('에서'))!
+    await place.setValue('to')
+    expect(w.find('.warn').exists()).toBe(true)
+    expect(w.find('.ru').exists()).toBe(false)
+    await chip('Сначала').trigger('click')
+    expect(w.find('.warn').exists()).toBe(false)
+    await chip('Случайное предложение').trigger('click')
+    expect(w.find('.ru').exists()).toBe(true)
     w.unmount()
   })
 
