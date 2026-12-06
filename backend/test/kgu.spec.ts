@@ -78,6 +78,9 @@ describe('страницы учебника на Яндекс.Диске', () =>
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })))
     await expect(c.page('101')).rejects.toThrow()
     expect(disk.forgetLink).toHaveBeenCalledWith('korean_kgu/101.webp')
+    // отказ Диска (лимит запросов, сбой) это не «нет страницы»: 502, сайт повторит
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 429 })))
+    await expect(c.page('101')).rejects.toMatchObject({ status: 502 })
     vi.unstubAllGlobals()
   })
 })

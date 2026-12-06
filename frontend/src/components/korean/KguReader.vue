@@ -26,21 +26,63 @@ const asked = new Set<number>()
 const jump = ref('')
 const jumpNote = ref('')
 
-/** blob-адреса: <img> не умеет слать токен, страницы запрашиваются с заголовком */
-async function load(n: number) {
-  if (asked.has(n)) return
+/**
+ * blob-адреса: <img> не умеет слать токен, страницы запрашиваются с заголовком.
+ * Не больше 3 загрузок разом (при быстрой прокрутке Диск отвечал отказом), сбой повторяется сам до трёх раз, потом страницу можно нажать и загрузить снова.
+ */
+const MAX_PARALLEL = 3
+const RETRIES = 2
+const queue: number[] = []
+let running = 0
+function load(n: number) {
+  if (asked.has(n) || queue.includes(n)) return
   asked.add(n)
-  try {
-    const res = await fetchT(`/api/kgu/pages/${n}`, { headers: { Authorization: `Bearer ${progress.bearer}` } }, LONG_TIMEOUT)
-    if (!res.ok) throw new Error(res.status === 404 ? 'страница ещё не загружена' : `ошибка ${res.status}`)
-    // сначала дожидаемся картинки, потом дописываем в список: иначе параллельные загрузки затирают друг друга (старый снимок списка)
-    const url = URL.createObjectURL(await res.blob())
-    urls.value = { ...urls.value, [n]: url }
-  } catch (e) {
-    asked.delete(n)
-    failed.value = { ...failed.value, [n]: errText(e) }
+  queue.push(n)
+  pump()
+}
+function pump() {
+  while (running < MAX_PARALLEL && queue.length) {
+    const n = queue.shift()!
+    running++
+    void fetchPage(n).finally(() => {
+      running--
+      pump()
+    })
   }
 }
+async function fetchPage(n: number) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetchT(`/api/kgu/pages/${n}`, { headers: { Authorization: `Bearer ${progress.bearer}` } }, LONG_TIMEOUT)
+      if (res.status === 404) {
+        failed.value = { ...failed.value, [n]: 'страница ещё не загружена' }
+        return
+      }
+      if (!res.ok) throw new Error(`ошибка ${res.status}`)
+      // сначала дожидаемся картинки, потом дописываем в список: иначе параллельные загрузки затирают друг друга (старый снимок списка)
+      const url = URL.createObjectURL(await res.blob())
+      if (gone) return void URL.revokeObjectURL(url)
+      urls.value = { ...urls.value, [n]: url }
+      if (failed.value[n]) failed.value = Object.fromEntries(Object.entries(failed.value).filter(([k]) => Number(k) !== n))
+      return
+    } catch (e) {
+      if (gone) return
+      if (attempt >= RETRIES) {
+        asked.delete(n)
+        failed.value = { ...failed.value, [n]: `не загрузилась (${errText(e)}), нажми, чтобы повторить` }
+        return
+      }
+      await new Promise(r => setTimeout(r, 1000 * (attempt + 1)))
+    }
+  }
+}
+/** нажатие на страницу с ошибкой: пробуем снова (если страницы правда нет на сервере, нажатие ничего не даст) */
+function retry(n: number) {
+  failed.value = Object.fromEntries(Object.entries(failed.value).filter(([k]) => Number(k) !== n))
+  asked.delete(n)
+  load(n)
+}
+let gone = false
 
 function watchFigures() {
   if (!io || !body.value) return
@@ -107,6 +149,8 @@ onMounted(() => {
   updateCurrent()
 })
 onBeforeUnmount(() => {
+  gone = true
+  queue.length = 0
   document.removeEventListener('keydown', onKey)
   splitUp()
   io?.disconnect()
@@ -163,7 +207,7 @@ const gap = (i: number) => i > 0 && props.pages[i]! - props.pages[i - 1]! > 1
               <div v-if="gap(i)" class="skip">страницы между {{ pages[i - 1] }} и {{ n }} ещё не загружены</div>
               <figure :data-n="n">
                 <img v-if="urls[n]" :src="urls[n]" :alt="`Страница ${n} учебника`" />
-                <div v-else-if="failed[n]" class="ph err">Страница {{ n }}: {{ failed[n] }}</div>
+                <div v-else-if="failed[n]" class="ph err" role="button" tabindex="0" @click="retry(n)" @keydown.enter="retry(n)">Страница {{ n }}: {{ failed[n] }}</div>
                 <div v-else class="ph">Страница {{ n }}…</div>
                 <figcaption>{{ n }}</figcaption>
               </figure>
@@ -198,7 +242,7 @@ figure { margin: 0; }
 figure img { display: block; width: 100%; height: auto; aspect-ratio: 573 / 752; border-radius: 10px; box-shadow: 0 2px 14px rgba(40, 30, 70, .15); background: #fff; }
 figcaption { margin-top: 6px; text-align: center; font-size: 12px; color: var(--muted); }
 .ph { display: grid; place-items: center; aspect-ratio: 573 / 752; border-radius: 10px; border: 1px dashed var(--line); color: var(--muted); font-size: 14px; }
-.ph.err { color: #b3425f; }
+.ph.err { color: #b3425f; text-align: center; padding: 0 16px; cursor: pointer; }
 .skip { text-align: center; font-size: 12.5px; color: var(--muted); padding: 2px 0; }
 .kr-enter-active, .kr-leave-active { transition: transform .3s ease, opacity .3s ease; }
 .kr-enter-from, .kr-leave-to { transform: translateX(40px); opacity: 0; }

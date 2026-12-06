@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Get, Header, NotFoundException, Param, Put, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common'
+import { BadGatewayException, BadRequestException, Controller, Get, Header, NotFoundException, Param, Put, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
 import { createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
@@ -75,14 +75,24 @@ export class KguController {
     }
     if (!this.disk.configured()) throw new NotFoundException({ error: 'not found' })
     const remote = `${DISK_DIRS.kgu}/${n}.webp`
-    try {
-      const res = await fetch(await this.disk.cachedLink(remote), { signal: AbortSignal.timeout(30_000) })
-      if (!res.ok || !res.body) throw new Error(`disk ${res.status}`)
-      return new StreamableFile(Readable.fromWeb(res.body as never), { type: 'image/webp' })
-    } catch {
-      this.disk.forgetLink(remote)
-      throw new NotFoundException({ error: 'not found' })
+    // 404 только когда файла на Диске правда нет; лимит запросов, таймаут и сбой Диска это 502, сайт тогда повторит
+    let missing = false
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(await (attempt ? this.disk.cachedLink(remote, true) : this.disk.cachedLink(remote)), { signal: AbortSignal.timeout(30_000) })
+        if (res.status === 404) {
+          missing = true
+          throw new Error('disk 404')
+        }
+        if (!res.ok || !res.body) throw new Error(`disk ${res.status}`)
+        return new StreamableFile(Readable.fromWeb(res.body as never), { type: 'image/webp' })
+      } catch (e) {
+        this.disk.forgetLink(remote)
+        if (missing || /файла нет/.test(String((e as Error).message))) throw new NotFoundException({ error: 'not found' })
+        if (attempt > 0) logError('kgu', e)
+      }
     }
+    throw new BadGatewayException({ error: 'disk unavailable' })
   }
 
   /** PUT /api/kgu/pages/39: загрузка или замена страницы (`scripts/kgu-pages.mjs`); сжимается до ширины 1100, хранится как webp. */
