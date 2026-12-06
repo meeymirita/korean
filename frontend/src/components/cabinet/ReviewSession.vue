@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Icon from '@/components/Icon.vue'
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { makeTask, type Task } from '@/data/korean/tasks'
 import type { Word } from '@/data/korean/words'
 import { newRound, useProgressStore } from '@/stores/progress'
@@ -34,6 +34,19 @@ function next() {
   idx.value++
   picked.value = null
 }
+
+/** Тестовая сборка для бота-игрока (docs/bot.md, `NUXT_PUBLIC_TEST_HOOKS=1`): тот же вид крючка, что у `TaskSession` (`__taskProbe`), поэтому бот играет эту серию тем же кодом. В боевой сборке крючка нет. */
+const testHooks = !!useRuntimeConfig().public.testHooks
+onMounted(() => {
+  if (!testHooks) return
+  ;(window as unknown as { __taskProbe?: unknown }).__taskProbe = {
+    task: () => (current.value ? (JSON.parse(JSON.stringify(current.value)) as unknown) : null),
+    state: () => ({ idx: idx.value, size: tasks.value.length, right: right.value, picked: picked.value, finished: finished.value, missed: 0 }),
+  }
+})
+onBeforeUnmount(() => {
+  if (testHooks) delete (window as unknown as { __taskProbe?: unknown }).__taskProbe
+})
 </script>
 
 <template>

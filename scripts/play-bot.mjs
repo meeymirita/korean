@@ -265,7 +265,8 @@ const PAGE_CHECKS = `(() => {
   for (const el of area.querySelectorAll('.opt, .tile, .gap, .chip, button')) {
     const cs = getComputedStyle(el)
     if (cs.display === 'none' || el.getBoundingClientRect().width === 0) continue
-    if (el.scrollWidth > el.clientWidth + 2 && cs.overflow !== 'visible') out.push(['обрезанный-текст', (el.className || el.tagName) + ': ' + el.textContent.slice(0, 40)])
+    // .rv-gcard («Повторение»): за край выходит только декоративный водяной знак .rv-gwm, так задумано
+    if (el.scrollWidth > el.clientWidth + 2 && cs.overflow !== 'visible' && !el.classList.contains('rv-gcard')) out.push(['обрезанный-текст', (el.className || el.tagName) + ': ' + el.textContent.slice(0, 40)])
     if (!el.disabled && !(el.textContent.trim() || el.getAttribute('aria-label') || el.getAttribute('title'))) out.push(['кнопка-без-подписи', el.className || el.tagName])
   }
   for (const img of document.querySelectorAll('#cardWrap img, .gx-body img')) if (img.complete && img.naturalWidth === 0 && img.src) out.push(['картинка-не-загрузилась', img.src.slice(-60)])
@@ -484,6 +485,65 @@ async function playTool(id, steps, strategy) {
   cell.bad = violations.filter(v => v.cell === currentCell).length
 }
 
+/* ---------- экраны с заданиями вне игры: «Мои ошибки», «Важное», «Повторить», «Сегодня» (и просто открыть «Повторение», «Экзамены») ---------- */
+/** Открывает адрес, нажимает кнопку запуска (если задана) и ждёт появления задания: `__taskProbe.task()`. Возвращает false, если задания нет (нет данных на демо-сервере). */
+async function startScreen(url, startSel) {
+  await send('Page.navigate', { url: BASE + url })
+  await sleep(2200)
+  if (startSel) {
+    const clicked = await ev(`(() => { const b = document.querySelector(${JSON.stringify(startSel)}); if (!b || b.disabled) return false; b.click(); return true })()`)
+    if (!clicked) return false
+  }
+  for (let i = 0; i < 40; i++) {
+    if (await ev('!!(window.__taskProbe && window.__taskProbe.task())')) return true
+    await sleep(150)
+  }
+  return false
+}
+/** «Сегодня»: все задания дня лежат на странице разом; играем каждое, сверяем разбор и счётчики `__todayProbe`. */
+async function playToday(strategy) {
+  const cell = stats.get(currentCell) || stats.set(currentCell, { tasks: 0, bad: 0, ms: [], strategies: new Set() }).get(currentCell)
+  await send('Page.navigate', { url: BASE + '/korean/today' })
+  for (let i = 0; i < 40 && !(await ev('!!(window.__todayProbe && window.__todayProbe.tasks().length)')); i++) await sleep(150)
+  const list = (await ev('window.__todayProbe ? window.__todayProbe.tasks() : []')) || []
+  if (!list.length) { await violation('нет-заданий-на-экране', 'window.__todayProbe пуст: «Сегодня» без заданий или сайт без NUXT_PUBLIC_TEST_HOOKS=1'); return }
+  const limit = Math.min(list.length, STEPS * 2)
+  await pageChecks(currentCell)
+  for (let i = 0; i < limit; i++) {
+    const t = list[i]
+    if (t.picked !== null) continue
+    const wantRight = strategy === 'wrong' ? false : strategy === 'mix70' ? Math.random() < 0.7 : strategy === 'random' ? Math.random() < 0.5 : true
+    const others = t.options.filter(o => o !== t.answer)
+    const pick = wantRight || !others.length ? t.answer : others[Math.floor(Math.random() * others.length)]
+    const before = await ev('window.__todayProbe.state()')
+    await ev(`(() => { const li = document.querySelectorAll('.tasks .task')[${i}]; li?.scrollIntoView({ block: 'center' }); li?.querySelectorAll('.opt')[${t.options.indexOf(pick)}]?.click() })()`)
+    await sleep(80)
+    const ok = await ev(`document.querySelectorAll('.tasks .task')[${i}]?.querySelectorAll('.opt.ok').length`)
+    if (ok !== 1) await violation('верных-вариантов-на-экране-не-один', String(ok), { key: `today:${t.id}` })
+    const after = await ev('window.__todayProbe.state()')
+    const right = pick === t.answer
+    if (after.done !== before.done + 1) await violation('ответ-не-учтён', `${before.done} → ${after.done}`, { key: `today:${t.id}` })
+    if (after.right !== before.right + (right ? 1 : 0)) await violation('счётчик-верных-не-совпал', `${before.right} → ${after.right}, ответ ${right ? 'верный' : 'неверный'}`, { key: `today:${t.id}` })
+    if (!right && !(await ev(`!!document.querySelectorAll('.tasks .task')[${i}]?.querySelector('.opt.bad')`))) await violation('неверный-ответ-не-подсвечен', `today:${t.id}`)
+    await flushEvents(currentCell)
+    cell.tasks++
+    cell.strategies.add(strategy)
+  }
+  cell.bad = violations.filter(v => v.cell === currentCell).length
+}
+/** Страница без заданий (карточки «помню / не помню», экзамены): открывается без ошибок консоли и сети, без мусора на экране. */
+async function smokeScreen(url) {
+  const cell = stats.get(currentCell) || stats.set(currentCell, { tasks: 0, bad: 0, ms: [], strategies: new Set() }).get(currentCell)
+  await send('Page.navigate', { url: BASE + url })
+  await sleep(2500)
+  const bad = await ev(`(() => { const t = document.body.innerText; const m = t.match(/undefined|\\bNaN\\b|\\[object Object\\]/); return m ? m[0] : '' })()`)
+  if (bad) await violation('мусор-на-экране', bad)
+  await pageChecks(currentCell)
+  await flushEvents(currentCell)
+  cell.tasks = 1
+  cell.strategies.add('открыт')
+}
+
 /* ---------- прогон ---------- */
 await setup()
 await openMode('word')
@@ -543,6 +603,30 @@ if (!ONLY) {
       if (kind === 'task') await playTool(id, STEPS, strategy)
       else { cell.tasks = 1; cell.strategies.add('открыт'); await pageChecks(currentCell); await flushEvents(currentCell) }
     } catch (e) { await violation('сбой-тренажёра', e.message) }
+  }
+}
+// экраны вне игры (раньше бот их не обходил, docs/bot.md): серии заданий играем, остальное открываем
+if ((!ONLY || process.env.SCREENS === '1') && !GUEST) {
+  const SCREENS = [
+    ['mistakes/Мои ошибки', '/korean/mistakes', '.pg-btns button'],
+    ['marks/Важное', '/korean/marks', '.mk-go .rs-start'],
+    ['repeat/Повторить', '/korean/cabinet?tab=repeat', '.rp-start'],
+  ]
+  let turn = 0
+  for (const [cell, url, startSel] of SCREENS) {
+    currentCell = cell
+    const strategy = STRATEGY === 'all' ? ['right', 'wrong', 'mix70', 'random', 'keys'][turn++ % 5] : STRATEGY
+    try {
+      stats.set(cell, { tasks: 0, bad: 0, ms: [], strategies: new Set() })
+      if (await startScreen(url, startSel)) await playTool(cell, STEPS, strategy)
+      else { warnings.push({ cell, code: 'нет-данных-для-экрана', detail: 'нет заданий: на демо-сервере нет ошибок, важных слов или слов к повторению' }); stats.get(cell).tasks = 1; stats.get(cell).strategies.add('нет данных') }
+    } catch (e) { await violation('сбой-экрана', e.message) }
+  }
+  currentCell = 'today/Сегодня'
+  try { stats.set(currentCell, { tasks: 0, bad: 0, ms: [], strategies: new Set() }); await playToday(STRATEGY === 'all' ? 'mix70' : STRATEGY) } catch (e) { await violation('сбой-экрана', e.message) }
+  for (const [cell, url] of [['review/Повторение (карточки)', '/korean/review'], ['exam/Итоговая оценка: блиц', '/korean/exam?tab=blitz'], ['exam/Итоговая оценка: большой', '/korean/exam?tab=big']]) {
+    currentCell = cell
+    try { await smokeScreen(url) } catch (e) { await violation('сбой-экрана', e.message) }
   }
 }
 if (GUEST && guestWrites.length) await violation('гость-записал-на-сервер', guestWrites.slice(0, 3).join(' '))

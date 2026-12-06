@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Icon from '@/components/Icon.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { errText } from '@/lib/http'
 import { CHECK_DEFAULT, CHECK_MAX, CHECK_MIN, checklistFor, clampCheckSize, snapshot } from '@/data/checklist'
@@ -273,6 +273,19 @@ function showHistory() {
   tab.value = 'history'
 }
 onMounted(() => tab.value === 'history' && void loadHistory())
+
+/** Тестовая сборка для бота-игрока (docs/bot.md, `NUXT_PUBLIC_TEST_HOOKS=1`): все задания дня по порядку на экране (сначала правило, потом слова) и счётчики. В боевой сборке крючка нет. */
+const testHooks = !!useRuntimeConfig().public.testHooks
+onMounted(() => {
+  if (!testHooks) return
+  ;(window as unknown as { __todayProbe?: unknown }).__todayProbe = {
+    tasks: () => JSON.parse(JSON.stringify(all.value.map(t => ({ id: t.id, options: t.options, answer: t.answer, picked: picked.value[t.id] ?? null })))) as unknown,
+    state: () => ({ done: done.value, right: right.value, total: all.value.length }),
+  }
+})
+onBeforeUnmount(() => {
+  if (testHooks) delete (window as unknown as { __todayProbe?: unknown }).__todayProbe
+})
 watch(tab, t => t === 'history' && void loadHistory())
 
 const dateLabel = (d: string) => new Intl.DateTimeFormat('ru-RU', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(d + 'T12:00:00'))
