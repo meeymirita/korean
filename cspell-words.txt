@@ -157,6 +157,7 @@ jamo
 jida
 jima
 jong
+jpegopt
 juse
 krdict
 krow
@@ -237,6 +238,7 @@ panzoomzoom
 passw
 persp
 petalbot
+pdftoppm
 pfam
 PFAMS
 pgslot

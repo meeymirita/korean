@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import SectionHead from '@/components/korean/SectionHead.vue'
-import { KGU_APPENDIX, KGU_FRONT, KGU_INTRO, KGU_TABS, KGU_UNITS, type KguGroup } from '@/data/korean/kgu'
+import KguReader from '@/components/korean/KguReader.vue'
+import { KGU_APPENDIX, KGU_FRONT, KGU_INTRO, KGU_TABS, KGU_UNITS, kguRange, type KguGroup } from '@/data/korean/kgu'
+import { useProgressStore } from '@/stores/progress'
+import { fetchT } from '@/lib/http'
 import { useQueryParam } from '@/composables/useQueryParam'
 import { usePersisted } from '@/composables/usePersisted'
 
@@ -15,6 +18,29 @@ const blocks = computed<Array<KguGroup & { numbered: boolean }>>(() => [
   ...KGU_UNITS.map(g => ({ ...g, numbered: true })),
   { id: 'app', title: 'Приложение', items: KGU_APPENDIX, numbered: false },
 ])
+const progress = useProgressStore()
+/** какие страницы книги уже загружены на сервер (`/api/kgu/pages`); тема открывается, если загружена хотя бы одна её страница */
+const have = ref<Set<number>>(new Set())
+onMounted(async () => {
+  try {
+    const res = await fetchT('/api/kgu/pages', { headers: { Authorization: `Bearer ${progress.bearer}` } })
+    if (res.ok) have.value = new Set(((await res.json()) as { pages: number[] }).pages)
+  } catch {
+    /* без сервера страницы просто не открываются */
+  }
+})
+const reading = ref<{ title: string; from: number; to: number } | null>(null)
+function rangeOf(b: KguGroup, i: number) {
+  const r = kguRange(b.items, i, b.end)
+  if (!r) return null
+  for (let n = r.from; n <= r.to; n++) if (have.value.has(n)) return r
+  return null
+}
+const readable = (b: KguGroup, i: number) => rangeOf(b, i) !== null
+function read(b: KguGroup, i: number) {
+  const r = rangeOf(b, i)
+  if (r) reading.value = { title: b.items[i]!.t, ...r }
+}
 const topics = KGU_UNITS.reduce((n, u) => n + u.items.length, 0)
 
 const isOpen = (id: string) => open.value.includes(id)
@@ -46,16 +72,18 @@ const toggleAll = () => (open.value = allOpen.value ? [] : blocks.value.map(b =>
           </button>
           <div :id="`${b.id}-body`" class="fold" :aria-hidden="!isOpen(b.id)">
             <div class="inner">
-              <div v-for="(i, n) in b.items" :key="i.t" class="row">
+              <component :is="readable(b, n) ? 'button' : 'div'" v-for="(i, n) in b.items" :key="i.t" class="row" :class="{ can: readable(b, n) }" v-bind="readable(b, n) ? { type: 'button', onClick: () => read(b, n) } : {}">
                 <em v-if="b.numbered">{{ String(n + 1).padStart(2, '0') }}</em>
                 <span>{{ i.t }}</span>
+                <u v-if="readable(b, n)">читать</u>
                 <i>{{ i.p }}</i>
-              </div>
+              </component>
             </div>
           </div>
         </section>
       </div>
     </template>
+    <KguReader v-if="reading" :title="reading.title" :from="reading.from" :to="reading.to" @close="reading = null" />
   </div>
 </template>
 
@@ -82,6 +110,10 @@ const toggleAll = () => (open.value = allOpen.value ? [] : blocks.value.map(b =>
 .inner { min-height: 0; overflow: hidden; padding: 0 16px; }
 .on .inner { padding-bottom: 8px; }
 .row { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; font-size: 14.5px; line-height: 1.4; border-top: 1px dashed var(--line); }
+.row { width: 100%; border-left: 0; border-right: 0; border-bottom: 0; background: none; color: inherit; font-family: inherit; text-align: left; }
+.row.can { cursor: pointer; }
+.row.can:hover span { color: var(--gold); }
+.row u { flex: none; text-decoration: none; font-size: 12px; font-weight: 600; color: var(--gold); }
 .row span { flex: 1; min-width: 0; }
 .row em { flex: none; min-width: 20px; font-style: normal; font-weight: 700; font-size: 12px; color: var(--gold); }
 .row i { flex: none; font-style: normal; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }

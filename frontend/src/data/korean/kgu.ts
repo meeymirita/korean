@@ -15,6 +15,8 @@ export interface KguGroup {
   label?: string
   title: string
   items: KguItem[]
+  /** последняя страница группы (последняя тема читается до неё); пока задана только там, где страницы уже загружены */
+  end?: number
 }
 
 /** Вкладки страницы: пока только «Введение», уроки добавим по одному. */
@@ -42,6 +44,7 @@ export const KGU_INTRO: KguGroup[] = [
   {
     id: 'azov',
     title: 'Начнем с азов',
+    end: 40,
     items: [
       { t: '이다 (быть)', p: 26 },
       { t: '있다 (существовать/иметься, иметь)', p: 28 },
@@ -216,3 +219,10 @@ export const KGU_APPENDIX: KguItem[] = [
   { t: 'Пояснения к грамматике на корейском языке', p: 360 },
   { t: 'Список грамматических конструкций', p: 375 },
 ]
+
+/** Страницы книги, которые читает тема: от её страницы до страницы перед следующей темой (у последней темы группы до `end`); нет границы: null. */
+export function kguRange(items: KguItem[], i: number, end?: number): { from: number; to: number } | null {
+  const item = items[i]!
+  const to = i + 1 < items.length ? items[i + 1]!.p - 1 : end
+  return to !== undefined && to >= item.p ? { from: item.p, to } : null
+}

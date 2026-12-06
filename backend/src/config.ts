@@ -64,6 +64,8 @@ export const MUSIC_DIR = path.join(DATA_DIR, 'music')
 export const MUSIC_TMP = path.join(DATA_DIR, 'music-tmp')
 /** Видео влогов, если Яндекс.Диск не настроен (локально): `<имя>.mp4`. На Диске они лежат в korean_video как `vlog-<имя>.mp4`. */
 export const VLOG_DIR = path.join(DATA_DIR, 'vlog')
+/** Страницы купленного учебника Korean Grammar in Use для страницы `/korean/kgu`: `<номер страницы книги>.webp`, только владельцу, в git их нет. */
+export const KGU_DIR = path.join(DATA_DIR, 'kgu')
 /** Одна песня: до 350 МБ (решение владельца 2026-11-14: сборники весят до 330 МБ; то же число в Caddy и на сайте). */
 export const MAX_TRACK_MB = 350
 export const MAX_TRACK = MAX_TRACK_MB * 1024 * 1024
