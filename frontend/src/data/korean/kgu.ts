@@ -219,3 +219,23 @@ export const KGU_APPENDIX: KguItem[] = [
 
 /** Ширина панели с книгой: доля ширины окна; ручка слева меняет её в этих пределах (как в карточке грамматики). */
 export const KGU_SPLIT = { min: 0.25, max: 0.75, def: 0.46 }
+
+/** Тема для закрепления: у всех тем «Введения в корейский язык», «Начнем с азов» и уроков; id вида `u15-1` (урок 15, тема 1) лежит и в адресе `?t=` и на сервере. */
+export interface KguTopic {
+  id: string
+  /** раздел или урок */
+  group: string
+  /** «Урок 15» или название раздела */
+  groupTitle: string
+  title: string
+  /** первая страница книги */
+  page: number
+}
+
+export const kguTopicId = (g: KguGroup, i: number) => `${g.id}-${i + 1}`
+
+export const KGU_TOPICS: KguTopic[] = [...KGU_INTRO, ...KGU_UNITS].flatMap(g =>
+  g.items.map((it, i) => ({ id: kguTopicId(g, i), group: g.id, groupTitle: g.label ? `${g.label}. ${g.title}` : g.title, title: it.t, page: it.p })),
+)
+
+export const KGU_TOPIC_BY_ID: Record<string, KguTopic> = Object.fromEntries(KGU_TOPICS.map(t => [t.id, t]))
