@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
 import type { LessonText } from '@/data/korean/lessons'
 
 /**
@@ -21,6 +22,22 @@ function toggleAll(t: number) {
   props.texts[t]!.lines.forEach((_, j) => (on ? s.delete(key(t, j)) : s.add(key(t, j))))
   shown.value = s
 }
+/** тексты стоят в ряд, ряд листается вправо; вкладки сверху прокручивают к нужному */
+const row = ref<HTMLElement | null>(null)
+const cards: Array<HTMLElement | null> = []
+const cur = ref(0)
+const setCard = (el: Element | ComponentPublicInstance | null, i: number) => { cards[i] = el as HTMLElement | null }
+function go(i: number) {
+  const r = row.value
+  const c = cards[i]
+  if (r && c) r.scrollTo({ left: c.offsetLeft - r.offsetLeft, behavior: 'smooth' })
+}
+function onScroll() {
+  const r = row.value
+  if (!r) return
+  const at = cards.map(c => Math.abs((c?.offsetLeft ?? 0) - r.offsetLeft - r.scrollLeft))
+  cur.value = at.indexOf(Math.min(...at))
+}
 /** реплика диалога: кто говорит и сам текст */
 const SPEAKER = /^([가나]): /
 const who = (ko: string) => (SPEAKER.exec(ko)?.[1] === '나' ? 'b' : 'a')
@@ -29,7 +46,12 @@ const say = (s: string) => s.replace(SPEAKER, '').replace(/^[АБ]: /, '')
 
 <template>
   <div v-if="texts.length" class="lt">
-    <section v-for="(t, i) in texts" :key="t.title" class="text" :class="t.kind" :aria-label="t.title">
+    <div class="tabs" role="tablist">
+      <button v-for="(t, i) in texts" :key="t.title" type="button" role="tab" :class="[t.kind, { on: cur === i }]" :aria-selected="cur === i" @click="go(i)">{{ t.kind === 'dialog' ? 'Диалог' : 'Рассказ' }}</button>
+      <span class="swipe">листай вправо →</span>
+    </div>
+    <div ref="row" class="row" @scroll.passive="onScroll">
+    <section v-for="(t, i) in texts" :key="t.title" :ref="el => setCard(el, i)" class="text" :class="t.kind" :aria-label="t.title">
       <header>
         <span class="tag">{{ t.kind === 'dialog' ? 'Диалог' : 'Рассказ' }}</span>
         <h3>{{ t.title }}</h3>
@@ -55,12 +77,21 @@ const say = (s: string) => s.replace(SPEAKER, '').replace(/^[АБ]: /, '')
         </button>
       </div>
     </section>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.lt { display: flex; flex-direction: column; gap: 16px; }
-.text { --ac: #e86bc0; --ad: #b83a92; --bg: linear-gradient(135deg, #fff1fa, #f6f0ff); display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 14px; border: 1px solid color-mix(in srgb, var(--ac) 35%, transparent); border-radius: 22px; background: var(--bg); box-shadow: 0 10px 26px -20px var(--ad); }
+.lt { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tabs { display: flex; align-items: center; gap: 8px; }
+.tabs button { padding: 5px 14px; border: 1.5px solid transparent; border-radius: 999px; background: rgba(120, 110, 200, .1); color: #4a4f86; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .15s, color .15s; }
+.tabs button.dialog.on { background: #e86bc0; color: #fff; }
+.tabs button.story.on { background: #4fb4d8; color: #fff; }
+.swipe { margin-left: auto; font-size: 12px; color: #6b70a8; }
+/* два текста в ряд: листаются вправо, следующий чуть виден справа */
+.row { display: flex; align-items: flex-start; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 4px; overscroll-behavior-x: contain; }
+.row::-webkit-scrollbar { display: none; }
+.text { flex: 0 0 92%; min-width: 0; scroll-snap-align: start; --ac: #e86bc0; --ad: #b83a92; --bg: linear-gradient(135deg, #fff1fa, #f6f0ff); display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 14px; border: 1px solid color-mix(in srgb, var(--ac) 35%, transparent); border-radius: 22px; background: var(--bg); box-shadow: 0 10px 26px -20px var(--ad); }
 .text.story { --ac: #4fb4d8; --ad: #2d86a8; --bg: linear-gradient(135deg, #eef8ff, #f3f0ff); }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .tag { padding: 3px 11px; border-radius: 999px; background: var(--ac); color: #fff; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
