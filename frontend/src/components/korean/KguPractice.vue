@@ -4,12 +4,16 @@ import { checkBuild, checkType, type KguPart, type BuildTask, type KguLesson, ty
 import { useKguStore, KGU_PASS } from '@/stores/kgu'
 import type { KguTopic } from '@/data/korean/kgu'
 import RichKo from '@/components/korean/RichKo.vue'
+import WordWindows from '@/components/korean/WordWindows.vue'
+import { useWordWindows } from '@/composables/useWordWindows'
+import { analyze } from '@/data/korean/parse'
+import { wordOfSegment } from '@/data/korean/word-segment'
 
 /**
  * Закрепление темы учебника: сначала правило и примеры, потом задания разных видов (выбор формы, поиск ошибки, сборка предложения,
  * пары, ввод). Каждое задание засчитывается один раз; в конце результат пишется в историю, а при достаточном числе верных тема отмечается пройденной.
  */
-const props = withDefaults(defineProps<{ topic: KguTopic; lesson: KguLesson | null; hasPage: boolean; backLabel?: string }>(), { backLabel: 'К содержанию' })
+const props = withDefaults(defineProps<{ topic: KguTopic; lesson: KguLesson | null; hasPage: boolean; backLabel?: string; ruleCard?: string }>(), { backLabel: 'К содержанию' })
 const emit = defineEmits<{ back: []; book: [] }>()
 const store = useKguStore()
 
@@ -59,6 +63,35 @@ function hl(ko: string, parts?: KguPart[]): Array<{ t: string; hit: boolean }> {
   const hits = [...new Set((parts ?? []).filter(p => p.hit).map(p => p.text))].sort((a, b) => b.length - a.length)
   if (!hits.length) return [{ t: ko, hit: false }]
   return ko.split(new RegExp(`(${hits.map(esc).join('|')})`)).map((t, i) => ({ t, hit: i % 2 === 1 })).filter(x => x.t)
+}
+/**
+ * Блок разбора нажимается: слово или форма глагола открывает окно слова, частица и окончание окно правила (те же окна, что на странице «Слова»).
+ * Что не нашлось в словаре и в правилах (формы изучаемой темы вроде «갈까요»), открывает карточку самой темы (`ruleCard`).
+ */
+type PartTarget = { n: number; tense?: number } | { g: string }
+const wins = useWordWindows()
+const targets = new Map<string, PartTarget | null>()
+function targetOf(p: KguPart): PartTarget | null {
+  const k = `${p.kind}|${p.text}|${p.hit ? 1 : 0}`
+  if (targets.has(k)) return targets.get(k)!
+  let t: PartTarget | null = null
+  if (p.kind !== 'note') {
+    const segs = analyze(p.text)
+    for (const s of segs) {
+      const w = wordOfSegment(s)
+      if (w) { t = { n: w.word.n, tense: w.tense }; break }
+    }
+    t ??= segs.find(s => s.g) ? { g: segs.find(s => s.g)!.g! } : null
+    if (!t && p.hit && props.ruleCard) t = { g: props.ruleCard }
+  }
+  targets.set(k, t)
+  return t
+}
+function openPart(p: KguPart) {
+  const t = targetOf(p)
+  if (!t) return
+  if ('g' in t) wins.openRule(t.g)
+  else wins.open(t.n, { tense: t.tense })
 }
 const hasParse = computed(() => !!props.lesson?.examples.some(e => e[2]))
 const allOpen = computed(() => !!props.lesson && props.lesson.examples.filter(e => e[2]).every(e => openEx.value.has(e[0])))
@@ -170,6 +203,7 @@ const bestOf = computed(() => {
 
 <template>
   <div class="kp">
+    <WordWindows v-if="hasParse" />
     <header class="hero">
       <div class="htop">
         <button type="button" class="back" @click="emit('back')">← {{ backLabel }}</button>
@@ -202,6 +236,7 @@ const bestOf = computed(() => {
       </section>
       <section class="card">
         <h3><i class="dot b" />Примеры<span class="cnt">{{ lesson.examples.length }}</span><button v-if="hasParse" type="button" class="all" @click="toggleAllEx">{{ allOpen ? 'свернуть разборы' : 'разобрать все' }}</button></h3>
+        <p v-if="hasParse" class="tip">Нажми на блок в разборе: откроется окно слова или правила.</p>
         <div v-for="([ko, ru, parts], n) in lesson.examples" :key="ko" class="ex" :class="{ on: openEx.has(ko) }">
           <div class="exh">
             <b class="n">{{ n + 1 }}</b>
@@ -214,11 +249,12 @@ const bestOf = computed(() => {
           <div v-if="parts" class="fold" :aria-hidden="!openEx.has(ko)">
             <div class="inner">
               <div class="parts">
-                <div v-for="(p, i) in parts" :key="i" class="part" :class="[p.kind, { hit: p.hit }]">
+                <component :is="targetOf(p) ? 'button' : 'div'" v-for="(p, i) in parts" :key="i" :type="targetOf(p) ? 'button' : undefined" class="part" :class="[p.kind, { hit: p.hit, pick: targetOf(p) }]" :title="targetOf(p) ? 'Открыть окно' : undefined" @click="openPart(p)">
                   <small>{{ p.hit ? 'изучаем' : KIND_LABEL[p.kind] }}</small>
                   <b>{{ p.text }}</b>
                   <span>{{ p.gloss }}</span>
-                </div>
+                  <em v-if="targetOf(p)" class="op">открыть ›</em>
+                </component>
               </div>
             </div>
           </div>
@@ -347,6 +383,11 @@ const bestOf = computed(() => {
 .fold > .inner > .parts { padding: 10px 2px 4px 36px; }
 .parts { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
 .part { --pt: rgba(125, 100, 200, .12); --pl: var(--line); --pi: var(--muted); display: flex; flex-direction: column; gap: 2px; max-width: min(230px, 100%); padding: 8px 12px; border: 1.5px solid var(--pl); border-radius: 14px; background: var(--pt); }
+.tip { margin: -4px 0 8px; font-size: 13px; color: var(--muted); }
+.part { font: inherit; color: inherit; text-align: left; }
+.part.pick { cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.part.pick:hover { transform: translateY(-2px); box-shadow: 0 8px 14px -10px rgba(80, 60, 160, .7); }
+.part .op { margin-top: 2px; font-size: 11.5px; font-style: normal; font-weight: 700; color: var(--pk-d); }
 .part small { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--pi); }
 .part b { font-family: var(--ko); font-size: 20px; line-height: 1.15; color: var(--pi); }
 .part span { font-size: 13px; line-height: 1.35; }

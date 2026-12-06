@@ -40,6 +40,7 @@ onMounted(() => void kgu.load())
         :lesson="lessonOf(current.l)"
         :has-page="false"
         back-label="К урокам"
+        :rule-card="current.l.card"
         @back="cardId = ''"
       />
       <LessonTexts :key="'t' + current.l.id" :texts="lessonTexts(current.l.id)" class="side" />

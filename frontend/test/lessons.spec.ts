@@ -5,6 +5,7 @@ import { parseParts, plainKo } from '@/data/korean/kguSpec'
 import { normalizeAnswer } from '@/data/korean/kguPractice'
 import { analyze } from '@/data/korean/parse'
 import { GRAMMAR_LESSONS, lessonByCard, lessonOf, lessonTexts, lessonTopic } from '@/data/korean/lessons'
+import { useWordWindows } from '@/composables/useWordWindows'
 import LessonView from '@/views/korean/LessonView.vue'
 
 const TOPIC = /^[a-z0-9]{1,6}-\d{1,2}$/
@@ -118,6 +119,40 @@ describe('уроки по темам грамматики', () => {
         }
       }
     }
+  })
+
+  it('блоки разбора нажимаются: слово открывает окно слова, частица и форма темы окно правила', async () => {
+    const w = await mountSuspended(LessonView, { route: '/korean/lesson?c=next_gachi' })
+    const wins = useWordWindows()
+    wins.closeAll()
+    await w.findAll('.ex .how')[0]!.trigger('click')
+    const picks = w.findAll('.ex')[0]!.findAll('.part.pick')
+    expect(picks.length).toBeGreaterThanOrEqual(3)
+    // «같이» (слово словаря) открывает слово
+    await picks[0]!.trigger('click')
+    expect(wins.wins.value.at(-1)?.kind).toBe('word')
+    // «에서» (частица) открывает правило
+    const particle = w.findAll('.ex')[0]!.find('.part.particle')
+    expect(particle.classes()).toContain('pick')
+    await particle.trigger('click')
+    expect(wins.wins.value.at(-1)?.kind).toBe('rule')
+    // «Слово словаря не найдено» не нажимается: реплики-пояснения без кнопки
+    for (const d of w.findAll('.part.note')) expect(d.element.tagName).toBe('DIV')
+    wins.closeAll()
+    w.unmount()
+  })
+
+  it('формы самой темы (갈까요) открывают карточку темы урока', async () => {
+    const w = await mountSuspended(LessonView, { route: '/korean/lesson?c=next_lkka' })
+    const wins = useWordWindows()
+    wins.closeAll()
+    await w.findAll('.ex .how')[0]!.trigger('click')
+    const hit = w.findAll('.ex')[0]!.find('.part.hit')
+    expect(hit.classes()).toContain('pick')
+    await hit.trigger('click')
+    expect(wins.wins.value.at(-1)).toMatchObject({ kind: 'rule', g: 'next_lkka' })
+    wins.closeAll()
+    w.unmount()
   })
 
   it('окно заданий получает тему урока, а не тему учебника', () => {
