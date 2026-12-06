@@ -26,6 +26,25 @@ const rows = computed(() =>
     return { l, ko: c?.ko ?? l.card, ru: c?.ru ?? '', ahead: !!c?.ahead, ok: c?.st === 'ok', done: kgu.isDone(l.id), best, tries: tries.length }
   }),
 )
+/** Все темы книги 1A (карточки с `bk` вида «6-2 ③») по порядку книги, по единицам: у части есть готовый урок, у остальных пока только карточка. */
+const CIRC = '①②③④⑤⑥'
+const orderOf = (bk: string) => {
+  const m = /^(\d+)-(\d+)\s*([①-⑥])?/.exec(bk)
+  return m ? Number(m[1]) * 1000 + Number(m[2]) * 100 + (CIRC.indexOf(m[3] ?? '①') + 1) : 0
+}
+const units = computed(() => {
+  const lessons = new Map(rows.value.map(r => [r.l.card, r]))
+  const cards = G.filter(g => g.bk && /^\d+-\d/.test(g.bk)).sort((a, b) => orderOf(a.bk!) - orderOf(b.bk!))
+  const out: Array<{ unit: number; items: Array<{ c: (typeof cards)[number]; r?: (typeof rows.value)[number] }> }> = []
+  for (const c of cards) {
+    const unit = Math.floor(orderOf(c.bk!) / 1000)
+    let u = out.find(x => x.unit === unit)
+    if (!u) out.push((u = { unit, items: [] }))
+    u.items.push({ c, r: lessons.get(c.id) })
+  }
+  return out
+})
+const lessonCount = computed(() => rows.value.length)
 const current = computed(() => rows.value.find(r => r.l.card === cardId.value) ?? null)
 onMounted(() => void kgu.load())
 </script>
@@ -46,24 +65,29 @@ onMounted(() => void kgu.load())
       <LessonTexts :key="'t' + current.l.id" :texts="lessonTexts(current.l.id)" class="side" />
     </div>
     <template v-else>
-      <p class="intro">Уроки к ближайшим темам книги: коротко правило и примеры, потом задания (выбрать форму, вписать, собрать предложение, найти ошибку). Это подготовка к занятию с Лерой. Тема попадёт в «Сегодня» и в игры, только когда ты отметишь карточку пройденной.</p>
+      <p class="intro">Все темы книги 1A по единицам. У тем с готовым уроком есть кнопка «Начать урок»: коротко правило и примеры, потом задания (выбрать форму, вписать, собрать предложение, найти ошибку). Это подготовка к занятию с Лерой. Тема попадёт в «Сегодня» и в игры, только когда ты отметишь карточку пройденной.</p>
       <p v-if="kgu.error" class="err">Не получилось загрузить результаты: {{ kgu.error }}</p>
-      <div class="list">
-        <article v-for="r in rows" :key="r.l.id" class="item" :class="{ done: r.done }">
-          <small>{{ r.l.unit }}</small>
-          <h3>{{ r.ko }}</h3>
-          <p>{{ r.ru }}</p>
-          <p class="stat">
-            <template v-if="r.done">✓ пройден</template>
-            <template v-else-if="r.tries">лучший результат {{ r.best }}% (нужно {{ Math.round(KGU_PASS * 100) }}%)</template>
-            <template v-else>ещё не проходил(а)</template>
-          </p>
-          <div class="acts">
-            <button type="button" class="go" @click="cardId = r.l.card">{{ r.tries ? 'Ещё раз' : 'Начать урок' }}</button>
-            <button type="button" class="ghost" @click="open(r.l.card)">Карточка</button>
-          </div>
-        </article>
-      </div>
+      <p class="count">Темы книги 1A: {{ units.reduce((n, u) => n + u.items.length, 0) }}, уроки готовы к {{ lessonCount }}</p>
+      <section v-for="u in units" :key="u.unit" class="unit">
+        <h2>Единица {{ u.unit }}</h2>
+        <div class="list">
+          <article v-for="{ c, r } in u.items" :key="c.id" class="item" :class="{ done: r?.done, soon: !r }">
+            <small>{{ c.bk }}</small>
+            <h3>{{ c.ko }}</h3>
+            <p>{{ c.ru }}</p>
+            <p class="stat">
+              <template v-if="!r">урок готовится</template>
+              <template v-else-if="r.done">✓ пройден</template>
+              <template v-else-if="r.tries">лучший результат {{ r.best }}% (нужно {{ Math.round(KGU_PASS * 100) }}%)</template>
+              <template v-else>ещё не проходил(а)</template>
+            </p>
+            <div class="acts">
+              <button v-if="r" type="button" class="go" @click="cardId = r.l.card">{{ r.tries ? 'Ещё раз' : 'Начать урок' }}</button>
+              <button type="button" class="ghost" @click="open(c.id)">Карточка</button>
+            </div>
+          </article>
+        </div>
+      </section>
     </template>
   </div>
 </template>
@@ -77,6 +101,10 @@ onMounted(() => void kgu.load())
 }
 .intro { margin: 14px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
 .err { margin: 10px 0 0; color: #b3425f; font-size: 14px; }
+.count { margin: 12px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.unit { margin-top: 22px; }
+.unit h2 { margin: 0; padding-bottom: 6px; border-bottom: 2px solid var(--line); font-size: 18px; color: #3d3a66; }
+.item.soon { background: transparent; border-style: dashed; }
 .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; margin-top: 16px; }
 .item { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .item.done { border-color: var(--pink); background: var(--gold-soft); }
