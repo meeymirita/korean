@@ -29,7 +29,7 @@
 | `yadisk/`, `video/`, `pic/` | Яндекс.Диск (копии, зеркало картинок), раздача видео и картинок грамматики 302-ссылкой на Диск; список, загрузка и удаление картинок грамматики владельцем (`/api/pic/grammar`, `docs/disk-and-telegram.md`) |
 | `cache/` | общий кэш (`CacheService`, отдельный Redis `redis-cache`, раздел «Кэш» ниже) |
 | `manhwa/` | манхва: список, главы, картинки с Диска и файловый кэш, состояние читалки (`/api/manhwa/_state`, `_prefs`), `docs/manhwa.md` |
-| `kgu/` | страницы купленного учебника Korean Grammar in Use (`/api/kgu/pages`, `PUT/GET /api/kgu/pages/<номер страницы книги>`, только владелец; файлы `DATA_DIR/kgu/<номер>.webp`, в git их нет; `docs/data.md`) |
+| `kgu/` | страницы купленного учебника Korean Grammar in Use (`/api/kgu/pages`, `PUT/GET /api/kgu/pages/<номер страницы книги>`, только владелец; файлы `DATA_DIR/kgu/<номер>.webp`, в git их нет) и отметки «пройдено» с историей закрепления тем (`GET/PUT /api/kgu/state`, `meta.kgu_v1`; `docs/data.md`) |
 | `topik/` | результаты теста слов и пробников TOPIK I (`/api/topik`, только владелец) |
 | `translation-sets/` | «Перевод по грамматикам»: пул предложений (`pool.data.ts` создаёт `scripts/build-translation-pool.mjs`), наборы, проверка Claude, случайный набор (`/api/translation-sets`, `docs/translate-sets.md`) |
 | `docs-site/` | страница «Документация»: HTML из всех `.md` проекта (`docs.data.ts` создаёт `scripts/build-docs-site.mjs`), список, файл и поиск (`/api/docs-site`, только владелец, `docs/docs-site.md`) |

@@ -12,6 +12,11 @@ describe('закрепление тем учебника', () => {
     expect(KGU_TOPIC_BY_ID['u15-1']!.page).toBe(238)
   })
 
+  it('у каждой темы книги есть задания', () => {
+    const missing = KGU_TOPICS.filter(t => !KGU_LESSONS[t.id]).map(t => t.id)
+    expect(missing).toEqual([])
+  })
+
   it('у каждого урока своя тема, правило, примеры и задания разных видов', () => {
     for (const [id, l] of Object.entries(KGU_LESSONS)) {
       expect(KGU_TOPIC_BY_ID[id], `нет темы ${id}`).toBeTruthy()
