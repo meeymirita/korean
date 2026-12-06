@@ -321,7 +321,7 @@ const bestOf = computed(() => {
         </template>
 
         <div v-if="answered" class="fb" :class="wasRight ? 'ok' : 'bad'">
-          <b>{{ wasRight ? 'Верно!' : 'Пока нет.' }}</b> <RichKo :text="task.why" />
+          <p class="why"><b>{{ wasRight ? 'Верно!' : 'Пока нет.' }}</b> <RichKo :text="task.why" /></p>
           <button type="button" class="primary" @click="next">{{ idx + 1 >= tasks.length ? 'Итог' : 'Дальше →' }}</button>
         </div>
       </section>
@@ -440,6 +440,7 @@ const bestOf = computed(() => {
 .typed input.ok { border-color: #3fa66b; } .typed input.bad { border-color: #d0506d; }
 .good { margin: 0; color: #2f8a57; font-weight: 600; }
 .fb { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px; border-radius: 16px; line-height: 1.6; font-size: 14.5px; }
+.fb .why { margin: 0; }
 .fb.ok { background: rgba(63, 166, 107, .12); } .fb.bad { background: rgba(208, 80, 109, .1); }
 .done { text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 26px 20px; background: var(--grad); }
 .done h3 { justify-content: center; font-size: 20px; margin: 0; letter-spacing: 0; }

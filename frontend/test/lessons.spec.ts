@@ -234,6 +234,23 @@ describe('уроки по темам грамматики', () => {
     expect(typed('iga').find(t => t.q.startsWith('시험'))?.a).toEqual(['이', '은'])
   })
 
+  it('ответ на задание: пояснение одним абзацем, а не по куску в строке (корейское в «таблетках» не рвёт текст)', async () => {
+    const w = await mountSuspended(LessonView, { route: '/korean/lesson?c=man' })
+    await w.find('.primary.big').trigger('click')
+    // первое задание: выбор или ввод
+    const input = w.find('.typed input')
+    if (input.exists()) {
+      await input.setValue('만')
+      await w.find('.typed').trigger('submit')
+    } else await w.find('.opt').trigger('click')
+    const fb = w.find('.fb')
+    expect(fb.exists()).toBe(true)
+    // в блоке ответа только абзац пояснения и кнопка «Дальше»
+    expect(fb.findAll(':scope > *').map(e => e.element.tagName)).toEqual(['P', 'BUTTON'])
+    expect(fb.find('.why').text()).toMatch(/Верно|Пока нет/)
+    w.unmount()
+  })
+
   it('окно заданий получает тему урока, а не тему учебника', () => {
     const l = GRAMMAR_LESSONS[0]!
     const topic = lessonTopic(l, '같이')
