@@ -4,7 +4,7 @@
  * Задания строятся из примеров сами: вставить форму (выбор или ввод), собрать предложение, найти пары, найти ошибку.
  * Так тема добавляется только данными, а задания верны по построению: ответ всегда взят из примера книги.
  */
-import type { BuildTask, ChooseTask, KguLesson, KguPart, KguTask, MatchTask, TypeTask } from './kguPractice'
+import type { BuildTask, ChooseTask, KguLesson, KguPart, KguTable, KguTask, MatchTask, TypeTask } from './kguPractice'
 
 export interface KguEx {
   /** предложение; изучаемая форма в скобках: `옷을 [사러] 시장에 가요.` */
@@ -42,6 +42,8 @@ export interface KguSpec {
   rule: string[]
   ex: KguEx[]
   err?: KguErr[]
+  /** таблицы урока (из карточки и добавочные) */
+  tables?: KguTable[]
   source: string
 }
 
@@ -118,5 +120,5 @@ export function lessonFromSpec(s: KguSpec): KguLesson {
     ...errs,
     ...builds.slice(1),
   ]
-  return { formula: s.formula, rule: s.rule, examples: s.ex.map(e => (e.parse ? [plainKo(e.ko), e.ru, parseParts(e.parse)] : [plainKo(e.ko), e.ru]) as [string, string, KguPart[]?]), tasks, source: s.source }
+  return { formula: s.formula, rule: s.rule, examples: s.ex.map(e => (e.parse ? [plainKo(e.ko), e.ru, parseParts(e.parse)] : [plainKo(e.ko), e.ru]) as [string, string, KguPart[]?]), tasks, ...(s.tables?.length ? { tables: s.tables } : {}), source: s.source }
 }

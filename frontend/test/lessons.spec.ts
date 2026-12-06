@@ -5,6 +5,7 @@ import { D } from '@/data/korean/words'
 import { parseParts, plainKo } from '@/data/korean/kguSpec'
 import { normalizeAnswer } from '@/data/korean/kguPractice'
 import { analyze } from '@/data/korean/parse'
+import { wordOfSegment } from '@/data/korean/word-segment'
 import { ALL_LESSONS, CARD_LESSONS, GRAMMAR_LESSONS, lessonByCard, lessonOf, lessonTexts, lessonTopic } from '@/data/korean/lessons'
 import { useWordWindows } from '@/composables/useWordWindows'
 import LessonView from '@/views/korean/LessonView.vue'
@@ -272,6 +273,8 @@ describe('уроки по темам грамматики', () => {
       expect(ts.length, l.card).toBeGreaterThanOrEqual(15)
       expect(ts.length, l.card).toBeLessThanOrEqual(25)
       expect(ts.map(t => JSON.stringify(t))).toEqual(wordTasks(l.id, ws).map(t => JSON.stringify(t)))
+      const qs = ts.flatMap(t => (t.k === 'choose' || t.k === 'type' ? [t.q] : []))
+      expect(new Set(qs).size, `${l.card}: повторяется вопрос`).toBe(qs.length)
       for (const t of ts) {
         if (t.k === 'choose') {
           expect(new Set(t.opts).size, `${l.card}: ${t.q}`).toBe(t.opts.length)
@@ -306,6 +309,37 @@ describe('уроки по темам грамматики', () => {
     await chips[0]!.trigger('click')
     expect(wins.wins.value.at(-1)?.kind).toBe('word')
     wins.closeAll()
+    w.unmount()
+  })
+
+  it('таблицы урока: ровные, без разметки, числа верные, слова примеров из словаря, на странице видны', async () => {
+    const { LESSON_TABLES } = await import('@/data/korean/lessonTables')
+    const { lessonItems } = await import('@/data/korean/lessonWords')
+    for (const l of CARD_LESSONS) {
+      for (const t of lessonOf(l).tables ?? []) {
+        for (const r of t.rows) {
+          expect(r.length, `${l.card}: ${t.title ?? t.head.join('|')}`).toBe(t.head.length)
+          for (const c of [...r, ...t.head]) expect(c, l.card).not.toMatch(/[{}<>]/)
+        }
+      }
+    }
+    for (const t of LESSON_TABLES.next_sigan!) {
+      for (const c of t.rows.flat().filter(x => /[가-힣]/.test(x) && /[.?]$/.test(x))) {
+        const unknown = analyze(c).filter(x => x.type === 'word' && !wordOfSegment(x) && !/^\d/.test(x.text))
+        expect(unknown.map(x => x.text), c).toEqual([])
+      }
+    }
+    const one = LESSON_TABLES.next_sigan!.find(t => t.title?.startsWith('Числа 1–10'))!
+    expect(one.rows.map(r => r.slice(1).join('/'))).toEqual(['하나/한/일', '둘/두/이', '셋/세/삼', '넷/네/사', '다섯/다섯/오', '여섯/여섯/육', '일곱/일곱/칠', '여덟/여덟/팔', '아홉/아홉/구', '열/열/십'])
+    const l = CARD_LESSONS.find(x => x.card === 'next_sigan')!
+    const tables = lessonOf(l).tables!
+    expect(tables.length).toBeGreaterThanOrEqual(10)
+    const words = lessonItems('next_sigan', l.id, []).map(w => w.ko)
+    expect(words).toHaveLength(25)
+    for (const k of ['오늘', '내일', '모레', '주말', '매일', '이번 주']) expect(words).toContain(k)
+    const w = await mountSuspended(LessonView, { route: '/korean/lesson?c=next_sigan' })
+    expect(w.findAll('.tb').length).toBe(tables.length)
+    expect(w.text()).toContain('Две системы чисел')
     w.unmount()
   })
 

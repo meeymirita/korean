@@ -243,6 +243,19 @@ const bestOf = computed(() => {
         <p class="formula"><RichKo :text="lesson.formula" /></p>
         <ol class="rule"><li v-for="r in lesson.rule" :key="r"><RichKo :text="r" /></li></ol>
       </section>
+      <section v-if="lesson.tables?.length" class="card">
+        <h3><i class="dot g" />Таблицы<span class="cnt">{{ lesson.tables.length }}</span></h3>
+        <div v-for="(t, i) in lesson.tables" :key="i" class="tb">
+          <h4 v-if="t.title">{{ t.title }}</h4>
+          <div class="tb-scroll">
+            <table>
+              <thead><tr><th v-for="(h, j) in t.head" :key="j"><RichKo :text="h" /></th></tr></thead>
+              <tbody><tr v-for="(r, k) in t.rows" :key="k"><td v-for="(c, j) in r" :key="j"><RichKo :text="c" /></td></tr></tbody>
+            </table>
+          </div>
+          <p v-if="t.note" class="tb-note"><RichKo :text="t.note" /></p>
+        </div>
+      </section>
       <section class="card">
         <h3><i class="dot b" />Примеры<span class="cnt">{{ lesson.examples.length }}</span><button v-if="hasParse" type="button" class="all" @click="toggleAllEx">{{ allOpen ? 'свернуть разборы' : 'разобрать все' }}</button></h3>
         <p v-if="hasParse" class="tip">Нажми на блок в разборе: откроется окно слова или правила.</p>
@@ -361,6 +374,15 @@ const bestOf = computed(() => {
 .hero .htop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .unit { align-self: flex-start; margin-top: 6px; padding: 3px 11px; border-radius: 999px; background: rgba(255, 255, 255, .75); color: var(--pk-d); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .hero h2 { margin: 2px 0 0; font-family: var(--ko); font-size: clamp(26px, 5vw, 38px); line-height: 1.2; color: #2a2358; word-break: keep-all; }
+.dot.g { background: linear-gradient(135deg, #5ec59a, #a5e6c9); box-shadow: 0 0 0 4px rgba(63, 166, 107, .18); }
+.tb { margin-top: 14px; }
+.tb h4 { margin: 0 0 6px; font-size: 14px; color: var(--pk-d); }
+.tb-scroll { overflow-x: auto; border-radius: 12px; border: 1px solid rgba(120, 110, 200, .18); }
+.tb table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tb th { padding: 7px 10px; background: rgba(232, 107, 192, .1); color: #6b70a8; font-size: 12px; text-align: left; white-space: nowrap; }
+.tb td { padding: 7px 10px; border-top: 1px solid rgba(120, 110, 200, .12); vertical-align: top; }
+.tb tbody tr:nth-child(even) td { background: rgba(120, 110, 200, .04); }
+.tb-note { margin: 6px 2px 0; font-size: 13px; color: #6b70a8; }
 .vocab-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .vocab-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 12px; border: 1px solid rgba(184, 58, 146, .18); border-radius: 12px; background: #fff; cursor: pointer; font: inherit; text-align: left; transition: transform .15s, box-shadow .15s; }
 .vocab-item:hover { transform: translateY(-1px); box-shadow: 0 6px 14px -8px rgba(184, 58, 146, .6); }

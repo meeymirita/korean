@@ -53,6 +53,14 @@ export interface KguPart {
   hit?: boolean
 }
 
+/** таблица в уроке: заголовки столбцов, строки, пояснение под таблицей */
+export interface KguTable {
+  title?: string
+  head: string[]
+  rows: string[][]
+  note?: string
+}
+
 export interface KguLesson {
   /** формула: как строится форма */
   formula: string
@@ -61,6 +69,8 @@ export interface KguLesson {
   /** примеры: корейский и перевод */
   examples: Array<[string, string, KguPart[]?]>
   tasks: KguTask[]
+  /** таблицы с примерами (в уроках из карточек: таблицы карточки и добавочные) */
+  tables?: KguTable[]
   /** откуда материал, для подписи на странице */
   source: string
 }

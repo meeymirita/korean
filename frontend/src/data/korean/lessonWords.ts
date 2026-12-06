@@ -59,6 +59,8 @@ interface Profile {
   attach?: Attach
   /** слова, которых в этом наборе быть не должно */
   skip?: ReadonlySet<string>
+  /** взять все пункты по порядку (не перемешивать и не отбирать случайные): для тем с готовым полным списком */
+  all?: boolean
 }
 
 /** Существительные: первые `n` слов категории словаря (они идут в порядке изучения), без глаголов, прилагательных и слов не из `STUDY`. */
@@ -124,7 +126,10 @@ const PROFILES: Record<string, Profile> = {
   too_do: { pool: { cats: { еда: 60, Люди: 30 } }, attach: { fixed: '도' }, skip: new Set(['우리', '너']) },
   future_my: { pool: { pos: 'verb' } },
   man: { pool: { cats: { еда: 50, Люди: 30, окружение: 40 } }, attach: { fixed: '만' }, skip: new Set(['이것', '그것', '저것', '이거', '그거', '저거', '반']) },
-  next_sigan: { pool: { keys: ['시', '분', '시간', '오전', '오후', '아침', '점심', '저녁', '밤', '낮', '새벽', '지금', '언제', '몇', '하루'] } },
+  next_sigan: {
+    pool: { keys: ['오늘', '내일', '모레', '어제', '이번 주', '다음 주', '지난주', '주말', '평일', '매일', '새벽', '아침', '오전', '점심', '낮', '오후', '저녁', '밤', '지금', '시', '분', '시간', '몇', '언제', '요일'] },
+    all: true,
+  },
   next_buteo: {
     pool: {
       phrases: [
@@ -193,6 +198,7 @@ function pool(card: string, rnd: () => number, own: Set<number>): LessonItem[] {
   if (!prof) return []
   const p = prof.pool
   const sortOwn = (ws: Word[]) => {
+    if (prof.all) return ws
     const mixed = shuffled(ws, rnd)
     return [...mixed.filter(w => own.has(w.n)), ...mixed.filter(w => !own.has(w.n))]
   }
@@ -230,7 +236,7 @@ export function lessonItems(card: string, id: string, sentences: string[]): Less
   // одинаковый перевод или запись у двух пунктов сбивает выбор: оставляем первый
   const seen = new Set<string>()
   const uniq = all.filter(i => (seen.has(i.ko) || seen.has(i.ru) ? false : (seen.add(i.ko), seen.add(i.ru), true)))
-  return uniq.slice(0, want)
+  return uniq.slice(0, PROFILES[card]!.all ? LESSON_WORDS_MAX : want)
 }
 
 export const WORD_TASKS_MIN = 15
@@ -246,7 +252,9 @@ export function wordTasks(id: string, items: LessonItem[]): KguTask[] {
   const rnd = seededRandom(`${id}:tasks`)
   const order = shuffled(items, rnd)
   const others = (it: LessonItem) => shuffled(order.filter(x => x.ko !== it.ko && x.ru !== it.ru), rnd)
-  const first: KguTask[] = order.map((it, i): ChooseTask => {
+  // пункты, попавшие в «пары», уже повторены: отдельного вопроса про них в первом проходе нет
+  const inPairs = new Set(order.slice(0, order.length >= 10 ? 10 : order.length >= 5 ? 5 : 0).map(x => x.ko))
+  const first: KguTask[] = order.filter(it => !inPairs.has(it.ko)).map((it, i): ChooseTask => {
     const rest = others(it)
     if (i % 2 === 0) return { k: 'choose', label: 'Слово урока: перевод', q: `${it.ko} — это…`, opts: [it.ru, ...rest.slice(0, 3).map(x => x.ru)], a: 0, why: `${it.ko} — ${it.ru}` }
     const bad = it.wrong ? [it.wrong, ...rest.slice(0, 2).map(x => x.ko)] : rest.slice(0, 3).map(x => x.ko)
@@ -266,9 +274,22 @@ export function wordTasks(id: string, items: LessonItem[]): KguTask[] {
       : { k: 'choose', label: 'Слово урока: по-корейски', q: `Как по-корейски: «${it.ru}»?`, opts: [it.ko, ...rest.slice(0, 3).map(x => x.ko)], a: 0, why: `${it.ko} — ${it.ru}` }
   })
   const pairsOf = (xs: LessonItem[]): MatchTask => ({ k: 'match', q: 'Слова урока: соедини перевод с корейским', pairs: xs.map(x => [x.ru, x.ko] as [string, string]), why: 'Все пункты из набора этого урока.' })
-  const matches: MatchTask[] = [order.slice(0, 5), order.slice(5, 10)].filter(c => c.length === 5).map(pairsOf)
-  const total = Math.min(WORD_TASKS_MAX, Math.max(WORD_TASKS_MIN, items.length + 3 + Math.floor(rnd() * 5)))
-  const body = [...first, ...second].slice(0, Math.max(0, total - matches.length))
+  const matchSets = [order.slice(0, 5), order.slice(5, 10)].filter(c => c.length === 5)
+  const matches: MatchTask[] = matchSets.map(pairsOf)
+  const total = Math.min(WORD_TASKS_MAX, Math.max(WORD_TASKS_MIN, matches.length + first.length + 3 + Math.floor(rnd() * 5)))
+  // третий проход, если до минимума не хватает: каждый пункт ещё раз в другую сторону
+  const third: KguTask[] = shuffled(order, rnd).map((it, i): ChooseTask => {
+    const rest = others(it)
+    return i % 2
+      ? { k: 'choose', label: 'Слово урока: перевод', q: `${it.ko} — это…`, opts: [it.ru, ...rest.slice(0, 3).map(x => x.ru)], a: 0, why: `${it.ko} — ${it.ru}` }
+      : { k: 'choose', label: 'Слово урока: по-корейски', q: `Как по-корейски: «${it.ru}»${it.label ? ` ${it.label}` : ''}?`, opts: [it.ko, ...(it.wrong ? [it.wrong, ...rest.slice(0, 2).map(x => x.ko)] : rest.slice(0, 3).map(x => x.ko))], a: 0, why: `${it.ko} — ${it.ru}` }
+  })
+  const seenQ = new Set<string>()
+  const distinct = [...first, ...second, ...third].filter(t => {
+    const q = t.k === 'choose' || t.k === 'type' ? t.q : ''
+    return !q || (seenQ.has(q) ? false : (seenQ.add(q), true))
+  })
+  const body = distinct.slice(0, Math.max(0, total - matches.length))
   const half = Math.floor(body.length / 2)
   return [...(matches[0] ? [matches[0]] : []), ...body.slice(0, half), ...(matches[1] ? [matches[1]] : []), ...body.slice(half)]
 }
