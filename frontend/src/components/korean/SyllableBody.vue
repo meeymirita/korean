@@ -113,8 +113,9 @@ const SECTIONS = [
 .rsyl-note { font-size: 14px; line-height: 1.25; font-weight: 600; color: var(--rsyl-violet); }
 
 /* сборка слова: часть + часть = слово */
-.rsyl-build { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; margin-top: 12px; }
-.rsyl-eq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 14px; background: #fff; border: 1px solid var(--rsyl-line); border-radius: 14px; }
+.rsyl-build { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.rsyl-eq { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; max-width: 100%; overflow-x: auto; white-space: nowrap; padding: 10px 16px; background: #fff; border: 1px solid var(--rsyl-line); border-radius: 14px; }
+.rsyl-eq > * { flex: none; }
 .rsyl-part { display: inline-flex; flex-direction: column; align-items: center; padding: 2px 10px; border-radius: 10px; background: #f1edff; }
 .rsyl-pk { font-family: var(--rsyl-ko); font-size: 23px; font-weight: 700; color: var(--rsyl-violet); }
 .rsyl-part small { font-size: 13px; line-height: 1.2; color: var(--rsyl-muted); }
@@ -134,7 +135,12 @@ const SECTIONS = [
   .rsyl-m { width: auto; }
   .rsyl-g { flex-direction: column; }
   .rsyl-gm { flex-basis: auto; }
-  .rsyl-build { grid-template-columns: 1fr; }
+  .rsyl-eq { flex: 1 1 100%; gap: 5px; padding: 8px 10px; }
+  .rsyl-pk { font-size: 17px; }
+  .rsyl-part { padding: 2px 7px; }
+  .rsyl-part small, .rsyl-eq .rsyl-ru { font-size: 11px; }
+  .rsyl-res .rsyl-ko { font-size: 16px; }
+  .rsyl-res { padding: 2px 7px; }
 }
 
 /* печатная копия (кнопка «Печать / PDF»): на экране скрыта, при печати остаётся только она */
@@ -169,8 +175,8 @@ const SECTIONS = [
   .rsyl-print .rsyl-gm { flex-basis: 100px; font-size: 9pt; }
   .rsyl-print .rsyl-ko { font-size: 11.5pt; }
   .rsyl-print .rsyl-ru, .rsyl-print .rsyl-note { font-size: 7.5pt; }
-  .rsyl-print .rsyl-build { grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 7px; }
-  .rsyl-print .rsyl-eq { gap: 3px 5px; padding: 5px 8px; border-color: #ddd9ee; border-radius: 10px; break-inside: avoid; }
+  .rsyl-print .rsyl-build { gap: 5px; margin-top: 7px; }
+  .rsyl-print .rsyl-eq { overflow: visible; gap: 5px; padding: 5px 8px; border-color: #ddd9ee; border-radius: 10px; break-inside: avoid; }
   .rsyl-print .rsyl-pk { font-size: 12pt; }
   .rsyl-print .rsyl-part { padding: 1px 7px; border-radius: 8px; }
   .rsyl-print .rsyl-part small { font-size: 7.5pt; }
