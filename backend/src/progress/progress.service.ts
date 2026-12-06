@@ -3,7 +3,8 @@
  * сервер раскладывает их по таблицам answers / words / days / meta, а GET /api/progress собирает из них тот же объект,
  * который сайт использовал раньше. Правила (что считается выученным, как растёт серия) повторяют сайт: см. tests/parity.test.mjs.
  */
-import { BadRequestException, Injectable } from '@nestjs/common'
+import { BadRequestException, Injectable, Optional } from '@nestjs/common'
+import { CacheService } from '../cache/cache.service.js'
 import { Db } from '../db/db.service.js'
 import { pruneImages } from '../images/images.service.js'
 import { Profile, Settings } from './progress.types.js'
@@ -60,7 +61,17 @@ const MOODS = ['easy', 'ok', 'hard'] as const
 
 @Injectable()
 export class ProgressService {
-  constructor(private readonly db: Db) {}
+  /** Без внедрённого кэша (юнит-тесты) работает кэш в памяти процесса, как у манхвы. */
+  constructor(private readonly db: Db, @Optional() private readonly cache: CacheService = new CacheService()) {}
+
+  /**
+   * Кэш выборок владельца (`owner:` по правилу `CacheService`): ключ несёт версию группы `owner:progress`, `apply()` поднимает её после коммита,
+   * поэтому после любой записи (ответ, время, настроение, профиль, настройки, сброс, импорт) старые ответы не находятся. Время жизни страхует
+   * от записи мимо `apply()` (восстановление базы из копии) и от «окон» вида «последние 7 дней».
+   */
+  private async cached<T>(name: string, ttlSec: number, fn: () => Promise<T>): Promise<T> {
+    return this.cache.wrap(`owner:progress:${await this.cache.version('owner:progress')}:${name}`, ttlSec, fn)
+  }
 
   private async json<T>(key: string, fallback: T): Promise<T> {
     try {
@@ -76,7 +87,11 @@ export class ProgressService {
    * Отчёт по режимам: по каждой паре «раздел + режим» ответы, верные, дни занятий, последний раз и примерное время
    * (промежутки между ответами до 90 секунд, после долгой паузы засчитывается 15 секунд на ответ). Общее время берётся из таймера занятий.
    */
-  async report(days: number) {
+  report(days: number) {
+    return this.cached(`report:${days}`, 120, () => this.reportLoad(days))
+  }
+
+  private async reportLoad(days: number) {
     const since = days ? Date.now() - days * 86_400_000 : 0
     const sinceDay = days ? dayKeyOf(since) : ''
     const rows = new Map<string, { source: string; mode: string; ok: number; bad: number; days: Set<string>; first: number; last: number; sec: number }>()
@@ -112,7 +127,11 @@ export class ProgressService {
   }
 
   /** Ответы по часу дня (0–23, местное время сервера) за период — паттерн усталости: в какое время суток больше ошибок. */
-  async clock(days: number) {
+  clock(days: number) {
+    return this.cached(`clock:${days}`, 300, () => this.clockLoad(days))
+  }
+
+  private async clockLoad(days: number) {
     const since = days ? Date.now() - days * 86_400_000 : 0
     const rows = (await (await this.db.orm()).answer.findMany({ where: { t: { gte: BigInt(since) } }, select: { t: true, ok: true } })).map(a => ({ ...a, t: Number(a.t) }))
     const hours = Array.from({ length: 24 }, () => ({ ok: 0, bad: 0 }))
@@ -125,7 +144,11 @@ export class ProgressService {
   }
 
   /** «Эта неделя vs прошлая»: ответы и время занятий за последние 7 дней против предыдущих 7. */
-  async weekCompare() {
+  weekCompare() {
+    return this.cached('weeks', 120, () => this.weekCompareLoad())
+  }
+
+  private async weekCompareLoad() {
     const now = Date.now()
     const week = 7 * 86_400_000
     const curSince = now - week
@@ -153,7 +176,11 @@ export class ProgressService {
   }
 
   /** Ответы по дням для графика отчёта: от `days` дней назад до сегодня (0 — с первого ответа, не больше 120 дней), пустые дни с нулями. */
-  async series(source: string, mode: string | undefined, days: number) {
+  series(source: string, mode: string | undefined, days: number) {
+    return this.cached(`series:${source}|${mode ?? '*'}|${days}`, 120, () => this.seriesLoad(source, mode, days))
+  }
+
+  private async seriesLoad(source: string, mode: string | undefined, days: number) {
     const where = { source, ...(mode === undefined ? {} : { mode }) }
     const orm = await this.db.orm()
     const firstRow = await orm.answer.findFirst({ where, orderBy: { t: 'asc' }, select: { t: true } })
@@ -200,7 +227,11 @@ export class ProgressService {
     return { items, ok, bad }
   }
 
-  async read() {
+  read() {
+    return this.cached('read', 300, () => this.readLoad())
+  }
+
+  private async readLoad() {
     const days: Record<string, number> = {}
     const all: Record<string, number> = {}
     const orm = await this.db.orm()
@@ -246,6 +277,7 @@ export class ProgressService {
       for (const op of ops as Record<string, unknown>[]) await this.one(op)
       await this.db.setMeta('updated', String(Date.now()))
     })
+    await this.cache.bump('owner:progress') // только после коммита: читающий уже видит новые данные
     void pruneImages(this.db) // старая обложка удаляется через час после замены
     return { ok: true, applied: (ops as unknown[]).length }
   }
