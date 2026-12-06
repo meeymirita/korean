@@ -88,10 +88,10 @@ const say = (s: string) => s.replace(SPEAKER, '').replace(/^[АБ]: /, '')
 .tabs button.dialog.on { background: #e86bc0; color: #fff; }
 .tabs button.story.on { background: #4fb4d8; color: #fff; }
 .swipe { margin-left: auto; font-size: 12px; color: #6b70a8; }
-/* два текста в ряд: листаются вправо, следующий чуть виден справа */
-.row { display: flex; align-items: flex-start; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 4px; overscroll-behavior-x: contain; }
+/* два текста в ряд: каждый на всю ширину, листаются вправо; отступы вокруг, чтобы тень карточки не обрезалась */
+.row { display: flex; align-items: flex-start; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: -6px -10px; padding: 6px 10px 26px; overscroll-behavior-x: contain; }
 .row::-webkit-scrollbar { display: none; }
-.text { flex: 0 0 92%; min-width: 0; scroll-snap-align: start; --ac: #e86bc0; --ad: #b83a92; --bg: linear-gradient(135deg, #fff1fa, #f6f0ff); display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 14px; border: 1px solid color-mix(in srgb, var(--ac) 35%, transparent); border-radius: 22px; background: var(--bg); box-shadow: 0 10px 26px -20px var(--ad); }
+.text { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; --ac: #e86bc0; --ad: #b83a92; --bg: linear-gradient(135deg, #fff1fa, #f6f0ff); display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 14px; border: 1px solid color-mix(in srgb, var(--ac) 35%, transparent); border-radius: 22px; background: var(--bg); box-shadow: 0 8px 14px -12px var(--ad); }
 .text.story { --ac: #4fb4d8; --ad: #2d86a8; --bg: linear-gradient(135deg, #eef8ff, #f3f0ff); }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .tag { padding: 3px 11px; border-radius: 999px; background: var(--ac); color: #fff; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
