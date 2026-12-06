@@ -239,6 +239,7 @@ panzoomzoom
 passw
 persp
 petalbot
+pdfinfo
 pdftoppm
 pfam
 PFAMS

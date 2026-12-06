@@ -22,6 +22,9 @@ const current = ref<number | null>(null)
 const topic = ref('')
 let io: IntersectionObserver | null = null
 const asked = new Set<number>()
+/** поле «к странице»: номер и подсказка, если такой страницы нет */
+const jump = ref('')
+const jumpNote = ref('')
 
 /** blob-адреса: <img> не умеет слать токен, страницы запрашиваются с заголовком */
 async function load(n: number) {
@@ -30,7 +33,9 @@ async function load(n: number) {
   try {
     const res = await fetchT(`/api/kgu/pages/${n}`, { headers: { Authorization: `Bearer ${progress.bearer}` } }, LONG_TIMEOUT)
     if (!res.ok) throw new Error(res.status === 404 ? 'страница ещё не загружена' : `ошибка ${res.status}`)
-    urls.value = { ...urls.value, [n]: URL.createObjectURL(await res.blob()) }
+    // сначала дожидаемся картинки, потом дописываем в список: иначе параллельные загрузки затирают друг друга (старый снимок списка)
+    const url = URL.createObjectURL(await res.blob())
+    urls.value = { ...urls.value, [n]: url }
   } catch (e) {
     asked.delete(n)
     failed.value = { ...failed.value, [n]: errText(e) }
@@ -68,9 +73,19 @@ const onScroll = () => {
 async function goTo(page: number, title = '') {
   emit('update:open', true)
   topic.value = title
+  jumpNote.value = ''
   await nextTick()
   const el = body.value?.querySelector<HTMLElement>(`figure[data-n="${page}"]`)
   if (el && body.value) body.value.scrollTo({ top: el.offsetTop - 8, behavior: 'smooth' })
+}
+function jumpGo() {
+  const n = Number(jump.value)
+  if (!Number.isInteger(n) || n < 1) return
+  if (!props.pages.includes(n)) {
+    jumpNote.value = `страница ${n} ещё не загружена`
+    return
+  }
+  void goTo(n, `Страница ${n}`)
 }
 defineExpose({ goTo })
 
@@ -136,8 +151,13 @@ const gap = (i: number) => i > 0 && props.pages[i]! - props.pages[i - 1]! > 1
               <small>{{ current ? `страница ${current}` : 'учебник' }}</small>
               <b>{{ topic || 'Korean Grammar in Use' }}</b>
             </div>
+            <form class="jump" @submit.prevent="jumpGo">
+              <input v-model="jump" type="number" min="1" inputmode="numeric" placeholder="стр." aria-label="Номер страницы книги" @input="jumpNote = ''" />
+              <button type="submit">Перейти</button>
+            </form>
             <button type="button" class="x" aria-label="Закрыть" @click="emit('update:open', false)">✕</button>
           </header>
+          <div v-if="jumpNote" class="note">{{ jumpNote }}</div>
           <div ref="body" class="body" @scroll.passive="onScroll">
             <template v-for="(n, i) in pages" :key="n">
               <div v-if="gap(i)" class="skip">страницы между {{ pages[i - 1] }} и {{ n }} ещё не загружены</div>
@@ -163,9 +183,14 @@ const gap = (i: number) => i > 0 && props.pages[i]! - props.pages[i - 1]! > 1
 .gsplit i { width: 5px; height: 56px; border-radius: 3px; background: var(--line); transition: background .15s, height .15s; }
 .gsplit:hover i, .dragging .gsplit i { background: var(--gold); height: 84px; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
-header div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+header > div { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
 header small { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--gold); text-transform: uppercase; }
 header b { font-size: 16px; line-height: 1.35; }
+.jump { flex: none; display: flex; gap: 6px; }
+.jump input { width: 64px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; font-size: 13px; }
+.jump button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.jump button:hover, .jump input:focus { border-color: var(--gold); outline: none; }
+.note { padding: 6px 18px; font-size: 13px; color: #b3425f; background: rgba(179, 66, 95, .08); }
 .x { flex: none; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
 .x:hover { border-color: var(--gold); }
 .body { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 18px; background: rgba(125, 100, 200, .06); }

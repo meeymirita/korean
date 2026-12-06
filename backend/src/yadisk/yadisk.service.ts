@@ -32,6 +32,8 @@ export const DISK_DIRS = {
   music: 'korean_music',
   /** картинки карточек грамматики: lesson-N.webp и own-<id>.webp */
   grammar: 'korean_grammar',
+  /** страницы купленного учебника Korean Grammar in Use: `<номер страницы книги>.webp` (`/api/kgu`, только владелец) */
+  kgu: 'korean_kgu',
 } as const
 
 /** Общая папка всех копий (с 2026-11-28): раньше копии лежали прямо в корне рядом с остальным. */

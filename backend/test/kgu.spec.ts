@@ -12,7 +12,7 @@ beforeAll(async () => {
   vi.stubEnv('DATA_DIR', dir)
   vi.resetModules()
   const { KguController } = await import('../src/kgu/kgu.controller')
-  ctl = new KguController()
+  ctl = new KguController({ configured: () => false } as never)
 })
 afterAll(() => {
   vi.unstubAllEnvs()
@@ -47,3 +47,38 @@ describe('страницы учебника', () => {
     await expect(ctl.page('../etc')).rejects.toThrow()
   })
 })
+
+describe('страницы учебника на Яндекс.Диске', () => {
+  const disk = {
+    configured: () => true,
+    list: vi.fn(async () => [
+      { name: '100.webp', type: 'file', size: 1 },
+      { name: '101.webp', type: 'file', size: 1 },
+      { name: 'index.json', type: 'file', size: 1 },
+      { name: '7.webp', type: 'dir', size: 0 },
+    ]),
+    cachedLink: vi.fn(async () => 'https://disk.example/x'),
+    forgetLink: vi.fn(),
+  }
+
+  it('список складывает локальные страницы и страницы с Диска, лишние имена пропускает', async () => {
+    const { KguController } = await import('../src/kgu/kgu.controller')
+    const c = new KguController(disk as never)
+    expect(await c.list()).toEqual({ pages: [26, 39, 100, 101] })
+    await c.list()
+    expect(disk.list).toHaveBeenCalledTimes(1) // список папки помнится минуту
+  })
+
+  it('страницы нет у сервера: берёт файл по ссылке Диска и отдаёт сам; нет и там: 404', async () => {
+    const { KguController } = await import('../src/kgu/kgu.controller')
+    const c = new KguController(disk as never)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('webp-bytes', { status: 200 })))
+    expect(await c.page('100')).toBeTruthy()
+    expect(disk.cachedLink).toHaveBeenCalledWith('korean_kgu/100.webp')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })))
+    await expect(c.page('101')).rejects.toThrow()
+    expect(disk.forgetLink).toHaveBeenCalledWith('korean_kgu/101.webp')
+    vi.unstubAllGlobals()
+  })
+})
+

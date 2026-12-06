@@ -1,6 +1,7 @@
 import { BadRequestException, Controller, Get, Header, NotFoundException, Param, Put, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
 import { createReadStream } from 'node:fs'
+import { Readable } from 'node:stream'
 import { mkdir, readdir, rename, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { memoryStorage } from 'multer'
@@ -8,6 +9,8 @@ import sharp from 'sharp'
 import { Owner } from '../auth/auth.js'
 import { KGU_DIR, MAX_SITE_IMAGE } from '../config.js'
 import { sniff } from '../images/images.service.js'
+import { logError } from '../log.js'
+import { DISK_DIRS, YaDiskService } from '../yadisk/yadisk.service.js'
 
 /** номер страницы книги: 1…999 */
 const PAGE = /^[1-9]\d{0,2}$/
@@ -15,12 +18,32 @@ const PAGE = /^[1-9]\d{0,2}$/
 const WIDTH = 1100
 
 /**
- * /api/kgu: страницы купленного учебника Korean Grammar in Use (`/korean/kgu`). Картинки лежат в `DATA_DIR/kgu/<номер страницы книги>.webp`
- * и не попадают в git; смотреть и загружать может только владелец (`<img>` токен не шлёт, сайт берёт страницы запросом с заголовком).
+ * /api/kgu: страницы купленного учебника Korean Grammar in Use (`/korean/kgu`). Картинки `<номер страницы книги>.webp` лежат на Яндекс.Диске
+ * в папке `korean_kgu` (владелец загружает папку целиком) и/или в `DATA_DIR/kgu` (локально и загрузка скриптом); в git их нет.
+ * Смотреть и загружать может только владелец; `<img>` токен не шлёт, сайт берёт страницы запросом с заголовком, а сервер отдаёт файл сам (не перенаправлением).
  */
 @Controller('kgu')
 export class KguController {
-  /** GET /api/kgu/pages: номера страниц, которые загружены. */
+  constructor(private readonly disk: YaDiskService) {}
+
+  /** какие страницы лежат на Диске: список папки сервер помнит минуту */
+  private remote: { pages: number[]; at: number } | null = null
+
+  private async diskPages(): Promise<number[]> {
+    if (!this.disk.configured()) return []
+    if (this.remote && Date.now() - this.remote.at < 60_000) return this.remote.pages
+    try {
+      const items = await this.disk.list(DISK_DIRS.kgu)
+      const pages = items.filter(i => i.type === 'file' && i.name.endsWith('.webp') && PAGE.test(i.name.slice(0, -5))).map(i => Number(i.name.slice(0, -5)))
+      this.remote = { pages, at: Date.now() }
+      return pages
+    } catch (e) {
+      logError('kgu', e)
+      return this.remote?.pages ?? []
+    }
+  }
+
+  /** GET /api/kgu/pages: номера страниц, которые загружены (локально и на Диске). */
   @Owner()
   @Get('pages')
   @Header('Cache-Control', 'no-store')
@@ -31,7 +54,8 @@ export class KguController {
     } catch {
       /* папки ещё нет: страниц нет */
     }
-    const pages = names.filter(n => n.endsWith('.webp') && PAGE.test(n.slice(0, -5))).map(n => Number(n.slice(0, -5))).sort((a, b) => a - b)
+    const local = names.filter(n => n.endsWith('.webp') && PAGE.test(n.slice(0, -5))).map(n => Number(n.slice(0, -5)))
+    const pages = [...new Set([...local, ...(await this.diskPages())])].sort((a, b) => a - b)
     return { pages }
   }
 
@@ -45,10 +69,20 @@ export class KguController {
     const file = path.join(KGU_DIR, `${n}.webp`)
     try {
       await stat(file)
+      return new StreamableFile(createReadStream(file), { type: 'image/webp' })
     } catch {
+      /* локального файла нет: ищем на Диске */
+    }
+    if (!this.disk.configured()) throw new NotFoundException({ error: 'not found' })
+    const remote = `${DISK_DIRS.kgu}/${n}.webp`
+    try {
+      const res = await fetch(await this.disk.cachedLink(remote), { signal: AbortSignal.timeout(30_000) })
+      if (!res.ok || !res.body) throw new Error(`disk ${res.status}`)
+      return new StreamableFile(Readable.fromWeb(res.body as never), { type: 'image/webp' })
+    } catch {
+      this.disk.forgetLink(remote)
       throw new NotFoundException({ error: 'not found' })
     }
-    return new StreamableFile(createReadStream(file), { type: 'image/webp' })
   }
 
   /** PUT /api/kgu/pages/39: загрузка или замена страницы (`scripts/kgu-pages.mjs`); сжимается до ширины 1100, хранится как webp. */
