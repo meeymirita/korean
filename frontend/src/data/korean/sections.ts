@@ -48,6 +48,7 @@ export const sections: Section[] = [
   { id: 'know', num: '19', menu: 'Что я знаю', kicker: 'Перед созвоном', title: 'Что я уже знаю', sub: 'пройденная грамматика на одной странице: формула и пример', private: true, group: 'extra' },
   { id: 'lab', num: '20', menu: 'Мастерская', kicker: 'Грамматика', title: 'Мастерская грамматики', sub: 'собери предложение из слов, частиц и окончаний и посмотри, почему так', private: true, group: 'extra' },
   { id: 'keyboard', num: '21', menu: 'Клавиатура', kicker: 'Тренажёр', title: 'Печать на корейском', sub: 'от букв до предложений: учись печатать вслепую на корейской раскладке', private: true, group: 'extra' },
+  { id: 'kgu', num: '33', menu: 'Учебник', kicker: 'Грамматика', title: 'Korean Grammar in Use', sub: 'содержание купленного учебника: введение, 24 урока и приложение (демо)', private: true, owner: true, group: 'extra' },
   { id: 'sites', num: '22', menu: 'Сайты', kicker: 'Практика', title: 'Полезные сайты', sub: 'словари, уроки, произношение и общение с носителями', private: true, group: 'extra' },
   { id: 'clip', num: '26', menu: 'Вырезка', kicker: 'Свой текст', title: 'Вырезка из текста', sub: 'вставь корейский текст: слова из твоего словаря подсветятся, по нажатию будет перевод', private: true, group: 'extra' },
   { id: 'docs', num: '32', menu: 'Документация', kicker: 'Проект', title: 'Документация', sub: 'всё про платформу: данные, игры, сервер, выкладка, API; меню, поиск и оглавление', private: true, owner: true, group: 'extra' },
@@ -78,7 +79,7 @@ export function lastRefTab() {
 export const sectionById = (id: string) => sections.find(s => s.id === id)!
 
 /** Значки пунктов бокового меню: имена иконок из `src/lib/icons.ts`. У каждого пункта свой значок (тест `menu-icons.spec.ts`). */
-export const MENU_ICONS: Record<string, string> = { game: 'dice', home: 'home', today: 'sun', cabinet: 'heart', words: 'dict', grammar: 'grammar', ref: 'book', trainers: 'target', review: 'card', garden: 'sakura', chat: 'speech', exam: 'trophy', culture: 'flag-kr', know: 'bulb', map: 'plant-bloom', lab: 'wand', sites: 'telescope', clip: 'pen', vlog: 'picture', manhwa: 'sparkle', report: 'chart', mistakes: 'eraser', marks: 'goldstar', forms: 'wrench', services: 'gear',
+export const MENU_ICONS: Record<string, string> = { game: 'dice', home: 'home', today: 'sun', cabinet: 'heart', words: 'dict', grammar: 'grammar', ref: 'book', trainers: 'target', review: 'card', garden: 'sakura', chat: 'speech', exam: 'trophy', culture: 'flag-kr', know: 'bulb', map: 'plant-bloom', lab: 'wand', sites: 'telescope', kgu: 'comet', clip: 'pen', vlog: 'picture', manhwa: 'sparkle', report: 'chart', mistakes: 'eraser', marks: 'goldstar', forms: 'wrench', services: 'gear',
   // страницы, которых нет в строке меню, но они есть в выезжающей панели групп (`menu.ts`); значки тоже не повторяются
   'translate-sets': 'notebook', quick: 'stopwatch', particles: 'puzzle', pairs: 'arrows', translate: 'chat', syllables: 'sprout', pics: 'question', talks: 'mail', keyboard: 'pencil', docs: 'key', 'vlog-study': 'search',
   cheat: 'check', talk: 'hearts', hangul: 'han', alphabet: 'board', reading: 'moon', sentences: 'macaron', expressions: 'rocket', numbers: 'clock' }
