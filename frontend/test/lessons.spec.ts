@@ -251,17 +251,23 @@ describe('уроки по темам грамматики', () => {
     w.unmount()
   })
 
-  it('слова урока: 10–25 слов из словаря, стабильный набор, плитка открывает окно слова, в заданиях есть пары по словам', async () => {
-    const { lessonWords, wordTasks, shortRu } = await import('@/data/korean/lessonWords')
+  it('слова урока: набор по теме (не случайный), стабильный, 15–25 заданий, плитка открывает окно слова', async () => {
+    const { lessonItems, wordTasks } = await import('@/data/korean/lessonWords')
     const { STUDY } = await import('@/data/korean/study')
+    const { VERBS, ADJECTIVES } = await import('@/data/korean/forms')
+    const verbs = new Set(VERBS.map(v => v.k))
+    const adjs = new Set(ADJECTIVES.map(v => v.k))
+    const items = (card: string) => {
+      const l = CARD_LESSONS.find(x => x.card === card)!
+      return lessonItems(card, l.id, lessonOf(l).examples.map(e => e[0]))
+    }
     for (const l of CARD_LESSONS) {
-      const ex = lessonOf(l).examples.map(e => e[0])
-      const ws = lessonWords(l.id, ex)
-      expect(ws.length, l.card).toBeGreaterThanOrEqual(10)
+      const ws = items(l.card)
+      expect(ws.length, l.card).toBeGreaterThanOrEqual(8)
       expect(ws.length, l.card).toBeLessThanOrEqual(25)
-      expect(new Set(ws.map(w => w.n)).size).toBe(ws.length)
-      for (const w of ws) expect(STUDY.some(d => d.n === w.n), `${l.card}: ${w.k}`).toBe(true)
-      expect(lessonWords(l.id, ex).map(w => w.n)).toEqual(ws.map(w => w.n))
+      expect(new Set(ws.map(w => w.ko)).size).toBe(ws.length)
+      for (const w of ws) expect(STUDY.some(d => d.n === w.n), `${l.card}: ${w.ko}`).toBe(true)
+      expect(items(l.card).map(w => w.ko)).toEqual(ws.map(w => w.ko))
       const ts = wordTasks(l.id, ws)
       expect(ts.length, l.card).toBeGreaterThanOrEqual(15)
       expect(ts.length, l.card).toBeLessThanOrEqual(25)
@@ -271,23 +277,35 @@ describe('уроки по темам грамматики', () => {
           expect(new Set(t.opts).size, `${l.card}: ${t.q}`).toBe(t.opts.length)
           expect(t.opts.length).toBe(4)
         }
-        if (t.k === 'type') expect(ws.some(w => w.k === t.a[0])).toBe(true)
         if (t.k === 'match') expect(new Set(t.pairs.map(p => p[0])).size).toBe(t.pairs.length)
       }
-      // каждое слово урока встречается хотя бы в одном задании
       const text = JSON.stringify(ts)
-      for (const w of ws) expect(text.includes(w.k) || text.includes(shortRu(w)), `${l.card}: ${w.k}`).toBe(true)
+      for (const w of ws) expect(text.includes(w.ko) || text.includes(w.ru), `${l.card}: ${w.ko}`).toBe(true)
     }
-    const w = await mountSuspended(LessonView, { route: '/korean/lesson?c=man' })
+    // темы времени, прилагательных: только глаголы или только прилагательные
+    for (const c of ['future_my', 'past_my', 'ayo', 'an']) for (const w of items(c)) expect(verbs.has(w.ko), `${c}: ${w.ko}`).toBe(true)
+    for (const w of items('adj')) expect(adjs.has(w.ko), `adj: ${w.ko}`).toBe(true)
+    // частицы: правильная форма по последнему звуку, неверная форма отличается
+    for (const w of items('eul')) {
+      expect(w.ko).toMatch(/[가-힣]+(을|를)$/)
+      expect(w.wrong).not.toBe(w.ko)
+    }
+    expect(items('eun').every(w => /(은|는)$/.test(w.ko))).toBe(true)
+    expect(items('iga').some(w => /(저|나|너)가$/.test(w.ko))).toBe(false)
+    expect(items('hago').every(w => w.ko.includes('하고 '))).toBe(true)
+    expect(items('next_go').every(w => /고 [가-힣]+다$/.test(w.ko))).toBe(true)
+    expect(items('when_e').every(w => w.ko.endsWith('에'))).toBe(true)
+    expect(items('juse').every(w => w.ko.endsWith(' 주세요'))).toBe(true)
+    expect(items('counters').every(w => /(개|잔|병|권|장|명|마리)$/.test(w.ko))).toBe(true)
+    const w = await mountSuspended(LessonView, { route: '/korean/lesson?c=eul' })
     const chips = w.findAll('.vocab-item')
     expect(chips.length).toBeGreaterThanOrEqual(10)
+    expect(chips[0]!.find('b').text()).toMatch(/[을를]$/)
     const wins = useWordWindows()
     wins.closeAll()
     await chips[0]!.trigger('click')
     expect(wins.wins.value.at(-1)?.kind).toBe('word')
     wins.closeAll()
-    const own = lessonOf(CARD_LESSONS.find(l => l.card === 'man')!).tasks.length
-    expect(w.find('.primary.big').text()).not.toContain(`(${own}:`)
     w.unmount()
   })
 
