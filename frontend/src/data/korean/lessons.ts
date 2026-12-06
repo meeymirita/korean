@@ -3,6 +3,7 @@ import type { KguLesson } from './kguPractice'
 import { lessonFromSpec, type KguSpec } from './kguSpec'
 import { cardLessons } from './cardLessons'
 import { CARD_TEXTS } from './cardTexts'
+import { autoTables, lessonItems } from './lessonWords'
 
 /**
  * Уроки по темам грамматики (`/korean/lesson`): объяснение, примеры, задания и разбор ошибок для ближайших тем книги «서울대 한국어+ 1A».
@@ -314,6 +315,11 @@ export function lessonOf(l: GrammarLesson): KguLesson {
   let r = built.get(l.id)
   if (!r) {
     r = lessonFromSpec(l.spec)
+    // у урока нет своих таблиц (в карточке их нет): собираем из набора слов темы
+    if (!r.tables?.length) {
+      const auto = autoTables(l.card, lessonItems(l.card, l.id, r.examples.map(e => e[0])))
+      if (auto.length) r = { ...r, tables: auto }
+    }
     built.set(l.id, r)
   }
   return r

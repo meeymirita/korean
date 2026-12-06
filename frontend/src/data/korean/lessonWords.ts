@@ -10,7 +10,7 @@ import { CAT } from './dictionary'
 import { ADJECTIVES, VERBS } from './forms'
 import { analyze } from './parse'
 import { wordOfSegment } from './word-segment'
-import type { ChooseTask, KguTask, MatchTask, TypeTask } from './kguPractice'
+import type { ChooseTask, KguTable, KguTask, MatchTask, TypeTask } from './kguPractice'
 import type { Word } from './words'
 
 export const LESSON_WORDS_MIN = 10
@@ -32,6 +32,8 @@ export interface LessonItem {
   wrong?: string
   /** другая верная запись (порядок «빵하고 우유» / «우유하고 빵») */
   alt?: string
+  /** пример из словаря: предложение и перевод (только если оно в `STUDY_TRANSLATIONS`) */
+  ex?: [string, string]
 }
 
 const byK = new Map(STUDY.map(d => [d.k, d]))
@@ -179,15 +181,20 @@ function shuffled<T>(a: T[], rnd: () => number): T[] {
   return r
 }
 
+/** Предложение-пример слова из словаря с переводом. */
+const exOf = (w: Word): [string, string] | undefined => (w.s && STUDY_TRANSLATIONS[w.s] ? [w.s, STUDY_TRANSLATIONS[w.s]!] : undefined)
+
 function attachItem(w: Word, a: Attach): LessonItem {
   const ru = shortRu(w)
+  const ex = exOf(w)
+  const withEx = (it: LessonItem): LessonItem => (ex ? { ...it, ex } : it)
   if (typeof a === 'string') {
     const { pair, label } = ALLOMORPH[a]
     const right = pair[hasBatchim(w.k) ? 0 : 1]
     const wrong = pair[hasBatchim(w.k) ? 1 : 0]
-    return { ko: `${w.k}${right}`, ru, n: w.n, plain: false, label, wrong: `${w.k}${wrong}` }
+    return withEx({ ko: `${w.k}${right}`, ru, n: w.n, plain: false, label, wrong: `${w.k}${wrong}` })
   }
-  if ('fixed' in a) return { ko: `${w.k}${a.fixed}`, ru, n: w.n, plain: false, label: `+ ${a.fixed}` }
+  if ('fixed' in a) return withEx({ ko: `${w.k}${a.fixed}`, ru, n: w.n, plain: false, label: `+ ${a.fixed}` })
   const sub = a.before ? ALLOMORPH[a.before as Allo].pair[hasBatchim(w.k) ? 0 : 1] : ''
   return { ko: a.before ? `${w.k}${sub} ${a.copy}` : `${w.k} ${a.copy}`, ru: a.copy === '주세요' ? `дайте: ${ru}` : `есть: ${ru}`, n: w.n, plain: false }
 }
@@ -223,7 +230,7 @@ function pool(card: string, rnd: () => number, own: Set<number>): LessonItem[] {
     ws = sortOwn(list)
   } else if ('keys' in p) ws = sortOwn(p.keys.map(k => byK.get(k)).filter((w): w is Word => !!w))
   else ws = sortOwn(nouns(p.cats, prof.skip))
-  return ws.map(w => (prof.attach ? attachItem(w, prof.attach) : { ko: w.k, ru: shortRu(w), n: w.n, plain: true }))
+  return ws.map(w => (prof.attach ? attachItem(w, prof.attach) : { ko: w.k, ru: shortRu(w), n: w.n, plain: true, ...(exOf(w) ? { ex: exOf(w)! } : {}) }))
 }
 
 /** Набор урока: 10–25 пунктов темы (число от зерна), всегда один и тот же. Пусто, если темы нет в `PROFILES`. */
@@ -292,4 +299,27 @@ export function wordTasks(id: string, items: LessonItem[]): KguTask[] {
   const body = distinct.slice(0, Math.max(0, total - matches.length))
   const half = Math.floor(body.length / 2)
   return [...(matches[0] ? [matches[0]] : []), ...body.slice(0, half), ...(matches[1] ? [matches[1]] : []), ...body.slice(half)]
+}
+
+/**
+ * Таблицы для уроков, у которых своих таблиц в карточке нет: у частиц с выбором по последнему звуку «как выбрать»
+ * (с примерами из набора урока), у всех остальных сетка «перевод → по-корейски» из первых 12 пунктов набора.
+ */
+export function autoTables(card: string, items: LessonItem[]): KguTable[] {
+  const prof = PROFILES[card]
+  if (!prof || !items.length) return []
+  const out: KguTable[] = []
+  if (typeof prof.attach === 'string') {
+    const { pair } = ALLOMORPH[prof.attach]
+    const ends = (it: LessonItem, i: number) => (it.wrong ? it.ko.endsWith(pair[i]!) : false)
+    const sample = (i: number) => items.filter(it => ends(it, i)).slice(0, 3).map(it => it.ko).join(' · ')
+    out.push({
+      title: 'Какую форму выбрать',
+      head: ['Слово кончается на', 'Форма', 'Примеры'],
+      rows: [['согласный (есть 받침)', pair[0], sample(0)], ['гласный (нет 받침)', pair[1], sample(1)]].filter(r => r[2]),
+      note: 'Смотри на последний звук слова, а не на его значение.',
+    })
+  }
+  out.push({ title: 'Слова урока: перевод и по-корейски', head: ['Перевод', 'По-корейски'], rows: items.slice(0, 12).map(it => [it.ru, it.ko]) })
+  return out
 }

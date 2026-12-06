@@ -122,7 +122,7 @@ function specOf(c: Gram): KguSpec {
   // пункты о самой карточке («розовым выделена…», «слова урока 3», «скажи вслух») в урок не нужны
   const own = /Розовым|Слова урока|Скажи вслух|карточк|Сравни последние|строк[аи]|Elon|TTMIK|Busuu|TopikGuide|сайт|Метки в примерах|жирный|по курсу|Конспекта|Лера|Юн[аы]|1B|2A|впереди/
   const rule = [...texts(['p']).filter(t => !own.test(t)).slice(0, 4), ...texts(['rule']).slice(0, 1), ...texts(['tip']).filter(t => !own.test(t)).slice(0, 1)].filter(Boolean)
-  const own_tables: KguTable[] = c.b.filter(b => b[0] === 'tbl').map(b => ({ head: (b[1] as string[]).map(plainText), rows: (b[2] as string[][]).map(r => r.map(plainText)) }))
+  const own_tables: KguTable[] = c.b.filter(b => b[0] === 'tbl').map(b => ({ title: (b[1] as string[]).map(plainText).join(' · '), head: (b[1] as string[]).map(plainText), rows: (b[2] as string[][]).map(r => r.map(plainText)) }))
   return { formula, rule, ex: examplesOf(c), err: errorsOf(c), tables: [...own_tables, ...(LESSON_TABLES[c.id] ?? [])], source: `Карточка «${plainText(c.ko)}», 서울대 한국어+ 1A, ${c.bk}` }
 }
 

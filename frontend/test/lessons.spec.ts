@@ -237,7 +237,9 @@ describe('уроки по темам грамматики', () => {
 
   it('ответ на задание: пояснение одним абзацем, а не по куску в строке (корейское в «таблетках» не рвёт текст)', async () => {
     const w = await mountSuspended(LessonView, { route: '/korean/lesson?c=man' })
-    await w.find('.primary.big').trigger('click')
+    // дойти по вкладкам до последней и начать задания
+    for (let i = 0; i < 5 && !w.find('.go .primary').text().includes('к заданиям'); i++) await w.find('.go .primary').trigger('click')
+    await w.find('.go .primary').trigger('click')
     // первое задание: выбор или ввод
     const input = w.find('.typed input')
     if (input.exists()) {
@@ -341,6 +343,41 @@ describe('уроки по темам грамматики', () => {
     expect(w.findAll('.tb').length).toBe(tables.length)
     expect(w.text()).toContain('Две системы чисел')
     w.unmount()
+  })
+
+  it('урок читается по вкладкам; у каждого урока есть таблицы; слова урока таблицей с примерами', async () => {
+    for (const l of CARD_LESSONS) expect(lessonOf(l).tables?.length, `${l.card}: нет таблиц`).toBeGreaterThan(0)
+    const w = await mountSuspended(LessonView, { route: '/korean/lesson?c=eun' })
+    const tabs = w.findAll('.read-tabs button')
+    expect(tabs.map(t => t.text().replace(/\d+$/, ''))).toEqual(['Правило', 'Таблицы', 'Примеры', 'Слова'])
+    const shown = () => w.findAll('section.card').filter(s => s.attributes('style')?.includes('display: none') !== true).map(s => s.find('h3').text().replace(/\d.*$/, ''))
+    expect(shown()).toEqual(['Правило'])
+    // кнопка внизу ведёт по вкладкам по очереди, к заданиям только с последней
+    const go = () => w.find('.go .primary')
+    expect(go().text()).toContain('Дальше: Таблицы')
+    await go().trigger('click')
+    expect(shown()).toEqual(['Таблицы'])
+    expect(go().text()).toContain('Дальше: Примеры')
+    await go().trigger('click')
+    expect(shown()).toEqual(['Примеры'])
+    expect(go().text()).toContain('Дальше: Слова')
+    await go().trigger('click')
+    expect(shown()).toEqual(['Слова урока'])
+    expect(go().text()).toContain('к заданиям')
+    await tabs[0]!.trigger('click')
+    expect(go().text()).toContain('Дальше: Таблицы')
+    await tabs[1]!.trigger('click')
+    expect(shown()).toEqual(['Таблицы'])
+    expect(w.find('.tb h4').text()).toBe('Какую форму выбрать')
+    await tabs[3]!.trigger('click')
+    expect(shown()).toEqual(['Слова урока'])
+    expect(w.findAll('.word-table tbody tr').length).toBeGreaterThanOrEqual(10)
+    expect(w.findAll('.word-table .wex').length).toBeGreaterThan(0)
+    w.unmount()
+    const t = await mountSuspended(LessonView, { route: '/korean/lesson?c=next_sigan' })
+    await t.findAll('.read-tabs button')[1]!.trigger('click')
+    expect(t.findAll('.tb-grid').length).toBeGreaterThan(0)
+    t.unmount()
   })
 
   it('окно заданий получает тему урока, а не тему учебника', () => {

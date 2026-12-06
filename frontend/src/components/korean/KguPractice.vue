@@ -102,6 +102,24 @@ function openPart(p: KguPart) {
 const isLessonTopic = computed(() => props.topic.id.startsWith('lsn'))
 const words = computed(() => (props.lesson && isLessonTopic.value && props.ruleCard ? lessonItems(props.ruleCard, props.topic.id, props.lesson.examples.map(e => e[0])) : []))
 const wordTasks = computed<KguTask[]>(() => buildWordTasks(props.topic.id, words.value))
+type ReadTab = 'rule' | 'tables' | 'examples' | 'words'
+const readTab = ref<ReadTab>('rule')
+const tabsEl = ref<HTMLElement | null>(null)
+/** Разделы урока по порядку: правило, таблицы, примеры, слова (без пустых). Кнопка внизу ведёт на следующий, а к заданиям только с последнего. */
+const readTabs = computed<Array<{ id: ReadTab; label: string; count?: number }>>(() => [
+  { id: 'rule', label: 'Правило' },
+  ...(props.lesson?.tables?.length ? [{ id: 'tables' as const, label: 'Таблицы', count: props.lesson.tables.length }] : []),
+  { id: 'examples', label: 'Примеры', count: props.lesson?.examples.length },
+  ...(words.value.length ? [{ id: 'words' as const, label: 'Слова', count: words.value.length }] : []),
+])
+const nextTab = computed(() => readTabs.value[readTabs.value.findIndex(t => t.id === readTab.value) + 1] ?? null)
+function goNext() {
+  if (!nextTab.value) return start()
+  readTab.value = nextTab.value.id
+  tabsEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+/** Таблица из двух столбцов и шести и больше строк (часы, числа) удобнее сеткой карточек, чем лентой вниз. */
+const isGrid = (t: { head: string[]; rows: string[][] }) => t.head.length === 2 && t.rows.length >= 6
 const hasParse = computed(() => !!props.lesson?.examples.some(e => e[2]))
 const allOpen = computed(() => !!props.lesson && props.lesson.examples.filter(e => e[2]).every(e => openEx.value.has(e[0])))
 const toggleAllEx = () => {
@@ -238,16 +256,22 @@ const bestOf = computed(() => {
     </template>
 
     <template v-else-if="phase === 'read'">
-      <section class="card rulebox">
+      <nav ref="tabsEl" class="read-tabs" aria-label="Разделы урока">
+        <button v-for="t in readTabs" :key="t.id" type="button" :class="{ on: readTab === t.id }" @click="readTab = t.id">{{ t.label }}<small v-if="t.count">{{ t.count }}</small></button>
+      </nav>
+      <section v-show="readTab === 'rule'" class="card rulebox">
         <h3><i class="dot" />Правило</h3>
         <p class="formula"><RichKo :text="lesson.formula" /></p>
         <ol class="rule"><li v-for="r in lesson.rule" :key="r"><RichKo :text="r" /></li></ol>
       </section>
-      <section v-if="lesson.tables?.length" class="card">
+      <section v-if="lesson.tables?.length" v-show="readTab === 'tables'" class="card">
         <h3><i class="dot g" />Таблицы<span class="cnt">{{ lesson.tables.length }}</span></h3>
         <div v-for="(t, i) in lesson.tables" :key="i" class="tb">
           <h4 v-if="t.title">{{ t.title }}</h4>
-          <div class="tb-scroll">
+          <div v-if="isGrid(t)" class="tb-grid">
+            <div v-for="(r, k) in t.rows" :key="k" class="grid-cell"><small>{{ r[0] }}</small><b>{{ r[1] }}</b></div>
+          </div>
+          <div v-else class="tb-scroll">
             <table>
               <thead><tr><th v-for="(h, j) in t.head" :key="j"><RichKo :text="h" /></th></tr></thead>
               <tbody><tr v-for="(r, k) in t.rows" :key="k"><td v-for="(c, j) in r" :key="j"><RichKo :text="c" /></td></tr></tbody>
@@ -256,7 +280,7 @@ const bestOf = computed(() => {
           <p v-if="t.note" class="tb-note"><RichKo :text="t.note" /></p>
         </div>
       </section>
-      <section class="card">
+      <section v-show="readTab === 'examples'" class="card">
         <h3><i class="dot b" />Примеры<span class="cnt">{{ lesson.examples.length }}</span><button v-if="hasParse" type="button" class="all" @click="toggleAllEx">{{ allOpen ? 'свернуть разборы' : 'разобрать все' }}</button></h3>
         <p v-if="hasParse" class="tip">Нажми на блок в разборе: откроется окно слова или правила.</p>
         <div v-for="([ko, ru, parts], n) in lesson.examples" :key="ko" class="ex" :class="{ on: openEx.has(ko) }">
@@ -282,15 +306,24 @@ const bestOf = computed(() => {
           </div>
         </div>
       </section>
-      <section v-if="words.length" class="card">
+      <section v-if="words.length" v-show="readTab === 'words'" class="card">
         <h3><i class="dot p" />Слова урока<span class="cnt">{{ words.length }}</span></h3>
         <p class="tip">Нажми на слово: откроется окно со словом. Набор не меняется: после заданий по теме идут {{ wordTasks.length }} заданий на эти слова.</p>
-        <div class="vocab-list">
-          <button v-for="w in words" :key="w.ko" type="button" class="vocab-item" @click="wins.open(w.n)"><b>{{ w.ko }}</b><span>{{ w.ru }}</span></button>
+        <div class="tb-scroll">
+          <table class="word-table">
+            <thead><tr><th>Слово</th><th>Перевод</th><th v-if="words.some(w => w.ex)">Пример</th></tr></thead>
+            <tbody>
+              <tr v-for="w in words" :key="w.ko">
+                <td><button type="button" class="vocab-item" @click="wins.open(w.n)"><b>{{ w.ko }}</b></button></td>
+                <td>{{ w.ru }}</td>
+                <td v-if="words.some(x => x.ex)"><div v-if="w.ex" class="wex"><p><RichKo :text="w.ex[0]" /></p><span>{{ w.ex[1] }}</span></div></td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
       <div class="go">
-        <button type="button" class="primary big" @click="start">Прочитал(а), к заданиям ({{ lesson.tasks.length + wordTasks.length }}: тема и слова) →</button>
+        <button type="button" class="primary big" @click="goNext">{{ nextTab ? `Дальше: ${nextTab.label} →` : `Прочитал(а), к заданиям (${lesson.tasks.length + wordTasks.length}: тема и слова) →` }}</button>
         <span v-if="bestOf !== null" class="best">Лучший результат: {{ bestOf }}%</span>
       </div>
       <p class="src">{{ lesson.source }}</p>
@@ -383,6 +416,22 @@ const bestOf = computed(() => {
 .tb td { padding: 7px 10px; border-top: 1px solid rgba(120, 110, 200, .12); vertical-align: top; }
 .tb tbody tr:nth-child(even) td { background: rgba(120, 110, 200, .04); }
 .tb-note { margin: 6px 2px 0; font-size: 13px; color: #6b70a8; }
+.read-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 12px; }
+.read-tabs button { display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .8); color: #6b70a8; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 1px 0 rgba(120, 110, 200, .15); transition: background .15s, color .15s, transform .15s; }
+.read-tabs button:hover { transform: translateY(-1px); }
+.read-tabs button.on { background: linear-gradient(135deg, var(--pk), var(--bl)); color: #fff; box-shadow: 0 6px 16px -8px rgba(184, 58, 146, .7); }
+.read-tabs small { padding: 1px 7px; border-radius: 999px; background: rgba(120, 110, 200, .16); font-size: 11px; }
+.read-tabs button.on small { background: rgba(255, 255, 255, .28); }
+.tb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.grid-cell { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border-radius: 12px; background: linear-gradient(135deg, rgba(232, 107, 192, .08), rgba(95, 127, 224, .08)); border: 1px solid rgba(120, 110, 200, .14); }
+.grid-cell small { font-size: 12px; color: #6b70a8; font-weight: 600; }
+.grid-cell b { font-size: 16px; color: var(--pk-d); }
+.word-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.word-table th { padding: 7px 10px; background: rgba(232, 107, 192, .1); color: #6b70a8; font-size: 12px; text-align: left; }
+.word-table td { padding: 6px 10px; border-top: 1px solid rgba(120, 110, 200, .12); vertical-align: top; }
+.word-table .vocab-item { display: inline; padding: 3px 10px; border-radius: 10px; }
+.wex p { margin: 0; }
+.wex span { font-size: 12px; color: #6b70a8; }
 .vocab-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .vocab-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 12px; border: 1px solid rgba(184, 58, 146, .18); border-radius: 12px; background: #fff; cursor: pointer; font: inherit; text-align: left; transition: transform .15s, box-shadow .15s; }
 .vocab-item:hover { transform: translateY(-1px); box-shadow: 0 6px 14px -8px rgba(184, 58, 146, .6); }
