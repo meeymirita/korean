@@ -59,8 +59,10 @@ jobs:
           npm --prefix backend run build
           npm --prefix backend run db:migrate
 
+      # Playwright 1.50 с Node 26 доскачивал браузер до 100% и зависал навсегда (все ночные прогоны с 2026-11-30 снимал лимит 45 минут); поэтому версия новее и свой лимит на шаг
       - name: Chromium для бота
-        run: npx --yes playwright@1.50.0 install --with-deps chromium-headless-shell
+        timeout-minutes: 10
+        run: npx --yes playwright@1.65.2 install --with-deps chromium-headless-shell
 
       - name: Сервер и сайт
         run: |
