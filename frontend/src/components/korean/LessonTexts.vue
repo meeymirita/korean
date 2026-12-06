@@ -50,7 +50,7 @@ const say = (s: string) => s.replace(SPEAKER, '').replace(/^[АБ]: /, '')
       <button v-for="(t, i) in texts" :key="t.title" type="button" role="tab" :class="[t.kind, { on: cur === i }]" :aria-selected="cur === i" @click="go(i)">{{ t.kind === 'dialog' ? 'Диалог' : 'Рассказ' }}</button>
       <span class="swipe">листай вправо →</span>
     </div>
-    <div ref="row" class="row" @scroll.passive="onScroll">
+    <div ref="row" class="strip" @scroll.passive="onScroll">
     <section v-for="(t, i) in texts" :key="t.title" :ref="el => setCard(el, i)" class="text" :class="t.kind" :aria-label="t.title">
       <header>
         <span class="tag">{{ t.kind === 'dialog' ? 'Диалог' : 'Рассказ' }}</span>
@@ -89,8 +89,8 @@ const say = (s: string) => s.replace(SPEAKER, '').replace(/^[АБ]: /, '')
 .tabs button.story.on { background: #4fb4d8; color: #fff; }
 .swipe { margin-left: auto; font-size: 12px; color: #6b70a8; }
 /* два текста в ряд: каждый на всю ширину, листаются вправо; отступы вокруг, чтобы тень карточки не обрезалась */
-.row { display: flex; align-items: flex-start; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: -6px -10px; padding: 6px 10px 26px; overscroll-behavior-x: contain; }
-.row::-webkit-scrollbar { display: none; }
+.strip { display: flex; align-items: flex-start; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: -6px -10px; padding: 6px 10px 26px; overscroll-behavior-x: contain; }
+.strip::-webkit-scrollbar { display: none; }
 .text { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; --ac: #e86bc0; --ad: #b83a92; --bg: linear-gradient(135deg, #fff1fa, #f6f0ff); display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 14px; border: 1px solid color-mix(in srgb, var(--ac) 35%, transparent); border-radius: 22px; background: var(--bg); box-shadow: 0 8px 14px -12px var(--ad); }
 .text.story { --ac: #4fb4d8; --ad: #2d86a8; --bg: linear-gradient(135deg, #eef8ff, #f3f0ff); }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }

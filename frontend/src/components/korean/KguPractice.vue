@@ -171,7 +171,7 @@ const bestOf = computed(() => {
 <template>
   <div class="kp">
     <header class="hero">
-      <div class="row">
+      <div class="htop">
         <button type="button" class="back" @click="emit('back')">← {{ backLabel }}</button>
         <div class="acts">
           <button v-if="hasPage" type="button" class="ghost" @click="emit('book')">Страница книги {{ topic.page }}</button>
@@ -306,7 +306,7 @@ const bestOf = computed(() => {
 .kp { --pk: #e86bc0; --pk-d: #b83a92; --bl: #5f7fe0; --grad: linear-gradient(120deg, #ffe0f3 0%, #ece4ff 55%, #dfeaff 100%); display: flex; flex-direction: column; gap: 14px; max-width: 760px; margin-top: 14px; }
 .hero { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 6px; padding: 16px 20px 18px; border: 1px solid rgba(214, 77, 169, .22); border-radius: 22px; background: var(--grad); box-shadow: 0 10px 28px -16px rgba(120, 90, 200, .5); }
 .hero::after { content: '✳︎'; position: absolute; right: 18px; top: 40px; font-size: 92px; line-height: 1; color: rgba(214, 77, 169, .12); pointer-events: none; }
-.hero .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.hero .htop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .unit { align-self: flex-start; margin-top: 6px; padding: 3px 11px; border-radius: 999px; background: rgba(255, 255, 255, .75); color: var(--pk-d); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .hero h2 { margin: 2px 0 0; font-family: var(--ko); font-size: clamp(26px, 5vw, 38px); line-height: 1.2; color: #2a2358; word-break: keep-all; }
 .steps { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
