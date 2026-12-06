@@ -3,7 +3,8 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { G } from '@/data/korean/grammar'
 import { parseParts, plainKo } from '@/data/korean/kguSpec'
 import { normalizeAnswer } from '@/data/korean/kguPractice'
-import { GRAMMAR_LESSONS, lessonByCard, lessonOf, lessonTopic } from '@/data/korean/lessons'
+import { analyze } from '@/data/korean/parse'
+import { GRAMMAR_LESSONS, lessonByCard, lessonOf, lessonTexts, lessonTopic } from '@/data/korean/lessons'
 import LessonView from '@/views/korean/LessonView.vue'
 
 const TOPIC = /^[a-z0-9]{1,6}-\d{1,2}$/
@@ -100,6 +101,25 @@ describe('уроки по темам грамматики', () => {
     expect(lessonOf(GRAMMAR_LESSONS[0]!).examples.every(e => e[2]?.length)).toBe(true)
   })
 
+  it('тексты: у каждого урока по два, строки с переводом, слова из словаря, без иероглифов', () => {
+    const NEW_FORMS = /까요$|^못$/ // формы самих тем: общий разбор их не знает
+    for (const l of GRAMMAR_LESSONS) {
+      const texts = lessonTexts(l.id)
+      expect(texts.length, l.id).toBe(2)
+      for (const t of texts) {
+        expect(t.title.length, l.id).toBeGreaterThan(3)
+        expect(t.note.length, l.id).toBeGreaterThan(20)
+        expect(t.lines.length, `${l.id}: ${t.title}`).toBeGreaterThanOrEqual(3)
+        for (const [ko, ru] of t.lines) {
+          expect(ko.trim() && ru.trim(), `${l.id}: ${ko}`).toBeTruthy()
+          expect(HAN.test(ko + ru), ko).toBe(false)
+          const unknown = analyze(ko.replace(/^[가나]: /, '')).filter(x => x.type === 'unknown' && !NEW_FORMS.test(x.text))
+          expect(unknown.map(x => x.text), `${l.id}: незнакомые слова в «${ko}»`).toEqual([])
+        }
+      }
+    }
+  })
+
   it('окно заданий получает тему урока, а не тему учебника', () => {
     const l = GRAMMAR_LESSONS[0]!
     const topic = lessonTopic(l, '같이')
@@ -130,6 +150,13 @@ describe('уроки по темам грамматики', () => {
     expect(first.find('.part.hit').text()).toContain('같이')
     await w.find('.all').trigger('click')
     expect(w.findAll('.ex.on').length).toBe(7)
+    // тексты справа: перевод открывается нажатием на строку и кнопкой «показать весь перевод»
+    expect(w.findAll('.lt .text').length).toBe(2)
+    expect(w.findAll('.lt .line.on').length).toBe(0)
+    await w.findAll('.lt .line')[0]!.trigger('click')
+    expect(w.findAll('.lt .line.on').length).toBe(1)
+    await w.find('.lt .all').trigger('click')
+    expect(w.findAll('.lt .line.on').length).toBe(w.findAll('.lt .line').length)
     w.unmount()
   })
 })

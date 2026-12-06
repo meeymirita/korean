@@ -5,7 +5,8 @@ import SectionHead from '@/components/korean/SectionHead.vue'
 import { useGrammarModal } from '@/composables/useGrammarModal'
 import { useQueryParam } from '@/composables/useQueryParam'
 import { G } from '@/data/korean/grammar'
-import { GRAMMAR_LESSONS, lessonOf, lessonTopic } from '@/data/korean/lessons'
+import LessonTexts from '@/components/korean/LessonTexts.vue'
+import { GRAMMAR_LESSONS, lessonOf, lessonTexts, lessonTopic } from '@/data/korean/lessons'
 import { KGU_PASS, useKguStore } from '@/stores/kgu'
 
 /**
@@ -32,15 +33,17 @@ onMounted(() => void kgu.load())
 <template>
   <div class="wrap">
     <SectionHead id="lesson" />
-    <KguPractice
-      v-if="current"
-      :key="current.l.id"
-      :topic="lessonTopic(current.l, current.ko)"
-      :lesson="lessonOf(current.l)"
-      :has-page="false"
-      back-label="К урокам"
-      @back="cardId = ''"
-    />
+    <div v-if="current" class="cols">
+      <KguPractice
+        :key="current.l.id"
+        :topic="lessonTopic(current.l, current.ko)"
+        :lesson="lessonOf(current.l)"
+        :has-page="false"
+        back-label="К урокам"
+        @back="cardId = ''"
+      />
+      <LessonTexts :key="'t' + current.l.id" :texts="lessonTexts(current.l.id)" class="side" />
+    </div>
     <template v-else>
       <p class="intro">Уроки к ближайшим темам книги: коротко правило и примеры, потом задания (выбрать форму, вписать, собрать предложение, найти ошибку). Это подготовка к занятию с Лерой. Тема попадёт в «Сегодня» и в игры, только когда ты отметишь карточку пройденной.</p>
       <p v-if="kgu.error" class="err">Не получилось загрузить результаты: {{ kgu.error }}</p>
@@ -65,6 +68,12 @@ onMounted(() => void kgu.load())
 </template>
 
 <style scoped>
+.cols { display: flex; flex-direction: column; gap: 14px; }
+.cols :deep(.kp) { width: 100%; }
+@media (min-width: 1160px) {
+  .cols { display: grid; grid-template-columns: minmax(0, 760px) minmax(300px, 1fr); align-items: start; gap: 22px; max-width: 1240px; }
+  .side { position: sticky; top: 16px; margin-top: 14px; max-height: calc(100vh - 32px); overflow-y: auto; }
+}
 .intro { margin: 14px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
 .err { margin: 10px 0 0; color: #b3425f; font-size: 14px; }
 .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; margin-top: 16px; }
