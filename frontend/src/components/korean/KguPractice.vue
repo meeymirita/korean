@@ -312,8 +312,9 @@ const bestOf = computed(() => {
 .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ease; }
 .ex.on .fold { grid-template-rows: 1fr; }
 .fold > .inner { min-height: 0; overflow: hidden; }
-.parts { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
-.part { --pt: rgba(125, 100, 200, .12); --pl: var(--line); --pi: var(--muted); display: flex; flex-direction: column; gap: 2px; max-width: 230px; padding: 8px 12px; border: 1.5px solid var(--pl); border-radius: 12px; background: var(--pt); }
+.fold > .inner > .parts { padding: 8px 2px 4px; }
+.parts { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.part { --pt: rgba(125, 100, 200, .12); --pl: var(--line); --pi: var(--muted); display: flex; flex-direction: column; gap: 2px; max-width: min(230px, 100%); padding: 8px 12px; border: 1.5px solid var(--pl); border-radius: 12px; background: var(--pt); }
 .part small { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--pi); }
 .part b { font-size: 20px; line-height: 1.15; color: var(--pi); }
 .part span { font-size: 13px; line-height: 1.35; }
@@ -323,7 +324,8 @@ const bestOf = computed(() => {
 .part.adj { --pt: rgba(95, 190, 224, .16); --pl: #4fb4d8; --pi: #2d86a8; }
 .part.ending { --pt: rgba(58, 168, 108, .16); --pl: #3aa86c; --pi: #2f7a52; }
 .part.note { --pt: transparent; --pl: transparent; --pi: var(--muted); padding: 8px 4px; }
-.part.hit { box-shadow: 0 0 0 2px var(--gold); }
+.part.hit { --pl: var(--gold); border-width: 2px; padding: 7px 11px; }
+.part.hit small { color: var(--gold); }
 @media (prefers-reduced-motion: reduce) { .fold { transition: none; } }
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .best { font-size: 13px; color: var(--muted); }
