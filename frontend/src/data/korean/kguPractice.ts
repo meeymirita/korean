@@ -4,6 +4,9 @@
  * были похожими на верный и ошибка была по самой теме. Темы без записи здесь открывают только страницы книги и ручную отметку.
  */
 
+import { lessonFromSpec } from './kguSpec'
+import { KGU_SPECS } from './kguSpecs'
+
 /** выбор ответа из вариантов: `a` номер верного (в `opts` порядок любой, на экране он перемешивается) */
 export interface ChooseTask {
   k: 'choose'
@@ -62,7 +65,8 @@ export const checkType = (task: TypeTask, answer: string) => task.a.some(x => no
 /** Порядок плиток верный (основной или один из запасных). */
 export const checkBuild = (task: BuildTask, order: string[]) => [task.parts, ...(task.alt ?? [])].some(p => p.length === order.length && p.every((x, i) => x === order[i]))
 
-export const KGU_LESSONS: Record<string, KguLesson> = {
+/** Уроки, написанные целиком вручную (больше заданий, свои формулировки); остальные собираются из кратких описаний `KGU_SPECS`. */
+const HAND: Record<string, KguLesson> = {
   'u15-1': {
     formula: 'основа на гласный или ㄹ + -러 가다/오다 · основа на согласный + -으러 가다/오다',
     rule: [
@@ -96,4 +100,10 @@ export const KGU_LESSONS: Record<string, KguLesson> = {
       { k: 'type', label: 'Переведи', q: 'Я иду на рынок купить одежду.', a: ['옷을 사러 시장에 가요', '시장에 옷을 사러 가요', '옷을 사러 시장에 갑니다', '시장에 옷을 사러 갑니다'], hint: 'сначала действие, потом место', why: 'Образец из книги: 옷을 사러 시장에 가요.' },
     ],
   },
+}
+
+/** Все уроки: описания тем из `kguSpecs*.ts` превращаются в задания, ручные уроки имеют приоритет. */
+export const KGU_LESSONS: Record<string, KguLesson> = {
+  ...Object.fromEntries(Object.entries(KGU_SPECS).map(([id, spec]) => [id, lessonFromSpec(spec)])),
+  ...HAND,
 }
