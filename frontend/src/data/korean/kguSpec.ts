@@ -70,7 +70,13 @@ export function lessonFromSpec(s: KguSpec): KguLesson {
     const alt = e.free ? permutations(parts.slice(0, -1)).map(p => [...p, parts[parts.length - 1]!]).filter(p => p.join(' ') !== parts.join(' ')) : undefined
     return { k: 'build', ru: e.ru, parts, alt, why: `Как в книге: ${plainKo(e.ko)}` }
   })
-  const matchEx = s.ex.slice(0, 4)
+  const seenRu = new Set<string>()
+  const matchEx = s.ex.filter(e => {
+    const key = e.ru.replace(/\s*\(.*\)\s*$/, '')
+    if (seenRu.has(key)) return false
+    seenRu.add(key)
+    return true
+  }).slice(0, 4)
   const match: MatchTask[] = matchEx.length >= 3 ? [{ k: 'match', q: 'Соедини перевод с корейским предложением', pairs: matchEx.map(e => [e.ru, plainKo(e.ko)] as [string, string]), why: 'Все предложения взяты из примеров книги.' }] : []
   const plains = s.ex.map(e => plainKo(e.ko))
   const errs: ChooseTask[] = (s.err ?? []).map(e => {
