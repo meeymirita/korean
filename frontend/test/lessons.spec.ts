@@ -220,6 +220,20 @@ describe('уроки по темам грамматики', () => {
     for (const g of glosses) expect(g).not.toContain('собака')
   })
 
+  it('задания: в «найди ошибку» нет двух одинаковых вариантов, при «тот / мой / вопрос» принимаются оба верных ответа', () => {
+    const norm = (x: string) => x.replace(/[.,!?]/g, '') // пробел различает варианты («수요일 하고» и «수요일하고»)
+    for (const l of CARD_LESSONS) {
+      for (const t of lessonOf(l).tasks) {
+        if (t.k !== 'choose') continue
+        expect(new Set(t.opts.map(norm)).size, `${l.card}: ${t.opts.join(' | ')}`).toBe(t.opts.length)
+      }
+    }
+    const typed = (card: string) => lessonOf(CARD_LESSONS.find(l => l.card === card)!).tasks.filter((t): t is Extract<typeof t, { k: 'type' }> => t.k === 'type')
+    expect(typed('ijeo').some(t => t.a.length === 2)).toBe(true)
+    expect(typed('ui').find(t => t.a[0] === '제')?.a).toContain('저의')
+    expect(typed('iga').find(t => t.q.startsWith('시험'))?.a).toEqual(['이', '은'])
+  })
+
   it('окно заданий получает тему урока, а не тему учебника', () => {
     const l = GRAMMAR_LESSONS[0]!
     const topic = lessonTopic(l, '같이')

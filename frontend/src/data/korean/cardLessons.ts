@@ -19,6 +19,17 @@ const KIND: Record<Segment['type'], string> = { word: 'w', verb: 'v', particle: 
 
 /** Разбор по частям в записи `KguEx.parse`; без разбора, если в предложении есть слово не из словаря. */
 /**
+ * Другие верные ответы при вписывании: там, где перевод не отличает два слова. «Тот» по-корейски 그 или 저 (оба переводятся «тот»), «мой» это 제
+ * или 저의, а в вопросе вместо 이/가 так же естественно 은/는 (시험은 언제예요?).
+ */
+function alsoOf(card: string, target: string, ko: string): string[] | undefined {
+  if (card === 'ijeo' && (target === '그' || target === '저')) return [target === '그' ? '저' : '그']
+  if (card === 'ui' && target === '제') return ['저의']
+  if (card === 'iga' && /\?$/.test(ko) && (target === '이' || target === '가')) return [target === '이' ? '은' : '는']
+  return undefined
+}
+
+/**
  * Исправления разбора там, где общий разбор путает омонимы: предложение → часть → подпись. «살» после «서울에서» это «жить» (살다),
  * а разбор берёт «купить» (사다 + ㄹ). Подпись обязательно называет слово («от 살다»): по ней нажатие открывает нужное окно.
  */
@@ -79,7 +90,7 @@ function examplesOf(c: Gram): KguEx[] {
       let first = true
       const marked1 = ko.replace(/\{k\|([^}]+)\}/g, (_, x: string) => (first ? ((first = false), `[${x}]`) : x))
       const text = plainText(marked1)
-      marked.push({ ko: text, ru: plainText(ru), hint: plainText(c.ko), parse: parseOf(k, hangul(text.slice(0, text.indexOf('['))).length, m[1]!) })
+      marked.push({ ko: text, ru: plainText(ru), hint: plainText(c.ko), also: alsoOf(c.id, m[1]!, text.replace(/[[\]]/g, '')), parse: parseOf(k, hangul(text.slice(0, text.indexOf('['))).length, m[1]!) })
     } else plain.push({ ko: k, ru: plainText(ru), parse: parseOf(k, -1, '') })
   }
   // примеры без выделенной формы берутся только если выделенных мало

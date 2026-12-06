@@ -69,6 +69,8 @@ function permutations<T>(a: T[]): T[][] {
 }
 
 const GAP = /\[([^\]]+)\]/
+/** Предложение без пробелов и знаков (как `normalizeAnswer` в `kguPractice.ts`, который сам импортирует этот файл: свой вариант, чтобы не было круговой связи). */
+const norm = (s: string) => s.normalize('NFC').replace(/[\s.,!?·~'"«»()-]/g, '').toLowerCase()
 export const plainKo = (s: string) => s.replace(/[[\]]/g, '')
 
 function gapTask(e: KguEx): ChooseTask | TypeTask | null {
@@ -103,7 +105,9 @@ export function lessonFromSpec(s: KguSpec): KguLesson {
   const match: MatchTask[] = matchEx.length >= 3 ? [{ k: 'match', q: 'Соедини перевод с корейским предложением', pairs: matchEx.map(e => [e.ru, plainKo(e.ko)] as [string, string]), why: 'Все предложения взяты из примеров книги.' }] : []
   const plains = s.ex.map(e => plainKo(e.ko))
   const errs: ChooseTask[] = (s.err ?? []).map(e => {
-    const others = plains.filter(p => p !== e.wrong && p !== e.right).slice(0, 2)
+    // другие примеры как неверные варианты; тот же пример, что верный ответ (отличается только точкой), не берётся: иначе два одинаковых варианта
+    const same = new Set([e.wrong, e.right].map(norm))
+    const others = plains.filter(p => !same.has(norm(p))).slice(0, 2)
     return { k: 'choose', label: 'Найди ошибку', q: 'Какое предложение неверное?', opts: [e.wrong, e.right, ...others], a: 0, why: `${e.why} Правильно: ${e.right}` }
   })
   const tasks: KguTask[] = [
