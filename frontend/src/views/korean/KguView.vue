@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import SectionHead from '@/components/korean/SectionHead.vue'
-import KguReader, { type KguPage } from '@/components/korean/KguReader.vue'
-import { KGU_APPENDIX, KGU_FRONT, KGU_INTRO, KGU_TABS, KGU_UNITS, kguRange, type KguGroup } from '@/data/korean/kgu'
+import KguReader from '@/components/korean/KguReader.vue'
+import { KGU_APPENDIX, KGU_FRONT, KGU_INTRO, KGU_SPLIT, KGU_TABS, KGU_UNITS, type KguGroup } from '@/data/korean/kgu'
 import { useProgressStore } from '@/stores/progress'
 import { fetchT } from '@/lib/http'
 import { useQueryParam } from '@/composables/useQueryParam'
@@ -19,27 +19,43 @@ const blocks = computed<Array<KguGroup & { numbered: boolean }>>(() => [
   { id: 'app', title: 'Приложение', items: KGU_APPENDIX, numbered: false },
 ])
 const progress = useProgressStore()
-/** какие страницы книги уже загружены на сервер (`/api/kgu/pages`); тема открывается, если загружена хотя бы одна её страница */
+/** какие страницы книги уже загружены на сервер (`/api/kgu/pages`): в панели справа идут они, тема открывается, если загружена её страница */
 const have = ref<Set<number>>(new Set())
+const pages = computed(() => [...have.value].sort((x, y) => x - y))
+/** панель с книгой: null пока не решили (на широком экране откроется сама, на узком закрыта), дальше помнит выбор до закрытия вкладки */
+const book = usePersisted<boolean | null>('kgu_book', null, v => v === null || typeof v === 'boolean')
+const bookOpen = computed({ get: () => book.value === true && have.value.size > 0, set: v => (book.value = v) })
+const SPLIT_KEY = 'kgu_split'
+const split = ref(KGU_SPLIT.def)
+const dragging = ref(false)
+const reader = ref<InstanceType<typeof KguReader> | null>(null)
 onMounted(async () => {
+  try {
+    const v = Number(localStorage.getItem(SPLIT_KEY))
+    if (v >= KGU_SPLIT.min && v <= KGU_SPLIT.max) split.value = v
+  } catch {
+    /* без хранилища остаётся значение по умолчанию */
+  }
   try {
     const res = await fetchT('/api/kgu/pages', { headers: { Authorization: `Bearer ${progress.bearer}` } })
     if (res.ok) have.value = new Set(((await res.json()) as { pages: number[] }).pages)
   } catch {
     /* без сервера страницы просто не открываются */
   }
+  if (book.value === null) book.value = window.innerWidth >= 1100
 })
-const reading = ref<KguPage | null>(null)
-function rangeOf(b: KguGroup, i: number) {
-  const r = kguRange(b.items, i, b.end)
-  if (!r) return null
-  for (let n = r.from; n <= r.to; n++) if (have.value.has(n)) return r
-  return null
-}
-const readable = (b: KguGroup, i: number) => rangeOf(b, i) !== null
+watch(dragging, d => {
+  if (d) return
+  try {
+    localStorage.setItem(SPLIT_KEY, String(split.value))
+  } catch {
+    /* не страшно */
+  }
+})
+const readable = (b: KguGroup, i: number) => have.value.has(b.items[i]!.p)
 function read(b: KguGroup, i: number) {
-  const r = rangeOf(b, i)
-  if (r) reading.value = { title: b.items[i]!.t, ...r }
+  const it = b.items[i]!
+  void reader.value?.goTo(it.p, it.t)
 }
 const topics = KGU_UNITS.reduce((n, u) => n + u.items.length, 0)
 
@@ -50,7 +66,7 @@ const toggleAll = () => (open.value = allOpen.value ? [] : blocks.value.map(b =>
 </script>
 
 <template>
-  <div class="wrap" :class="{ side: reading }">
+  <div class="wrap" :class="{ side: bookOpen, drag: dragging }" :style="{ '--kgu-w': split * 100 + 'vw' }">
     <SectionHead id="kgu" :big="KGU_UNITS.length" />
     <div class="tabs" role="tablist">
       <button v-for="t in KGU_TABS" :key="t.id" type="button" role="tab" class="tab" :class="{ on: tab === t.id }" :aria-selected="tab === t.id" @click="tab = t.id">{{ t.name }}</button>
@@ -58,8 +74,11 @@ const toggleAll = () => (open.value = allOpen.value ? [] : blocks.value.map(b =>
 
     <template v-if="tab === 'intro'">
       <div class="bar">
-        <p class="intro">Содержание учебника: {{ KGU_UNITS.length }} урока, {{ topics }} тем. Цифры справа это страницы книги.</p>
-        <button type="button" class="all" @click="toggleAll">{{ allOpen ? 'Свернуть все' : 'Развернуть все' }}</button>
+        <p class="intro">Содержание учебника: {{ KGU_UNITS.length }} урока, {{ topics }} тем. Цифры справа это страницы книги; у загруженных страниц есть «к странице»: книга справа прокрутится к ней.</p>
+        <div class="acts">
+          <button v-if="have.size" type="button" class="all" @click="bookOpen = !bookOpen">{{ bookOpen ? 'Скрыть книгу' : 'Показать книгу' }}</button>
+          <button type="button" class="all" @click="toggleAll">{{ allOpen ? 'Свернуть все' : 'Развернуть все' }}</button>
+        </div>
       </div>
 
       <div class="list">
@@ -75,7 +94,7 @@ const toggleAll = () => (open.value = allOpen.value ? [] : blocks.value.map(b =>
               <component :is="readable(b, n) ? 'button' : 'div'" v-for="(i, n) in b.items" :key="i.t" class="row" :class="{ can: readable(b, n) }" v-bind="readable(b, n) ? { type: 'button', onClick: () => read(b, n) } : {}">
                 <em v-if="b.numbered">{{ String(n + 1).padStart(2, '0') }}</em>
                 <span>{{ i.t }}</span>
-                <u v-if="readable(b, n)">читать</u>
+                <u v-if="readable(b, n)">к странице</u>
                 <i>{{ i.p }}</i>
               </component>
             </div>
@@ -83,14 +102,15 @@ const toggleAll = () => (open.value = allOpen.value ? [] : blocks.value.map(b =>
         </section>
       </div>
     </template>
-    <KguReader :page="reading" @close="reading = null" />
+    <KguReader ref="reader" v-model:open="bookOpen" v-model:split="split" v-model:dragging="dragging" :pages="pages" />
   </div>
 </template>
 
 <style scoped>
 /* панель чтения справа: страница сдвигается влево, список и панель не накладываются (на узком экране панель поверх) */
 .study-shell .study-main .wrap { transition: padding-top .3s ease, padding-right .3s ease; }
-@media (min-width: 1100px) { .study-shell .study-main .wrap.side { padding-right: calc(min(46vw, 720px) + 16px); } }
+@media (min-width: 1100px) { .study-shell .study-main .wrap.side { padding-right: calc(var(--kgu-w) + 16px); } }
+.study-shell .study-main .wrap.drag { transition: none; }
 .tabs { display: flex; gap: 8px; margin: 14px 0 4px; flex-wrap: wrap; }
 .tab { padding: 8px 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: inherit; font: inherit; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s; }
 .tab:hover { border-color: var(--gold); }
@@ -115,6 +135,7 @@ const toggleAll = () => (open.value = allOpen.value ? [] : blocks.value.map(b =>
 .row { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; font-size: 14.5px; line-height: 1.4; border-top: 1px dashed var(--line); }
 .row { width: 100%; border-left: 0; border-right: 0; border-bottom: 0; background: none; color: inherit; font-family: inherit; text-align: left; }
 .row.can { cursor: pointer; }
+.acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .row.can:hover span { color: var(--gold); }
 .row u { flex: none; text-decoration: none; font-size: 12px; font-weight: 600; color: var(--gold); }
 .row span { flex: 1; min-width: 0; }

@@ -123,6 +123,7 @@ gsap
 gsearch
 gsec
 gshelf
+gsplit
 gview
 hada
 hago
