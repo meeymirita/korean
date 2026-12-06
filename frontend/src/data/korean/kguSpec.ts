@@ -62,19 +62,19 @@ function gapTask(e: KguEx): ChooseTask | TypeTask | null {
 export function lessonFromSpec(s: KguSpec): KguLesson {
   const gaps = s.ex.map(gapTask).filter((t): t is ChooseTask | TypeTask => t !== null)
   const buildable = s.ex.filter(e => {
-    const n = plainKo(e.ko).split(/\s+/).length
-    return !e.noBuild && n >= 3 && n <= 6
+    const words = plainKo(e.ko).split(/\s+/)
+    return !e.noBuild && words.length >= 3 && words.length <= 6 && new Set(words).size === words.length && !/[.?!]\s/.test(plainKo(e.ko))
   })
   const builds: BuildTask[] = buildable.slice(0, 2).map(e => {
     const parts = plainKo(e.ko).split(/\s+/)
     const alt = e.free ? permutations(parts.slice(0, -1)).map(p => [...p, parts[parts.length - 1]!]).filter(p => p.join(' ') !== parts.join(' ')) : undefined
     return { k: 'build', ru: e.ru, parts, alt, why: `Как в книге: ${plainKo(e.ko)}` }
   })
-  const seenRu = new Set<string>()
+  const seen = new Set<string>()
   const matchEx = s.ex.filter(e => {
-    const key = e.ru.replace(/\s*\(.*\)\s*$/, '')
-    if (seenRu.has(key)) return false
-    seenRu.add(key)
+    const keys = [e.ru.replace(/\s*\(.*\)\s*$/, ''), plainKo(e.ko)]
+    if (keys.some(k => seen.has(k))) return false
+    keys.forEach(k => seen.add(k))
     return true
   }).slice(0, 4)
   const match: MatchTask[] = matchEx.length >= 3 ? [{ k: 'match', q: 'Соедини перевод с корейским предложением', pairs: matchEx.map(e => [e.ru, plainKo(e.ko)] as [string, string]), why: 'Все предложения взяты из примеров книги.' }] : []
