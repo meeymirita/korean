@@ -163,13 +163,13 @@ describe('уроки по темам грамматики', () => {
 
   it('страница: все темы книги 1A по единицам, у четырёх готовых кнопка «Начать урок», у остальных «урок готовится»', async () => {
     const w = await mountSuspended(LessonView)
-    const cards = G.filter(g => g.bk && /^\d+-\d/.test(g.bk))
+    const cards = G.filter(g => g.bk && /^(1B\s+)?\d+-\d/.test(g.bk))
     expect(w.findAll('.item').length).toBe(cards.length)
-    expect(w.findAll('.unit').length).toBe(8)
+    expect(w.findAll('.unit').length).toBe(16)
     expect(w.findAll('.go').length).toBe(GRAMMAR_LESSONS.length)
     expect(w.findAll('.item.soon').length).toBe(cards.length - GRAMMAR_LESSONS.length)
     // единицы идут по порядку, внутри единицы по порядку книги
-    expect(w.findAll('.unit h2').map(h => h.text())).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map(n => `Единица ${n}`))
+    expect(w.findAll('.unit h2').map(h => h.text())).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map(n => `1AЕдиница ${n}`).concat([9, 10, 11, 12, 13, 14, 15, 16].map(n => `1BЕдиница ${n}`)))
     expect(w.find('.unit .item small').text()).toBe('1-1 ①')
     expect(w.text()).toContain('같이 + -아요/어요')
     w.unmount()
