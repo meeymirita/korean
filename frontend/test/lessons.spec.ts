@@ -163,16 +163,28 @@ describe('уроки по темам грамматики', () => {
 
   it('страница: все темы книги 1A по единицам, у четырёх готовых кнопка «Начать урок», у остальных «урок готовится»', async () => {
     const w = await mountSuspended(LessonView)
-    const cards = G.filter(g => g.bk && /^(1B\s+)?\d+-\d/.test(g.bk))
-    expect(w.findAll('.item').length).toBe(cards.length)
-    expect(w.findAll('.unit').length).toBe(16)
+    const a = G.filter(g => g.bk && /^\d+-\d/.test(g.bk))
+    const b = G.filter(g => g.bk?.startsWith('1B '))
+    // две вкладки: открыта 1A
+    expect(w.findAll('.bookTab').map(t => t.text().slice(0, 2))).toEqual(['1A', '1B'])
+    expect(w.findAll('.bookTab.on').length).toBe(1)
+    expect(w.findAll('.item').length).toBe(a.length)
+    expect(w.findAll('.unit').length).toBe(8)
     expect(w.findAll('.go').length).toBe(GRAMMAR_LESSONS.length)
-    expect(w.findAll('.item.soon').length).toBe(cards.length - GRAMMAR_LESSONS.length)
+    expect(w.findAll('.item.soon').length).toBe(a.length - GRAMMAR_LESSONS.length)
     // единицы идут по порядку, внутри единицы по порядку книги
-    expect(w.findAll('.unit h2').map(h => h.text())).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map(n => `1AЕдиница ${n}`).concat([9, 10, 11, 12, 13, 14, 15, 16].map(n => `1BЕдиница ${n}`)))
+    expect(w.findAll('.unit h2').map(h => h.text())).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map(n => `Единица ${n}`))
     expect(w.find('.unit .item small').text()).toBe('1-1 ①')
     expect(w.text()).toContain('같이 + -아요/어요')
     w.unmount()
+    // вкладка 1B (адрес ?b=1B): единицы 9–16, только карточки-заглушки
+    const w2 = await mountSuspended(LessonView, { route: '/korean/lesson?b=1B' })
+    expect(w2.findAll('.bookTab.on')[0]!.text()).toContain('1B')
+    expect(w2.findAll('.unit h2').map(h => h.text())).toEqual([9, 10, 11, 12, 13, 14, 15, 16].map(n => `Единица ${n}`))
+    expect(w2.findAll('.item').length).toBe(b.length)
+    expect(w2.findAll('.go').length).toBe(0)
+    expect(w2.find('.unit .item small').text()).toBe('9-1 ①')
+    w2.unmount()
   })
 
   it('адрес ?c=<карточка> открывает урок: правило, примеры, кнопка «К урокам»', async () => {

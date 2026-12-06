@@ -50,6 +50,14 @@ const units = computed(() => {
   return out
 })
 const lessonCount = computed(() => rows.value.length)
+/** две вкладки, как в грамматике: книга 1A и книга 1B (адрес `?b=1B`, чтобы выбор переживал обновление) */
+const book = useQueryParam('b', '1A', ['1A', '1B'])
+const BOOKS = [
+  { id: '1A', sub: 'единицы 1–8' },
+  { id: '1B', sub: 'единицы 9–16' },
+] as const
+const bookUnits = computed(() => units.value.filter(u => u.book === book.value))
+const bookCount = (id: string) => units.value.filter(u => u.book === id).reduce((n, u) => n + u.items.length, 0)
 const current = computed(() => rows.value.find(r => r.l.card === cardId.value) ?? null)
 onMounted(() => void kgu.load())
 </script>
@@ -70,11 +78,16 @@ onMounted(() => void kgu.load())
       <LessonTexts :key="'t' + current.l.id" :texts="lessonTexts(current.l.id)" class="side" />
     </div>
     <template v-else>
-      <p class="intro">Все темы книг 1A и 1B по единицам. У тем с готовым уроком есть кнопка «Начать урок»: коротко правило и примеры, потом задания (выбрать форму, вписать, собрать предложение, найти ошибку). Это подготовка к занятию с Лерой. Тема попадёт в «Сегодня» и в игры, только когда ты отметишь карточку пройденной.</p>
+      <p class="intro">Темы книг 1A и 1B по единицам, книга выбирается вкладкой. У тем с готовым уроком есть кнопка «Начать урок»: коротко правило и примеры, потом задания (выбрать форму, вписать, собрать предложение, найти ошибку). Это подготовка к занятию с Лерой. Тема попадёт в «Сегодня» и в игры, только когда ты отметишь карточку пройденной.</p>
       <p v-if="kgu.error" class="err">Не получилось загрузить результаты: {{ kgu.error }}</p>
-      <p class="count">Темы книг 1A и 1B: {{ units.reduce((n, u) => n + u.items.length, 0) }}, уроки готовы к {{ lessonCount }}</p>
-      <section v-for="u in units" :key="u.unit" class="unit" :class="'bk-' + u.book">
-        <h2><span class="book">{{ u.book }}</span>Единица {{ u.unit }}</h2>
+      <div class="books" role="tablist">
+        <button v-for="b in BOOKS" :key="b.id" type="button" role="tab" :aria-selected="book === b.id" class="bookTab" :class="{ on: book === b.id }" @click="book = b.id">
+          <b>{{ b.id }}</b><small>{{ b.sub }} · {{ bookCount(b.id) }} тем</small>
+        </button>
+        <span class="count">уроки готовы к {{ lessonCount }}</span>
+      </div>
+      <section v-for="u in bookUnits" :key="u.unit" class="unit" :class="'bk-' + u.book">
+        <h2>Единица {{ u.unit }}</h2>
         <div class="list">
           <article v-for="{ c, r } in u.items" :key="c.id" class="item" :class="{ done: r?.done, soon: !r }">
             <small>{{ c.bk!.replace(/^1B\s+/, '') }}</small>
@@ -106,11 +119,14 @@ onMounted(() => void kgu.load())
 }
 .intro { margin: 14px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
 .err { margin: 10px 0 0; color: #b3425f; font-size: 14px; }
-.count { margin: 12px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.books { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 0; }
+.bookTab { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.bookTab b { font-size: 17px; }
+.bookTab small { color: var(--muted); font-size: 12.5px; }
+.bookTab:hover { border-color: var(--gold); }
+.bookTab.on { border-color: var(--gold); background: var(--gold-soft); }
+.count { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--muted); }
 .unit { margin-top: 22px; }
-.unit h2 { display: flex; align-items: center; gap: 10px; }
-.book { padding: 2px 11px; border-radius: 999px; background: var(--gold); color: #fff; font-family: inherit; font-size: 13px; letter-spacing: .04em; }
-.bk-1B .book { background: #5f7fe0; }
 .unit h2 { margin: 0; padding-bottom: 6px; border-bottom: 2px solid var(--line); font-size: 18px; color: #3d3a66; }
 .item.soon { background: transparent; border-style: dashed; }
 .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; margin-top: 16px; }
