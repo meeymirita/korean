@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { KGU_TOPIC_BY_ID, KGU_TOPICS } from '@/data/korean/kgu'
+import { KGU_SPECS } from '@/data/korean/kguSpecs'
+import { plainKo } from '@/data/korean/kguSpec'
 import { checkBuild, checkType, KGU_LESSONS, normalizeAnswer, type BuildTask, type TypeTask } from '@/data/korean/kguPractice'
 
 // Закрепление тем учебника: форма заданий целая, ответы существуют, проверка ввода и сборки терпима к пробелам и знакам.
@@ -41,6 +43,25 @@ describe('закрепление тем учебника', () => {
         }
         if (t.k === 'type') expect(t.a.every(a => normalizeAnswer(a).length > 0), where).toBe(true)
       }
+    }
+  })
+
+  it('описания тем: пропуск в скобках один, неверные формы не совпадают с верной и не повторяются, ошибки в предложении различимы', () => {
+    for (const [id, spec] of Object.entries(KGU_SPECS)) {
+      expect(spec.source, id).toContain('Korean Grammar in Use')
+      expect(spec.ex.length, id).toBeGreaterThanOrEqual(6)
+      for (const e of spec.ex) {
+        const gaps = e.ko.match(/\[[^\]]+\]/g) ?? []
+        expect(gaps.length, `${id}: ${e.ko}`).toBeLessThanOrEqual(1)
+        if (e.bad) {
+          expect(gaps.length, `${id}: bad без пропуска ${e.ko}`).toBe(1)
+          const target = gaps[0]!.slice(1, -1)
+          expect(e.bad.includes(target), `${id}: верная форма среди неверных ${e.ko}`).toBe(false)
+          expect(new Set(e.bad).size, `${id}: повтор в bad ${e.ko}`).toBe(e.bad.length)
+        }
+        expect(plainKo(e.ko).includes('['), id).toBe(false)
+      }
+      for (const r of spec.err ?? []) expect(r.wrong, id).not.toBe(r.right)
     }
   })
 

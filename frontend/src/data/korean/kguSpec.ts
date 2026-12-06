@@ -16,6 +16,10 @@ export interface KguEx {
   hint?: string
   /** другие верные ответы при вводе (если в этом месте возможна и другая форма) */
   also?: string[]
+  /** слова перед последним можно переставлять (свободный порядок слов): при сборке принимаются все такие порядки */
+  free?: boolean
+  /** не использовать в задании «собери предложение» */
+  noBuild?: boolean
   /** пояснение после ответа, если нужно своё */
   why?: string
 }
@@ -36,6 +40,11 @@ export interface KguSpec {
   source: string
 }
 
+function permutations<T>(a: T[]): T[][] {
+  if (a.length <= 1) return [a]
+  return a.flatMap((x, i) => permutations([...a.slice(0, i), ...a.slice(i + 1)]).map(r => [x, ...r]))
+}
+
 const GAP = /\[([^\]]+)\]/
 export const plainKo = (s: string) => s.replace(/[[\]]/g, '')
 
@@ -54,9 +63,13 @@ export function lessonFromSpec(s: KguSpec): KguLesson {
   const gaps = s.ex.map(gapTask).filter((t): t is ChooseTask | TypeTask => t !== null)
   const buildable = s.ex.filter(e => {
     const n = plainKo(e.ko).split(/\s+/).length
-    return n >= 3 && n <= 7
+    return !e.noBuild && n >= 3 && n <= 6
   })
-  const builds: BuildTask[] = buildable.slice(0, 2).map(e => ({ k: 'build', ru: e.ru, parts: plainKo(e.ko).split(/\s+/), why: `Как в книге: ${plainKo(e.ko)}` }))
+  const builds: BuildTask[] = buildable.slice(0, 2).map(e => {
+    const parts = plainKo(e.ko).split(/\s+/)
+    const alt = e.free ? permutations(parts.slice(0, -1)).map(p => [...p, parts[parts.length - 1]!]).filter(p => p.join(' ') !== parts.join(' ')) : undefined
+    return { k: 'build', ru: e.ru, parts, alt, why: `Как в книге: ${plainKo(e.ko)}` }
+  })
   const matchEx = s.ex.slice(0, 4)
   const match: MatchTask[] = matchEx.length >= 3 ? [{ k: 'match', q: 'Соедини перевод с корейским предложением', pairs: matchEx.map(e => [e.ru, plainKo(e.ko)] as [string, string]), why: 'Все предложения взяты из примеров книги.' }] : []
   const plains = s.ex.map(e => plainKo(e.ko))
