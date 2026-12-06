@@ -16,7 +16,7 @@ export interface MenuGroup {
 
 export const MENU_GROUPS: MenuGroup[] = [
   { id: 'learn', name: 'Учёба сегодня', icon: 'sun', ids: ['today', 'game', 'review', 'quick', 'mistakes', 'marks', 'trainers'] },
-  { id: 'words', name: 'Слова и правила', icon: 'dict', ids: ['words', 'grammar', 'translate-sets', 'map', 'forms', 'kgu', 'lab', 'know', 'particles', 'pairs', 'translate', 'syllables', 'pics', 'keyboard'] },
+  { id: 'words', name: 'Слова и правила', icon: 'dict', ids: ['words', 'grammar', 'translate-sets', 'map', 'forms', 'kgu', 'lesson', 'lab', 'know', 'particles', 'pairs', 'translate', 'syllables', 'pics', 'keyboard'] },
   { id: 'ref', name: 'Справочник', icon: 'book', ids: ['cheat', 'talk', 'expressions', 'hangul', 'alphabet', 'reading', 'sentences', 'numbers'] },
   { id: 'live', name: 'Живая речь', icon: 'picture', ids: ['vlog', 'vlog-study', 'manhwa', 'clip', 'culture', 'sites'] },
   { id: 'check', name: 'Помощь и проверка', icon: 'speech', ids: ['chat', 'talks', 'exam', 'garden'] },
@@ -137,7 +137,7 @@ export const MENU_KIDS: Record<string, () => MenuKidSection[]> = {
   cabinet: () => [{ items: [...CABINET_TABS.slice(0, 3), ...pages(['report']), ...CABINET_TABS.slice(3), ...pages(['services', 'docs'])] }],
   exam: () => [{ items: EXAM_TABS }],
   review: () => [{ items: pages(['mistakes', 'marks']) }],
-  grammar: () => [{ items: pages(['forms', 'kgu', 'lab', 'know']) }],
+  grammar: () => [{ items: pages(['forms', 'kgu', 'lesson', 'lab', 'know']) }],
   chat: () => [{ items: pages(['talks']) }],
   vlog: () => [{ items: pages(['vlog-study', 'clip', 'culture', 'sites']) }],
 }

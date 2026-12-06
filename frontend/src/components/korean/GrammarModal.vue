@@ -5,6 +5,7 @@ import AskAi from '@/components/korean/AskAi.vue'
 import SentenceBreakdown from '@/components/korean/SentenceBreakdown.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { lessonByCard } from '@/data/korean/lessons'
 import { trainableRule } from '@/data/korean/rule-tasks'
 import { famOfCard, gameOfCard } from '@/game/families'
 import { useGrammarModal } from '@/composables/useGrammarModal'
@@ -29,6 +30,14 @@ const canTrain = computed(() => progress.unlocked && !!current.value && trainabl
 const textFam = computed(() => (progress.unlocked && current.value ? famOfCard(current.value.id) : undefined))
 /** «Игра по правилу»: свой режим игры у карточки (-(으)ㄹ 거예요, 만). */
 const ruleGame = computed(() => (progress.unlocked && current.value ? gameOfCard(current.value.id) : undefined))
+/** «Пройти урок»: правило, примеры и задания по теме (есть у ближайших тем книги, `lessons.ts`); только владельцу. */
+const lesson = computed(() => (progress.unlocked && current.value ? lessonByCard(current.value.id) : undefined))
+function goLesson() {
+  const l = lesson.value
+  if (!l) return
+  close()
+  void router.push({ path: '/korean/lesson', query: { c: l.card } })
+}
 function playGame() {
   const game = ruleGame.value
   if (!game) return
@@ -226,6 +235,7 @@ watch(current, g => (document.body.style.overflow = g ? 'hidden' : ''))
             <span class="pill" :class="isOk ? 's' : 'n'">
               {{ isOk ? 'пройдено' : 'ещё рано' }}
             </span>
+            <button v-if="lesson" type="button" class="pass train" title="Правило, примеры и задания по этой теме" @click="goLesson">Пройти урок</button>
             <button v-if="canTrain" type="button" class="pass train" title="Игра из примеров этой карточки" @click="train">Потренировать это правило</button>
             <button v-if="ruleGame" type="button" class="pass train" title="Режим игры именно про это правило" @click="playGame">Игра по правилу</button>
             <button v-if="textFam" type="button" class="pass train" title="Предложения и рассказы с этой частицей: поставь её в пропуски" @click="trainText">Текст по правилу</button>

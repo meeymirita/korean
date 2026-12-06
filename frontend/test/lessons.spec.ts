@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest'
+import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { G } from '@/data/korean/grammar'
+import { plainKo } from '@/data/korean/kguSpec'
+import { normalizeAnswer } from '@/data/korean/kguPractice'
+import { GRAMMAR_LESSONS, lessonByCard, lessonOf, lessonTopic } from '@/data/korean/lessons'
+import LessonView from '@/views/korean/LessonView.vue'
+
+const TOPIC = /^[a-z0-9]{1,6}-\d{1,2}$/
+const HAN = /[぀-ヿ一-鿿]/
+
+// Уроки по темам грамматики (`/korean/lesson`): данные целые, задания строятся из примеров, страница показывает список и открывает урок.
+describe('уроки по темам грамматики', () => {
+  it('у каждого урока своя карточка, id подходит серверу и повторов нет', () => {
+    expect(GRAMMAR_LESSONS.length).toBe(4)
+    expect(new Set(GRAMMAR_LESSONS.map(l => l.id)).size).toBe(GRAMMAR_LESSONS.length)
+    expect(new Set(GRAMMAR_LESSONS.map(l => l.card)).size).toBe(GRAMMAR_LESSONS.length)
+    for (const l of GRAMMAR_LESSONS) {
+      expect(TOPIC.test(l.id), l.id).toBe(true)
+      expect(G.some(g => g.id === l.card), `нет карточки ${l.card}`).toBe(true)
+      expect(lessonByCard(l.card)).toBe(l)
+    }
+  })
+
+  it('описания: один пропуск, верная форма не среди неверных, ошибки различимы, нет иероглифов', () => {
+    for (const l of GRAMMAR_LESSONS) {
+      const s = l.spec
+      expect(s.ex.length, l.id).toBeGreaterThanOrEqual(6)
+      expect(s.rule.length, l.id).toBeGreaterThanOrEqual(4)
+      expect(s.err?.length ?? 0, l.id).toBeGreaterThanOrEqual(2)
+      expect(s.source, l.id).toContain('서울대 한국어+')
+      for (const e of s.ex) {
+        const gaps = e.ko.match(/\[[^\]]+\]/g) ?? []
+        expect(gaps.length, `${l.id}: ${e.ko}`).toBe(1)
+        expect(e.bad?.length ?? 0, `${l.id}: ${e.ko}`).toBeGreaterThanOrEqual(2)
+        expect(e.bad!.includes(gaps[0]!.slice(1, -1)), `${l.id}: верная форма среди неверных ${e.ko}`).toBe(false)
+        expect(new Set(e.bad).size, `${l.id}: повтор в bad ${e.ko}`).toBe(e.bad!.length)
+        expect(HAN.test(e.ko + e.ru), e.ko).toBe(false)
+      }
+      for (const r of s.err ?? []) expect(r.wrong, l.id).not.toBe(r.right)
+    }
+  })
+
+  it('задания собраны: выбор, ввод или сборка, пары и поиск ошибки; плитки и варианты без повторов', () => {
+    for (const l of GRAMMAR_LESSONS) {
+      const lesson = lessonOf(l)
+      const kinds = new Set(lesson.tasks.map(t => t.k))
+      expect(kinds.has('choose'), l.id).toBe(true)
+      expect(kinds.has('build'), l.id).toBe(true)
+      expect(kinds.has('match'), l.id).toBe(true)
+      expect(lesson.tasks.length, l.id).toBeGreaterThanOrEqual(10)
+      expect(lesson.examples.length, l.id).toBe(l.spec.ex.length)
+      for (const t of lesson.tasks) {
+        expect(t.why.length, `${l.id}: ${t.k}`).toBeGreaterThan(10)
+        if (t.k === 'choose') {
+          expect(new Set(t.opts).size, `${l.id}: варианты повторяются`).toBe(t.opts.length)
+          expect(t.opts[t.a], l.id).toBeTruthy()
+        }
+        if (t.k === 'build') expect(new Set(t.parts).size, `${l.id}: плитки повторяются`).toBe(t.parts.length)
+        if (t.k === 'type') expect(t.a.every(a => normalizeAnswer(a).length > 0), l.id).toBe(true)
+      }
+      expect(plainKo(l.spec.ex[0]!.ko).length).toBeGreaterThan(0)
+      expect(lessonOf(l)).toBe(lesson) // собирается один раз
+    }
+  })
+
+  it('пример и неверные варианты строятся так, что ответ в задании всегда виден в примере', () => {
+    for (const l of GRAMMAR_LESSONS) {
+      const plains = new Set(l.spec.ex.map(e => plainKo(e.ko)))
+      for (const t of lessonOf(l).tasks) {
+        if (t.k !== 'choose' || t.label !== 'Выбери форму') continue
+        const answer = t.opts[t.a]!
+        const q = t.q.split(' — ')[0]!
+        expect([...plains].some(p => p === q.replace('___', answer)), `${l.id}: ${t.q}`).toBe(true)
+      }
+    }
+  })
+
+  it('окно заданий получает тему урока, а не тему учебника', () => {
+    const l = GRAMMAR_LESSONS[0]!
+    const topic = lessonTopic(l, '같이')
+    expect(topic).toMatchObject({ id: 'lsn-1', group: 'lsn', title: '같이', page: 0 })
+  })
+
+  it('страница: список из четырёх уроков, у каждого кнопка «Начать урок»', async () => {
+    const w = await mountSuspended(LessonView)
+    expect(w.findAll('.item').length).toBe(4)
+    expect(w.findAll('.go').length).toBe(4)
+    expect(w.text()).toContain('같이 + -아요/어요')
+    w.unmount()
+  })
+
+  it('адрес ?c=<карточка> открывает урок: правило, примеры, кнопка «К урокам»', async () => {
+    const w = await mountSuspended(LessonView, { route: '/korean/lesson?c=next_gachi' })
+    expect(w.findAll('.item').length).toBe(0)
+    expect(w.text()).toContain('К урокам')
+    expect(w.text()).toContain('같이 공원에서 산책해요')
+    w.unmount()
+  })
+})

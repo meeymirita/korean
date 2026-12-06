@@ -48,6 +48,7 @@ export const sections: Section[] = [
   { id: 'know', num: '19', menu: 'Что я знаю', kicker: 'Перед созвоном', title: 'Что я уже знаю', sub: 'пройденная грамматика на одной странице: формула и пример', private: true, group: 'extra' },
   { id: 'lab', num: '20', menu: 'Мастерская', kicker: 'Грамматика', title: 'Мастерская грамматики', sub: 'собери предложение из слов, частиц и окончаний и посмотри, почему так', private: true, group: 'extra' },
   { id: 'keyboard', num: '21', menu: 'Клавиатура', kicker: 'Тренажёр', title: 'Печать на корейском', sub: 'от букв до предложений: учись печатать вслепую на корейской раскладке', private: true, group: 'extra' },
+  { id: 'lesson', num: '34', menu: 'Уроки', kicker: 'Грамматика', title: 'Уроки по темам', sub: 'правило, примеры и задания к ближайшим темам книги: подготовка к занятию с Лерой', private: true, owner: true, group: 'extra' },
   { id: 'kgu', num: '33', menu: 'Учебник', kicker: 'Грамматика', title: 'Korean Grammar in Use', sub: 'содержание купленного учебника: введение, 24 урока и приложение (демо)', private: true, owner: true, group: 'extra' },
   { id: 'sites', num: '22', menu: 'Сайты', kicker: 'Практика', title: 'Полезные сайты', sub: 'словари, уроки, произношение и общение с носителями', private: true, group: 'extra' },
   { id: 'clip', num: '26', menu: 'Вырезка', kicker: 'Свой текст', title: 'Вырезка из текста', sub: 'вставь корейский текст: слова из твоего словаря подсветятся, по нажатию будет перевод', private: true, group: 'extra' },

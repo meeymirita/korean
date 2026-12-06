@@ -8,7 +8,7 @@ import type { KguTopic } from '@/data/korean/kgu'
  * Закрепление темы учебника: сначала правило и примеры, потом задания разных видов (выбор формы, поиск ошибки, сборка предложения,
  * пары, ввод). Каждое задание засчитывается один раз; в конце результат пишется в историю, а при достаточном числе верных тема отмечается пройденной.
  */
-const props = defineProps<{ topic: KguTopic; lesson: KguLesson | null; hasPage: boolean }>()
+const props = withDefaults(defineProps<{ topic: KguTopic; lesson: KguLesson | null; hasPage: boolean; backLabel?: string }>(), { backLabel: 'К содержанию' })
 const emit = defineEmits<{ back: []; book: [] }>()
 const store = useKguStore()
 
@@ -148,7 +148,7 @@ const bestOf = computed(() => {
 <template>
   <div class="kp">
     <div class="top">
-      <button type="button" class="back" @click="emit('back')">← К содержанию</button>
+      <button type="button" class="back" @click="emit('back')">← {{ backLabel }}</button>
       <div class="ttl">
         <small>{{ topic.groupTitle }}</small>
         <h2>{{ topic.title }}</h2>
@@ -247,7 +247,7 @@ const bestOf = computed(() => {
         <div class="go">
           <button type="button" class="primary" @click="start">Ещё раз</button>
           <button type="button" class="ghost" @click="phase = 'read'">Перечитать правило</button>
-          <button type="button" class="ghost" @click="emit('back')">К содержанию</button>
+          <button type="button" class="ghost" @click="emit('back')">{{ backLabel }}</button>
         </div>
       </section>
     </template>
