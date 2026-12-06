@@ -80,7 +80,7 @@ export function lastRefTab() {
 export const sectionById = (id: string) => sections.find(s => s.id === id)!
 
 /** Значки пунктов бокового меню: имена иконок из `src/lib/icons.ts`. У каждого пункта свой значок (тест `menu-icons.spec.ts`). */
-export const MENU_ICONS: Record<string, string> = { game: 'dice', home: 'home', today: 'sun', cabinet: 'heart', words: 'dict', grammar: 'grammar', ref: 'book', trainers: 'target', review: 'card', garden: 'sakura', chat: 'speech', exam: 'trophy', culture: 'flag-kr', know: 'bulb', map: 'plant-bloom', lab: 'wand', sites: 'telescope', kgu: 'comet', clip: 'pen', vlog: 'picture', manhwa: 'sparkle', report: 'chart', mistakes: 'eraser', marks: 'goldstar', forms: 'wrench', services: 'gear',
+export const MENU_ICONS: Record<string, string> = { game: 'dice', home: 'home', today: 'sun', cabinet: 'heart', words: 'dict', grammar: 'grammar', ref: 'book', trainers: 'target', review: 'card', garden: 'sakura', chat: 'speech', exam: 'trophy', culture: 'flag-kr', know: 'bulb', map: 'plant-bloom', lab: 'wand', sites: 'telescope', kgu: 'comet', lesson: 'calendar', clip: 'pen', vlog: 'picture', manhwa: 'sparkle', report: 'chart', mistakes: 'eraser', marks: 'goldstar', forms: 'wrench', services: 'gear',
   // страницы, которых нет в строке меню, но они есть в выезжающей панели групп (`menu.ts`); значки тоже не повторяются
   'translate-sets': 'notebook', quick: 'stopwatch', particles: 'puzzle', pairs: 'arrows', translate: 'chat', syllables: 'sprout', pics: 'question', talks: 'mail', keyboard: 'pencil', docs: 'key', 'vlog-study': 'search',
   cheat: 'check', talk: 'hearts', hangul: 'han', alphabet: 'board', reading: 'moon', sentences: 'macaron', expressions: 'rocket', numbers: 'clock' }
