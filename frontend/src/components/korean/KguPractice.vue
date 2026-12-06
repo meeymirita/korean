@@ -335,7 +335,7 @@ const bestOf = computed(() => {
 .exh .n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-top: 3px; border-radius: 8px; background: rgba(95, 127, 224, .14); color: #4a64c8; font-size: 12px; font-weight: 800; }
 .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ex .ko { font-family: var(--ko); font-size: 19px; line-height: 1.45; word-break: keep-all; }
-.ex mark { padding: 0 4px; border-radius: 6px; background: linear-gradient(transparent 52%, rgba(232, 107, 192, .38) 52%); color: var(--pk-d); font-weight: 700; }
+.ex mark { background: none; color: var(--pk-d); font-weight: 700; }
 .ex .ru { font-size: 14px; color: var(--muted); }
 .all { margin-left: auto; padding: 0; border: 0; background: none; color: var(--pk-d); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .all:hover { text-decoration: underline; }
