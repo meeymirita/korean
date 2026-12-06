@@ -8,6 +8,7 @@ import WordWindows from '@/components/korean/WordWindows.vue'
 import { useWordWindows } from '@/composables/useWordWindows'
 import { analyze } from '@/data/korean/parse'
 import { wordByK, wordOfSegment } from '@/data/korean/word-segment'
+import { lessonWords, shortRu } from '@/data/korean/lessonWords'
 
 /**
  * Закрепление темы учебника: сначала правило и примеры, потом задания разных видов (выбор формы, поиск ошибки, сборка предложения,
@@ -97,6 +98,19 @@ function openPart(p: KguPart) {
   if ('g' in t) wins.openRule(t.g)
   else wins.open(t.n, { tense: t.tense })
 }
+/* ---- слова урока: 10–25 слов из словаря, плитки открывают окно слова, в конце пары «перевод → слово» ---- */
+const isLessonTopic = computed(() => props.topic.id.startsWith('lsn'))
+const round = ref(0)
+const words = computed(() => (props.lesson && isLessonTopic.value ? lessonWords(props.topic.id, props.lesson.examples.map(e => e[0]), round.value) : []))
+const wordTasks = computed<MatchTask[]>(() => {
+  const ws = words.value.filter((w, i, a) => shortRu(w) && a.findIndex(x => shortRu(x) === shortRu(w)) === i)
+  const out: MatchTask[] = []
+  for (let i = 0; i < ws.length; i += 5) {
+    const chunk = ws.slice(i, i + 5)
+    if (chunk.length >= 3) out.push({ k: 'match', q: 'Слова урока: соедини перевод со словом', pairs: chunk.map(w => [shortRu(w), w.k] as [string, string]), why: 'Эти слова из твоего словаря: нажми на них в блоке «Слова урока», чтобы открыть карточку.' })
+  }
+  return out
+})
 const hasParse = computed(() => !!props.lesson?.examples.some(e => e[2]))
 const allOpen = computed(() => !!props.lesson && props.lesson.examples.filter(e => e[2]).every(e => openEx.value.has(e[0])))
 const toggleAllEx = () => {
@@ -123,7 +137,7 @@ function setup(t: KguTask) {
 
 function start() {
   if (!props.lesson) return
-  tasks.value = props.lesson.tasks
+  tasks.value = [...props.lesson.tasks, ...wordTasks.value]
   idx.value = 0
   right.value = 0
   phase.value = 'play'
@@ -207,7 +221,7 @@ const bestOf = computed(() => {
 
 <template>
   <div class="kp">
-    <WordWindows v-if="hasParse" />
+    <WordWindows v-if="hasParse || words.length" />
     <header class="hero">
       <div class="htop">
         <button type="button" class="back" @click="emit('back')">← {{ backLabel }}</button>
@@ -264,8 +278,15 @@ const bestOf = computed(() => {
           </div>
         </div>
       </section>
+      <section v-if="words.length" class="card">
+        <h3><i class="dot p" />Слова урока<span class="cnt">{{ words.length }}</span><button type="button" class="all" @click="round++">другие слова</button></h3>
+        <p class="tip">Нажми на слово: откроется окно со словом. В конце урока будут пары «перевод → слово» по этому набору.</p>
+        <div class="vocab-list">
+          <button v-for="w in words" :key="w.n" type="button" class="vocab-item" @click="wins.open(w.n)"><b>{{ w.k }}</b><span>{{ shortRu(w) }}</span></button>
+        </div>
+      </section>
       <div class="go">
-        <button type="button" class="primary big" @click="start">Прочитал(а), к заданиям ({{ lesson.tasks.length }}) →</button>
+        <button type="button" class="primary big" @click="start">Прочитал(а), к заданиям ({{ lesson.tasks.length + wordTasks.length }}) →</button>
         <span v-if="bestOf !== null" class="best">Лучший результат: {{ bestOf }}%</span>
       </div>
       <p class="src">{{ lesson.source }}</p>
@@ -349,6 +370,11 @@ const bestOf = computed(() => {
 .hero .htop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .unit { align-self: flex-start; margin-top: 6px; padding: 3px 11px; border-radius: 999px; background: rgba(255, 255, 255, .75); color: var(--pk-d); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .hero h2 { margin: 2px 0 0; font-family: var(--ko); font-size: clamp(26px, 5vw, 38px); line-height: 1.2; color: #2a2358; word-break: keep-all; }
+.vocab-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.vocab-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 12px; border: 1px solid rgba(184, 58, 146, .18); border-radius: 12px; background: #fff; cursor: pointer; font: inherit; text-align: left; transition: transform .15s, box-shadow .15s; }
+.vocab-item:hover { transform: translateY(-1px); box-shadow: 0 6px 14px -8px rgba(184, 58, 146, .6); }
+.vocab-item b { font-size: 16px; color: var(--pk-d); }
+.vocab-item span { font-size: 12px; color: #6b70a8; }
 .steps { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
 .steps li { display: flex; align-items: center; gap: 7px; padding: 4px 12px 4px 5px; border-radius: 999px; background: rgba(255, 255, 255, .55); color: #6b70a8; font-size: 13px; font-weight: 600; transition: background .2s, color .2s; }
 .steps li b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(120, 110, 200, .18); font-size: 12px; }

@@ -251,6 +251,32 @@ describe('уроки по темам грамматики', () => {
     w.unmount()
   })
 
+  it('слова урока: 10–25 слов из словаря, стабильный набор, плитка открывает окно слова, в заданиях есть пары по словам', async () => {
+    const { lessonWords } = await import('@/data/korean/lessonWords')
+    const { STUDY } = await import('@/data/korean/study')
+    for (const l of CARD_LESSONS) {
+      const ex = lessonOf(l).examples.map(e => e[0])
+      const ws = lessonWords(l.id, ex)
+      expect(ws.length, l.card).toBeGreaterThanOrEqual(10)
+      expect(ws.length, l.card).toBeLessThanOrEqual(25)
+      expect(new Set(ws.map(w => w.n)).size).toBe(ws.length)
+      for (const w of ws) expect(STUDY.some(d => d.n === w.n), `${l.card}: ${w.k}`).toBe(true)
+      expect(lessonWords(l.id, ex).map(w => w.n)).toEqual(ws.map(w => w.n))
+      expect(lessonWords(l.id, ex, 1).map(w => w.n)).not.toEqual(ws.map(w => w.n))
+    }
+    const w = await mountSuspended(LessonView, { route: '/korean/lesson?c=man' })
+    const chips = w.findAll('.vocab-item')
+    expect(chips.length).toBeGreaterThanOrEqual(10)
+    const wins = useWordWindows()
+    wins.closeAll()
+    await chips[0]!.trigger('click')
+    expect(wins.wins.value.at(-1)?.kind).toBe('word')
+    wins.closeAll()
+    const before = lessonOf(CARD_LESSONS.find(l => l.card === 'man')!).tasks.length
+    expect(w.find('.primary.big').text()).not.toContain(`(${before})`)
+    w.unmount()
+  })
+
   it('окно заданий получает тему урока, а не тему учебника', () => {
     const l = GRAMMAR_LESSONS[0]!
     const topic = lessonTopic(l, '같이')
