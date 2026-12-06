@@ -1,4 +1,5 @@
-import { sections } from './sections'
+import { GAME_GROUPS, GAME_MIX, type GameCard } from '../games'
+import { MENU_ICONS, sections } from './sections'
 
 /**
  * Боковое меню-рейка: «Главная» и шесть групп. Нажатие или наведение на группу выдвигает панель со страницами группы.
@@ -24,12 +25,11 @@ export const MENU_GROUPS: MenuGroup[] = [
 
 /**
  * Страницы, которые стоят в рейке значками (те же и в том же порядке, что были в списке меню до рейки): рейка заполнена, как прежнее меню.
- * Наведение на любую из них выдвигает панель её группы (`groupOfPage`); «Справочник» открывает последнюю вкладку, его вкладки лежат в группе «Справочник».
+ * Наведение на значок выдвигает панель **этой страницы** с её подстраницами (`menuKids`); у страницы без подстраниц («Карта», «Слова») панели нет.
+ * Группы (`MENU_GROUPS`) остались для касания (телефон, iPad): там наведения нет, и в рейке «Главная» и шесть групп.
  */
 export const MENU_MAIN = ['home', 'cabinet', 'today', 'game', 'words', 'grammar', 'translate-sets', 'map', 'ref', 'review', 'chat', 'garden', 'exam', 'manhwa', 'vlog']
 
-/** Группа, панель которой открывает страница рейки (у «Главной» её нет). */
-export const groupOfPage = (id: string) => MENU_GROUPS.find(g => g.ids.includes(id) || (id === 'ref' && g.id === 'ref'))
 
 export interface MenuItem {
   id: string
@@ -73,3 +73,91 @@ export function menuActive(id: string, path: string, query: Record<string, unkno
 
 /** Какой странице гостевого списка (`guestPages.ts`) соответствует пункт: вкладки справочника идут вместе с разделом «Справочник». */
 export const guestKey = (id: string) => (isRefTab(id) ? 'ref' : id)
+
+/** Строка панели: подстраница, режим игры или вкладка страницы. */
+export interface MenuKid {
+  id: string
+  name: string
+  sub: string
+  to: string
+  /** имя значка из `src/lib/icons.ts` */
+  icon: string
+  /** нужен вход по токену (рядом замок) */
+  private: boolean
+  /** только владелец: гостю не показывается */
+  owner: boolean
+  /** ключ списка страниц гостя (`guestPages.ts`) */
+  key: string
+  /** id раздела, если это страница из `sections.ts`: счётчик и горячая клавиша */
+  section?: string
+}
+export interface MenuKidSection {
+  title?: string
+  items: MenuKid[]
+}
+
+const kidOfPage = (id: string): MenuKid | undefined => {
+  const it = menuItem(id)
+  return it && { id, name: it.menu, sub: it.sub, to: menuTo(id), icon: MENU_ICONS[id] ?? 'star', private: it.private, owner: it.owner, key: guestKey(id), section: id }
+}
+const kidOfGame = (g: GameCard): MenuKid => ({ id: g.id, name: g.name, sub: g.desc, to: g.to, icon: g.icon, private: true, owner: false, key: 'game' })
+const tab = (page: string, id: string, name: string, icon: string, sub: string, to: string, owner = false): MenuKid => ({ id: `${page}:${id}`, name, sub, to, icon, private: true, owner, key: page })
+
+/** Вкладки кабинета (`?tab=`, как в `CabinetView.vue`). Отчёт, сервисы и документация это отдельные страницы. */
+const CABINET_TABS: MenuKid[] = [
+  tab('cabinet', 'overview', 'Обзор', 'home', 'прогресс, цель дня и серия', '/korean/cabinet'),
+  tab('cabinet', 'repeat', 'Повторить', 'arrows', 'слова, которые пора повторить', '/korean/cabinet?tab=repeat'),
+  tab('cabinet', 'week', 'Неделя', 'calendar', 'цели и итоги недели', '/korean/cabinet?tab=week'),
+  tab('cabinet', 'notes', 'Заметки', 'notebook', 'твои заметки и картинки к ним', '/korean/cabinet?tab=notes'),
+  tab('cabinet', 'images', 'Картинки', 'picture', 'картинки для страниц сайта', '/korean/cabinet?tab=images', true),
+  tab('cabinet', 'notifications', 'Уведомления', 'bell', 'письма и напоминания', '/korean/cabinet?tab=notifications', true),
+  tab('cabinet', 'telegram', 'Telegram', 'mail', 'уведомления в группу', '/korean/cabinet?tab=telegram', true),
+  tab('cabinet', 'settings', 'Настройки', 'wrench', 'профиль, цель, копии и сброс', '/korean/cabinet?tab=settings'),
+]
+/** Вкладки экзаменов (`?tab=`, как `TABS` в `ExamView.vue`). */
+const EXAM_TABS: MenuKid[] = [
+  tab('exam', 'blitz', 'Блиц дня', 'stopwatch', '5 минут каждый день', '/korean/exam?tab=blitz'),
+  tab('exam', 'units', 'Экзамен единицы', 'board', 'по одной единице книги', '/korean/exam?tab=units'),
+  tab('exam', 'big', 'Большой экзамен', 'trophy', 'всё пройденное', '/korean/exam?tab=big'),
+  tab('exam', 'topik', 'Пробник TOPIK I', 'chart', 'прогноз баллов', '/korean/exam?tab=topik'),
+]
+
+const pages = (ids: string[]): MenuKid[] => ids.map(kidOfPage).filter((k): k is MenuKid => !!k)
+
+/**
+ * Подстраницы страниц рейки. Нет записи: у страницы нет подстраниц и панель не показывается.
+ * Страница, которой нет в рейке («Формы», «Мастерская», «Вырезка»…), лежит под страницей, к которой относится по смыслу, иначе до неё не добраться.
+ */
+export const MENU_KIDS: Record<string, () => MenuKidSection[]> = {
+  game: () => [
+    { title: 'Быстрый старт', items: GAME_MIX.map(kidOfGame) },
+    ...GAME_GROUPS.map(g => ({ title: g.title, items: g.games.map(kidOfGame) })),
+  ],
+  ref: () => [{ items: pages(['cheat', 'talk', 'expressions', 'hangul', 'alphabet', 'reading', 'sentences', 'numbers']) }],
+  cabinet: () => [{ items: [...CABINET_TABS.slice(0, 3), ...pages(['report']), ...CABINET_TABS.slice(3), ...pages(['services', 'docs'])] }],
+  exam: () => [{ items: EXAM_TABS }],
+  review: () => [{ items: pages(['mistakes', 'marks']) }],
+  grammar: () => [{ items: pages(['forms', 'lab', 'know']) }],
+  chat: () => [{ items: pages(['talks']) }],
+  vlog: () => [{ items: pages(['vlog-study', 'clip', 'culture', 'sites']) }],
+}
+
+/** Все подстраницы одной страницы подряд (для подсветки значка, когда открыта одна из них). */
+export const menuKidsFlat = (id: string): MenuKid[] => (MENU_KIDS[id]?.() ?? []).flatMap(s => s.items)
+
+/** Строки панели группы (касание): страницы группы как подстраницы. */
+export const groupKids = (g: MenuGroup): MenuKid[] => pages(g.ids)
+
+/** Открыт ли адрес строки: совпадает путь и параметры `game`, `mode`, `tab` (отсутствующий параметр равен пустому). */
+export function kidActive(to: string, path: string, query: Record<string, unknown> = {}): boolean {
+  const [p, qs = ''] = to.split('?')
+  const want = new URLSearchParams(qs)
+  if (path !== p) return false
+  return ['game', 'mode', 'tab'].every(k => (want.get(k) ?? '') === (typeof query[k] === 'string' ? (query[k] as string) : ''))
+}
+
+/** Значок рейки подсвечен, когда открыта сама страница или одна из её подстраниц (режим игры, вкладка, «Отчёт»). */
+export function pageActive(id: string, path: string, query: Record<string, unknown> = {}): boolean {
+  if (id === 'game') return path.startsWith('/game')
+  return menuActive(id, path, query) || menuKidsFlat(id).some(k => kidActive(k.to, path, query))
+}

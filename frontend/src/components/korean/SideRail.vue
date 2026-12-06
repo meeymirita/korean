@@ -5,15 +5,15 @@ import Avatar from '@/components/Avatar.vue'
 import Icon from '@/components/Icon.vue'
 import { useGuestAccess } from '@/composables/useGuestAccess'
 import { RULES_COUNT } from '@/data/korean/grammar'
-import { groupOfPage, guestKey, menuActive, menuItem, menuTo, MENU_GROUPS, MENU_MAIN } from '@/data/korean/menu'
+import { groupKids, guestKey, kidActive, menuItem, menuTo, MENU_GROUPS, MENU_KIDS, MENU_MAIN, pageActive, type MenuKid, type MenuKidSection } from '@/data/korean/menu'
 import { MENU_ICONS } from '@/data/korean/sections'
 import { D } from '@/data/korean/words'
 import { useProgressStore } from '@/stores/progress'
 import { useShortcutsStore } from '@/stores/shortcuts'
 
 /**
- * Боковое меню-рейка: значки «Главная» и шести групп (`MENU_GROUPS`). Наведение на группу выдвигает рядом панель со страницами
- * группы и их описанием, нажатие закрепляет её (закрывает Esc, нажатие мимо или переход на страницу).
+ * Боковое меню-рейка: значки страниц. Наведение на значок выдвигает рядом панель с подстраницами этой страницы (`MENU_KIDS`; у страницы без подстраниц
+ * панели нет), кнопка «Закрепить» держит её (закрывает Esc, нажатие мимо или переход на страницу). При касании вместо этого «Главная» и шесть групп.
  * `wide`: рейка с подписями. `focus`: меню спрятано (клавиша F), тогда оно выезжает по наведению на «Меню» и держится, пока открыта панель.
  */
 const props = defineProps<{ wide: boolean; focus: boolean }>()
@@ -25,20 +25,23 @@ const shortcuts = useShortcutsStore()
 const { menuOpen } = useGuestAccess()
 const counts: Record<string, number> = { words: D.length, grammar: RULES_COUNT }
 
-/** Страницы группы, которые видны этому посетителю: личные страницы владельца гостю не показываются, гостю с ограниченным списком только его страницы. */
+/** Строка панели видна этому посетителю: личные строки владельца гостю не показываются, гостю с ограниченным списком только его страницы. */
+const kidVisible = (k: MenuKid) => !(k.owner && progress.isGuest) && menuOpen(k.key)
 const visible = (id: string) => {
   const it = menuItem(id)
   return !!it && !(it.owner && progress.isGuest) && menuOpen(guestKey(id))
 }
-const groups = computed(() => MENU_GROUPS.map(g => ({ ...g, items: g.ids.filter(visible).map(id => menuItem(id)!) })).filter(g => g.items.length))
-const activeGroup = computed(() => groups.value.find(g => g.items.some(i => menuActive(i.id, route.path, route.query)))?.id)
+const visibleSections = (secs: MenuKidSection[]) => secs.map(s => ({ ...s, items: s.items.filter(kidVisible) })).filter(s => s.items.length)
+/** Группы для касания: «Главная» и шесть групп, в каждой страницы, видимые посетителю. */
+const groups = computed(() => MENU_GROUPS.map(g => ({ ...g, sections: visibleSections([{ items: groupKids(g) }]) })).filter(g => g.sections.length))
+const activeGroup = computed(() => groups.value.find(g => g.sections.some(s => s.items.some(i => kidActive(i.to, route.path, route.query))))?.id)
 const homeActive = computed(() => route.path === '/korean/home')
-/** Значки рейки: прежние пункты меню; `gid` группа, панель которой выдвигается при наведении (только если в ней есть страницы для этого посетителя). */
+/** Значки рейки: прежние пункты меню; `kids` подстраницы (пусто: панели нет). */
 const pages = computed(() =>
   MENU_MAIN.filter(visible).map(id => {
     const it = menuItem(id)!
-    const gid = groupOfPage(id)?.id
-    return { ...it, gid: groups.value.some(g => g.id === gid) ? gid : undefined, active: menuActive(id, route.path, route.query) }
+    const kids = visibleSections(MENU_KIDS[id]?.() ?? [])
+    return { ...it, kids, active: pageActive(id, route.path, route.query) }
   }),
 )
 
@@ -46,7 +49,17 @@ const nav = ref<HTMLElement>()
 const openId = ref<string | null>(null)
 const pinned = ref(false)
 const pos = ref({ left: 0, top: 0, maxH: 600, mobile: false })
-const group = computed(() => groups.value.find(g => g.id === openId.value))
+/** Открытая панель: страница рейки (`p:<id>`) или группа (касание). */
+const fly = computed(() => {
+  const id = openId.value
+  if (!id) return null
+  if (id.startsWith('p:')) {
+    const p = pages.value.find(x => x.id === id.slice(2))
+    return p?.kids.length ? { name: p.menu, sections: p.kids } : null
+  }
+  const g = groups.value.find(x => x.id === id)
+  return g ? { name: g.name, sections: g.sections } : null
+})
 let timer: ReturnType<typeof setTimeout> | undefined
 
 /** Панель встаёт справа от меню (на телефоне под полосой меню во всю ширину). */
@@ -131,7 +144,7 @@ onBeforeUnmount(() => {
         class="rail-btn"
         :class="{ on: p.active }"
         :title="wide ? undefined : p.menu"
-        @mouseenter="p.gid ? hover(p.gid) : later(150)"
+        @mouseenter="p.kids.length ? hover('p:' + p.id) : later(150)"
       >
         <Icon :name="MENU_ICONS[p.id] ?? 'star'" />
         <span class="rail-t">{{ p.menu }}</span>
@@ -186,18 +199,21 @@ onBeforeUnmount(() => {
 
   <Teleport to="body">
     <Transition name="rail-fly">
-      <div v-if="group" class="rail-fly" :class="{ mobile: pos.mobile }" :style="{ left: pos.left + 'px', top: pos.top + 'px', maxHeight: pos.maxH + 'px' }" role="menu" :aria-label="group.name" @mouseenter="hold" @mouseleave="later(350)">
+      <div v-if="fly" class="rail-fly" :class="{ mobile: pos.mobile }" :style="{ left: pos.left + 'px', top: pos.top + 'px', maxHeight: pos.maxH + 'px' }" role="menu" :aria-label="fly.name" @mouseenter="hold" @mouseleave="later(350)">
         <div class="rail-fh">
-          <h3>{{ group.name }}</h3>
+          <h3>{{ fly.name }}</h3>
           <button type="button" class="rail-pin" :class="{ on: pinned }" @click="togglePin">{{ pinned ? 'Закреплено' : 'Закрепить' }}</button>
         </div>
-        <RouterLink v-for="i in group.items" :key="i.id" :to="menuTo(i.id)" class="rail-fl" :class="{ cur: menuActive(i.id, route.path, route.query) }" role="menuitem">
-          <Icon :name="MENU_ICONS[i.id] ?? 'star'" />
-          <span class="rail-fn"><b>{{ i.menu }}</b><small>{{ i.sub }}</small></span>
-          <kbd v-if="shortcuts.labelOf('nav:' + i.id)" class="kb">{{ shortcuts.labelOf('nav:' + i.id) }}</kbd>
-          <span v-if="i.private && !progress.unlocked" class="rail-lock" title="Откроется после входа по токену"><Icon name="lock" /></span>
-          <span v-else-if="counts[i.id]" class="rail-ct">{{ counts[i.id] }}</span>
-        </RouterLink>
+        <template v-for="(sec, si) in fly.sections" :key="si">
+          <h4 v-if="sec.title" class="rail-sh">{{ sec.title }}</h4>
+          <RouterLink v-for="i in sec.items" :key="i.id" :to="i.to" class="rail-fl" :class="{ cur: kidActive(i.to, route.path, route.query) }" role="menuitem">
+            <Icon :name="i.icon" />
+            <span class="rail-fn"><b>{{ i.name }}</b><small>{{ i.sub }}</small></span>
+            <kbd v-if="i.section && shortcuts.labelOf('nav:' + i.section)" class="kb">{{ shortcuts.labelOf('nav:' + i.section) }}</kbd>
+            <span v-if="i.private && !progress.unlocked" class="rail-lock" title="Откроется после входа по токену"><Icon name="lock" /></span>
+            <span v-else-if="i.section && counts[i.section]" class="rail-ct">{{ counts[i.section] }}</span>
+          </RouterLink>
+        </template>
       </div>
     </Transition>
   </Teleport>
@@ -247,6 +263,8 @@ onBeforeUnmount(() => {
 .rail-fh h3 { margin: 0; font-size: 18px; }
 .rail-pin { padding: 5px 12px; border: 0; border-radius: 99px; background: #efeafc; color: #6c5bd6; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .rail-pin.on { background: linear-gradient(100deg, #e86bc0, #8f7cf0); color: #fff; }
+.rail-sh { margin: 10px 8px 3px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.rail-sh:first-of-type { margin-top: 4px; }
 .rail-fl { display: flex; align-items: flex-start; gap: 12px; padding: 9px 10px; border-radius: 16px; color: var(--ink); text-decoration: none; }
 .rail-fl:hover, .rail-fl:focus-visible { background: #fff; outline: none; }
 .rail-fl.cur { background: linear-gradient(100deg, #ffe0f5, #ece5ff); }

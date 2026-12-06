@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import SideRail from '@/components/korean/SideRail.vue'
-import { groupOfPage, guestKey, menuActive, menuItem, menuTo, MENU_GROUPS, MENU_MAIN } from '@/data/korean/menu'
+import { guestKey, kidActive, menuActive, menuItem, menuKidsFlat, menuTo, MENU_GROUPS, MENU_KIDS, MENU_MAIN, pageActive } from '@/data/korean/menu'
 import { MENU_ICONS, sections } from '@/data/korean/sections'
 import { ICONS } from '@/lib/icons'
 
@@ -26,13 +26,43 @@ describe('меню-рейка: данные', () => {
     expect(inGroups.has('game')).toBe(true)
   })
 
-  it('рейка заполнена прежними пятнадцатью страницами; наведение на страницу открывает панель её группы', () => {
+  it('рейка заполнена прежними пятнадцатью страницами', () => {
     expect(MENU_MAIN).toHaveLength(15)
     for (const id of MENU_MAIN) expect(menuItem(id), id).toBeTruthy()
-    expect(groupOfPage('words')?.id).toBe('words')
-    expect(groupOfPage('review')?.id).toBe('learn')
-    expect(groupOfPage('ref')?.id).toBe('ref')
-    expect(groupOfPage('home')).toBeUndefined()
+  })
+
+  it('подстраницы: только у страниц, где они есть («Карта», «Слова», «Сегодня» без панели), у каждой строки адрес и значок', () => {
+    for (const id of ['map', 'words', 'today', 'translate-sets', 'garden', 'manhwa', 'home']) expect(MENU_KIDS[id], id).toBeUndefined()
+    for (const id of Object.keys(MENU_KIDS)) {
+      expect(MENU_MAIN, `${id} не в рейке`).toContain(id)
+      const kids = menuKidsFlat(id)
+      expect(kids.length, id).toBeGreaterThan(0)
+      for (const k of kids) {
+        expect(ICONS[k.icon], `нет значка ${k.icon} у ${k.id}`).toBeTruthy()
+        expect(k.to, k.id).toMatch(/^\/(korean|game)\//)
+      }
+    }
+    // «Игра на слова» показывает режимы: у каждого свой адрес ?game=
+    const modes = menuKidsFlat('game')
+    expect(modes.length).toBeGreaterThan(30)
+    expect(modes.every(m => m.to.startsWith('/game/home?game='))).toBe(true)
+  })
+
+  it('каждая страница сайта достижима: стоит в рейке или лежит в подстраницах какой-то страницы', () => {
+    const tos = new Set(Object.keys(MENU_KIDS).flatMap(id => menuKidsFlat(id).map(k => k.to)))
+    expect(sections.map(s => s.id).filter(id => !MENU_MAIN.includes(id) && !tos.has(menuTo(id)))).toEqual([])
+  })
+
+  it('значок страницы подсвечен и на её подстранице; строка вкладки открыта по ?tab=', () => {
+    expect(pageActive('game', '/game/home', { game: 'word' })).toBe(true)
+    expect(pageActive('ref', '/korean/ref/hangul')).toBe(true)
+    expect(pageActive('cabinet', '/korean/report')).toBe(true)
+    expect(pageActive('map', '/korean/words')).toBe(false)
+    expect(kidActive('/korean/exam?tab=big', '/korean/exam', { tab: 'big' })).toBe(true)
+    expect(kidActive('/korean/exam?tab=big', '/korean/exam', { tab: 'units' })).toBe(false)
+    expect(kidActive('/korean/cabinet', '/korean/cabinet', {})).toBe(true)
+    expect(kidActive('/korean/cabinet', '/korean/cabinet', { tab: 'week' })).toBe(false)
+    expect(kidActive('/game/home?game=match', '/game/home', { game: 'match', mode: 'type' })).toBe(false)
   })
 
   it('адреса: режимы игры в ?game=, вкладки справочника в /ref/, остальное /korean/<id>', () => {
@@ -85,14 +115,24 @@ describe('меню-рейка: компонент', () => {
     w.unmount()
   })
 
-  it('значки страниц в порядке прежнего меню; наведение на «Слова» выдвигает панель «Слова и правила», уход мыши закрывает', async () => {
+  it('значки страниц в порядке прежнего меню; наведение на «Игру» выдвигает панель с режимами, у «Карты» панели нет, уход мыши закрывает', async () => {
     const w = await mountSuspended(SideRail, { props: { wide: false, focus: false }, route: '/korean/words' })
     const links = w.findAll('.rail-pages .rail-btn')
     expect(links.map(l => l.attributes('href'))).toEqual(MENU_MAIN.map(menuTo))
     expect(links.find(l => l.classes('on'))?.attributes('href')).toBe('/korean/words')
-    await links[MENU_MAIN.indexOf('words')]!.trigger('mouseenter')
+    await links[MENU_MAIN.indexOf('game')]!.trigger('mouseenter')
     await new Promise(r => setTimeout(r, 250))
-    expect(document.body.querySelector('.rail-fly h3')?.textContent).toBe('Слова и правила')
+    expect(document.body.querySelector('.rail-fly h3')?.textContent).toBe('Игра на слова')
+    expect(document.body.querySelectorAll('.rail-fly .rail-fl').length).toBe(menuKidsFlat('game').length)
+    await links[MENU_MAIN.indexOf('map')]!.trigger('mouseenter')
+    await new Promise(r => setTimeout(r, 700))
+    expect(document.body.querySelector('.rail-fly')).toBeNull()
+    await links[MENU_MAIN.indexOf('map')]!.trigger('mouseenter')
+    await new Promise(r => setTimeout(r, 250))
+    expect(document.body.querySelector('.rail-fly')).toBeNull()
+    await links[MENU_MAIN.indexOf('exam')]!.trigger('mouseenter')
+    await new Promise(r => setTimeout(r, 250))
+    expect(document.body.querySelector('.rail-fly h3')?.textContent).toBe('Экзамены')
     await w.find('.rail').trigger('mouseleave')
     await new Promise(r => setTimeout(r, 500))
     expect(document.body.querySelector('.rail-fly')).toBeNull()
