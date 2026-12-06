@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import SideRail from '@/components/korean/SideRail.vue'
-import { guestKey, menuActive, menuItem, menuTo, MENU_GROUPS } from '@/data/korean/menu'
+import { groupOfPage, guestKey, menuActive, menuItem, menuTo, MENU_GROUPS, MENU_MAIN } from '@/data/korean/menu'
 import { MENU_ICONS, sections } from '@/data/korean/sections'
 import { ICONS } from '@/lib/icons'
 
@@ -24,6 +24,15 @@ describe('меню-рейка: данные', () => {
     const rest = sections.map(s => s.id).filter(id => !inGroups.has(id))
     expect(rest.sort()).toEqual(['home', 'ref'])
     expect(inGroups.has('game')).toBe(true)
+  })
+
+  it('рейка заполнена прежними пятнадцатью страницами; наведение на страницу открывает панель её группы', () => {
+    expect(MENU_MAIN).toHaveLength(15)
+    for (const id of MENU_MAIN) expect(menuItem(id), id).toBeTruthy()
+    expect(groupOfPage('words')?.id).toBe('words')
+    expect(groupOfPage('review')?.id).toBe('learn')
+    expect(groupOfPage('ref')?.id).toBe('ref')
+    expect(groupOfPage('home')).toBeUndefined()
   })
 
   it('адреса: режимы игры в ?game=, вкладки справочника в /ref/, остальное /korean/<id>', () => {
@@ -51,11 +60,11 @@ describe('меню-рейка: данные', () => {
 describe('меню-рейка: компонент', () => {
   it('рейка из «Главной» и групп; нажатие открывает панель, повторное закрывает, Esc закрывает; ничего не открывается само', async () => {
     const w = await mountSuspended(SideRail, { props: { wide: false, focus: false }, route: '/korean/words' })
-    const btns = w.findAll('.rail-btn')
-    expect(btns).toHaveLength(1 + MENU_GROUPS.length)
+    const btns = w.findAll('.rail-groups button.rail-btn')
+    expect(btns).toHaveLength(MENU_GROUPS.length)
     expect(document.body.querySelector('.rail-fly')).toBeNull()
 
-    await btns[2]!.trigger('click') // «Слова и правила»
+    await btns[1]!.trigger('click') // «Слова и правила»
     await nextTick()
     const fly = () => document.body.querySelector('.rail-fly')
     expect(fly()?.querySelector('h3')?.textContent).toBe('Слова и правила')
@@ -63,16 +72,30 @@ describe('меню-рейка: компонент', () => {
     expect(fly()!.querySelector('.rail-fl.cur')?.textContent).toContain('Слова') // открыта страница «Слова»
     expect(fly()!.querySelector('.rail-pin')?.textContent).toBe('Закреплено')
 
-    await btns[2]!.trigger('click')
+    await btns[1]!.trigger('click')
     await nextTick()
     expect(fly()).toBeNull()
 
-    await btns[1]!.trigger('click')
+    await btns[0]!.trigger('click')
     await nextTick()
     expect(fly()?.querySelector('h3')?.textContent).toBe('Учёба сегодня')
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await nextTick()
     expect(fly()).toBeNull()
+    w.unmount()
+  })
+
+  it('значки страниц в порядке прежнего меню; наведение на «Слова» выдвигает панель «Слова и правила», уход мыши закрывает', async () => {
+    const w = await mountSuspended(SideRail, { props: { wide: false, focus: false }, route: '/korean/words' })
+    const links = w.findAll('.rail-pages .rail-btn')
+    expect(links.map(l => l.attributes('href'))).toEqual(MENU_MAIN.map(menuTo))
+    expect(links.find(l => l.classes('on'))?.attributes('href')).toBe('/korean/words')
+    await links[MENU_MAIN.indexOf('words')]!.trigger('mouseenter')
+    await new Promise(r => setTimeout(r, 250))
+    expect(document.body.querySelector('.rail-fly h3')?.textContent).toBe('Слова и правила')
+    await w.find('.rail').trigger('mouseleave')
+    await new Promise(r => setTimeout(r, 500))
+    expect(document.body.querySelector('.rail-fly')).toBeNull()
     w.unmount()
   })
 

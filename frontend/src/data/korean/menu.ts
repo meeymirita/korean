@@ -22,6 +22,15 @@ export const MENU_GROUPS: MenuGroup[] = [
   { id: 'me', name: 'Я и сервис', icon: 'heart', ids: ['cabinet', 'report', 'docs', 'services'] },
 ]
 
+/**
+ * Страницы, которые стоят в рейке значками (те же и в том же порядке, что были в списке меню до рейки): рейка заполнена, как прежнее меню.
+ * Наведение на любую из них выдвигает панель её группы (`groupOfPage`); «Справочник» открывает последнюю вкладку, его вкладки лежат в группе «Справочник».
+ */
+export const MENU_MAIN = ['home', 'cabinet', 'today', 'game', 'words', 'grammar', 'translate-sets', 'map', 'ref', 'review', 'chat', 'garden', 'exam', 'manhwa', 'vlog']
+
+/** Группа, панель которой открывает страница рейки (у «Главной» её нет). */
+export const groupOfPage = (id: string) => MENU_GROUPS.find(g => g.ids.includes(id) || (id === 'ref' && g.id === 'ref'))
+
 export interface MenuItem {
   id: string
   menu: string

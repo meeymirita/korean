@@ -5,7 +5,7 @@ import Avatar from '@/components/Avatar.vue'
 import Icon from '@/components/Icon.vue'
 import { useGuestAccess } from '@/composables/useGuestAccess'
 import { RULES_COUNT } from '@/data/korean/grammar'
-import { guestKey, menuActive, menuItem, menuTo, MENU_GROUPS } from '@/data/korean/menu'
+import { groupOfPage, guestKey, menuActive, menuItem, menuTo, MENU_GROUPS, MENU_MAIN } from '@/data/korean/menu'
 import { MENU_ICONS } from '@/data/korean/sections'
 import { D } from '@/data/korean/words'
 import { useProgressStore } from '@/stores/progress'
@@ -33,6 +33,14 @@ const visible = (id: string) => {
 const groups = computed(() => MENU_GROUPS.map(g => ({ ...g, items: g.ids.filter(visible).map(id => menuItem(id)!) })).filter(g => g.items.length))
 const activeGroup = computed(() => groups.value.find(g => g.items.some(i => menuActive(i.id, route.path, route.query)))?.id)
 const homeActive = computed(() => route.path === '/korean/home')
+/** Значки рейки: прежние пункты меню; `gid` группа, панель которой выдвигается при наведении (только если в ней есть страницы для этого посетителя). */
+const pages = computed(() =>
+  MENU_MAIN.filter(visible).map(id => {
+    const it = menuItem(id)!
+    const gid = groupOfPage(id)?.id
+    return { ...it, gid: groups.value.some(g => g.id === gid) ? gid : undefined, active: menuActive(id, route.path, route.query) }
+  }),
+)
 
 const nav = ref<HTMLElement>()
 const openId = ref<string | null>(null)
@@ -114,26 +122,46 @@ onBeforeUnmount(() => {
 
 <template>
   <nav ref="nav" class="rail" aria-label="Разделы" @mouseleave="later(350)">
-    <RouterLink to="/korean/home" class="rail-btn" :class="{ on: homeActive }" :title="wide ? undefined : 'Главная'" @mouseenter="later(200)">
-      <Icon :name="MENU_ICONS.home!" />
-      <span class="rail-t">Главная</span>
-    </RouterLink>
-    <hr class="rail-sep" />
-    <button
-      v-for="g in groups"
-      :key="g.id"
-      type="button"
-      class="rail-btn"
-      :class="{ on: activeGroup === g.id, open: openId === g.id }"
-      :title="wide ? undefined : g.name"
-      :aria-expanded="openId === g.id"
-      @mouseenter="hover(g.id)"
-      @click="click(g.id)"
-    >
-      <Icon :name="g.icon" />
-      <span class="rail-t">{{ g.name }}</span>
-      <span class="rail-ch" aria-hidden="true">›</span>
-    </button>
+    <!-- мышь: все страницы значками, наведение выдвигает панель их группы -->
+    <div class="rail-pages">
+      <RouterLink
+        v-for="p in pages"
+        :key="p.id"
+        :to="menuTo(p.id)"
+        class="rail-btn"
+        :class="{ on: p.active }"
+        :title="wide ? undefined : p.menu"
+        @mouseenter="p.gid ? hover(p.gid) : later(150)"
+      >
+        <Icon :name="MENU_ICONS[p.id] ?? 'star'" />
+        <span class="rail-t">{{ p.menu }}</span>
+        <kbd v-if="shortcuts.labelOf('nav:' + p.id)" class="kb rail-kb">{{ shortcuts.labelOf('nav:' + p.id) }}</kbd>
+        <span v-if="p.private && !progress.unlocked" class="rail-lock" title="Откроется после входа по токену"><Icon name="lock" /></span>
+        <span v-else-if="counts[p.id]" class="rail-ct rail-ctn">{{ counts[p.id] }}</span>
+      </RouterLink>
+    </div>
+    <!-- касание (телефон, iPad) и узкое окно: наведения нет, поэтому «Главная» и шесть групп, нажатие открывает панель -->
+    <div class="rail-groups">
+      <RouterLink to="/korean/home" class="rail-btn" :class="{ on: homeActive }" :title="wide ? undefined : 'Главная'">
+        <Icon :name="MENU_ICONS.home!" />
+        <span class="rail-t">Главная</span>
+      </RouterLink>
+      <hr class="rail-sep" />
+      <button
+        v-for="g in groups"
+        :key="g.id"
+        type="button"
+        class="rail-btn"
+        :class="{ on: activeGroup === g.id, open: openId === g.id }"
+        :title="wide ? undefined : g.name"
+        :aria-expanded="openId === g.id"
+        @click="click(g.id)"
+      >
+        <Icon :name="g.icon" />
+        <span class="rail-t">{{ g.name }}</span>
+        <span class="rail-ch" aria-hidden="true">›</span>
+      </button>
+    </div>
   </nav>
 
   <RouterLink v-if="progress.unlocked" to="/korean/cabinet" class="rail-me" :title="`${progress.data.profile.name || 'Мой кабинет'} · уровень ${progress.info.level}`">
@@ -152,8 +180,8 @@ onBeforeUnmount(() => {
     <button type="button" class="rail-fb" :title="wide ? 'Свернуть до значков' : 'Показать подписи'" :aria-label="wide ? 'Свернуть меню до значков' : 'Показать подписи в меню'" @click="emit('wide', !wide)">
       <span aria-hidden="true">{{ wide ? '⇤' : '⇥' }}</span><span class="rail-t">{{ wide ? 'Свернуть' : 'Подписи' }}</span>
     </button>
-    <button v-if="focus" type="button" class="rail-fb" title="Вернуть меню на место (клавиша F)" aria-label="Закрепить меню" @click="emit('focus', false)"><span aria-hidden="true">▣</span><span class="rail-t">Закрепить меню</span></button>
-    <button v-else type="button" class="rail-fb" title="Спрятать меню совсем (клавиша F)" aria-label="Спрятать меню" @click="emit('focus', true)"><span aria-hidden="true">✕</span><span class="rail-t">Спрятать меню</span></button>
+    <button v-if="focus" type="button" class="rail-fb" title="Вернуть меню на место (клавиша F)" aria-label="Закрепить меню" @click="emit('focus', false)"><span aria-hidden="true">▣</span><span class="rail-t">Закрепить</span></button>
+    <button v-else type="button" class="rail-fb" title="Спрятать меню совсем (клавиша F)" aria-label="Спрятать меню" @click="emit('focus', true)"><span aria-hidden="true">✕</span><span class="rail-t">Спрятать</span></button>
   </div>
 
   <Teleport to="body">
@@ -176,16 +204,28 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
-.rail { display: flex; flex-direction: column; gap: 5px; }
+.rail { display: flex; flex-direction: column; }
+.rail-pages, .rail-groups { display: flex; flex-direction: column; gap: 2px; }
+.rail-groups { display: none; gap: 5px; }
+.rail-pages .rail-btn { padding-top: 7px; padding-bottom: 7px; }
+.study-shell:not(.wide) .rail-pages .rail-btn { padding: 7px 0; }
+.rail-ctn { margin-left: auto; margin-right: 10px; }
+.rail-kb { margin-left: auto; margin-right: 10px; }
+.rail-kb + .rail-ctn, .rail-kb + .rail-lock { margin-left: 0; }
+.rail-pages .rail-lock { margin-left: auto; margin-right: 12px; }
 .rail-btn { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0 10px 13px; border: 0; border-radius: 16px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; text-align: left; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s; }
 .rail-btn .ic-img { width: 26px; height: 26px; flex: none; }
 .rail-btn:hover, .rail-btn.open { background: rgba(255, 255, 255, .92); color: var(--ink); }
 .rail-btn.on, .rail-btn.router-link-active { background: linear-gradient(100deg, #ffe0f5, #ece5ff); color: var(--pink); box-shadow: 0 10px 22px -16px #8f7cf0; }
 .rail-t { overflow: hidden; text-overflow: ellipsis; }
+.rail-pages .rail-t { white-space: normal; line-height: 1.15; }
 .rail-ch { margin-left: auto; margin-right: 12px; color: #8f7cf0; font-size: 18px; line-height: 1; }
 .rail-sep { width: 100%; height: 1px; margin: 4px 0; border: 0; background: rgba(143, 124, 240, .22); }
 /* узкая рейка: подписи спрятаны, название видно в подсказке `title` */
-.study-shell:not(.wide) .rail-t, .study-shell:not(.wide) .rail-ch, .study-shell:not(.wide) .rail-who { display: none; }
+.study-shell:not(.wide) .rail-t, .study-shell:not(.wide) .rail-ch, .study-shell:not(.wide) .rail-who, .study-shell:not(.wide) .rail-kb, .study-shell:not(.wide) .rail-ctn { display: none; }
+/* узкая рейка: замок маленьким значком в углу значка страницы */
+.study-shell:not(.wide) .rail-pages .rail-lock { position: absolute; right: 8px; bottom: 5px; margin: 0; }
+.study-shell:not(.wide) .rail-pages .rail-lock .ic-img { width: 13px; height: 13px; }
 .study-shell:not(.wide) .rail-btn { justify-content: center; padding: 10px 0; }
 
 .rail-me { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 8px; border: 1px solid #fff; border-radius: 18px; background: rgba(255, 255, 255, .8); color: var(--ink); text-decoration: none; transition: border-color .2s; }
@@ -196,10 +236,9 @@ onBeforeUnmount(() => {
 .rail-who b { font-size: 14px; }
 .rail-who small { font-size: 11.5px; color: var(--muted); }
 .study-shell:not(.wide) .rail-me { justify-content: center; padding: 6px 0; }
-.rail-foot { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
-.rail-fb { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 13px; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.rail-foot { display: flex; gap: 4px; margin-top: 10px; }
+.rail-fb { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 8px 6px; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .rail-fb:hover { color: var(--pink); border-color: var(--pink); }
-.study-shell:not(.wide) .rail-fb { justify-content: center; padding: 9px 0; }
 
 /* выезжающая панель группы: поверх страницы, ниже окон слов (48), грамматики (50) и поиска (45) */
 .rail-fly { position: fixed; z-index: 41; width: 340px; overflow-y: auto; padding: 16px 12px; border: 1px solid #fff; border-radius: 26px; background: rgba(250, 247, 255, .97); box-shadow: 0 24px 60px rgba(60, 50, 130, .28); scrollbar-width: thin; }
@@ -221,8 +260,13 @@ onBeforeUnmount(() => {
 .rail-fly-enter-active, .rail-fly-leave-active { transition: opacity .18s, transform .18s; }
 .rail-fly-enter-from, .rail-fly-leave-to { opacity: 0; transform: translateX(-8px); }
 
+@media (hover: none), (max-width: 860px) {
+  .rail-pages { display: none; }
+  .rail-groups { display: flex; }
+}
 @media (max-width: 860px) {
-  .rail { flex-direction: row; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .rail { flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+  .rail-groups { flex-direction: row; gap: 4px; }
   .rail-btn { width: auto; flex: none; padding: 8px 10px; }
   .rail-sep, .rail-t, .rail-ch { display: none; }
   .rail-me, .rail-foot { display: none; }
