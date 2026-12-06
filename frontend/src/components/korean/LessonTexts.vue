@@ -100,8 +100,8 @@ h3 { margin: 0; font-size: 17px; color: #2a2358; }
 .all:hover { text-decoration: underline; }
 .note { margin: 0; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .7); font-size: 13px; line-height: 1.5; color: #4a4f86; }
 .lines { display: flex; flex-direction: column; gap: 8px; }
-.line { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 9px 12px; border: 1px solid transparent; border-radius: 16px; background: rgba(255, 255, 255, .85); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
-.line:hover { border-color: var(--ac); transform: translateY(-1px); box-shadow: 0 6px 14px -10px var(--ad); }
+.line { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 9px 12px; border: 1px solid transparent; border-radius: 16px; background: rgba(255, 255, 255, .85); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .15s; }
+.line:hover { border-color: var(--ac); }
 .line.on { border-color: var(--ac); }
 .body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .ko { font-family: var(--ko); font-size: 17px; line-height: 1.5; word-break: keep-all; color: #1e2350; }
