@@ -1,6 +1,7 @@
 import type { KguTopic } from './kgu'
 import type { KguLesson } from './kguPractice'
 import { lessonFromSpec, type KguSpec } from './kguSpec'
+import { cardLessons } from './cardLessons'
 
 /**
  * Уроки по темам грамматики (`/korean/lesson`): объяснение, примеры, задания и разбор ошибок для ближайших тем книги «서울대 한국어+ 1A».
@@ -299,8 +300,12 @@ const TEXTS: Record<string, LessonText[]> = {
 }
 export const lessonTexts = (id: string): LessonText[] => TEXTS[id] ?? []
 
-export const lessonByCard = (card: string) => GRAMMAR_LESSONS.find(l => l.card === card)
-export const lessonById = (id: string) => GRAMMAR_LESSONS.find(l => l.id === id)
+/** Уроки, собранные из карточек книги 1A (`cardLessons.ts`), и все уроки вместе: сначала собранные, потом написанные вручную. */
+export const CARD_LESSONS: GrammarLesson[] = cardLessons(GRAMMAR_LESSONS.map(l => l.card))
+export const ALL_LESSONS: GrammarLesson[] = [...CARD_LESSONS, ...GRAMMAR_LESSONS]
+
+export const lessonByCard = (card: string) => ALL_LESSONS.find(l => l.card === card)
+export const lessonById = (id: string) => ALL_LESSONS.find(l => l.id === id)
 
 const built = new Map<string, KguLesson>()
 /** Готовый урок (задания собираются из примеров один раз). */

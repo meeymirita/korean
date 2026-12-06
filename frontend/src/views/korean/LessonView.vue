@@ -6,7 +6,7 @@ import { useGrammarModal } from '@/composables/useGrammarModal'
 import { useQueryParam } from '@/composables/useQueryParam'
 import { G } from '@/data/korean/grammar'
 import LessonTexts from '@/components/korean/LessonTexts.vue'
-import { GRAMMAR_LESSONS, lessonOf, lessonTexts, lessonTopic } from '@/data/korean/lessons'
+import { ALL_LESSONS, lessonOf, lessonTexts, lessonTopic } from '@/data/korean/lessons'
 import { KGU_PASS, useKguStore } from '@/stores/kgu'
 
 /**
@@ -15,11 +15,11 @@ import { KGU_PASS, useKguStore } from '@/stores/kgu'
  */
 const kgu = useKguStore()
 const { open } = useGrammarModal()
-const cardId = useQueryParam('c', '', ['', ...GRAMMAR_LESSONS.map(l => l.card)])
+const cardId = useQueryParam('c', '', ['', ...ALL_LESSONS.map(l => l.card)])
 const card = (id: string) => G.find(g => g.id === id)
 
 const rows = computed(() =>
-  GRAMMAR_LESSONS.map(l => {
+  ALL_LESSONS.map(l => {
     const c = card(l.card)
     const tries = kgu.history.filter(h => h.id === l.id)
     const best = tries.length ? Math.max(...tries.map(h => Math.round((h.right / h.total) * 100))) : null
@@ -65,7 +65,7 @@ onMounted(() => void kgu.load())
 <template>
   <div class="wrap">
     <SectionHead id="lesson" />
-    <div v-if="current" class="cols">
+    <div v-if="current" class="cols" :class="{ solo: !lessonTexts(current.l.id).length }">
       <KguPractice
         :key="current.l.id"
         :topic="lessonTopic(current.l, current.ko)"
@@ -115,6 +115,7 @@ onMounted(() => void kgu.load())
 .cols :deep(.kp) { width: 100%; }
 @media (min-width: 1160px) {
   .cols { display: grid; grid-template-columns: minmax(0, 760px) minmax(340px, 1fr); align-items: start; gap: 22px; max-width: 1280px; }
+  .cols.solo { grid-template-columns: minmax(0, 760px); }
   .side { margin-top: 14px; }
 }
 .intro { margin: 14px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }

@@ -4,7 +4,7 @@ import { G } from '@/data/korean/grammar'
 import { parseParts, plainKo } from '@/data/korean/kguSpec'
 import { normalizeAnswer } from '@/data/korean/kguPractice'
 import { analyze } from '@/data/korean/parse'
-import { GRAMMAR_LESSONS, lessonByCard, lessonOf, lessonTexts, lessonTopic } from '@/data/korean/lessons'
+import { ALL_LESSONS, CARD_LESSONS, GRAMMAR_LESSONS, lessonByCard, lessonOf, lessonTexts, lessonTopic } from '@/data/korean/lessons'
 import { useWordWindows } from '@/composables/useWordWindows'
 import LessonView from '@/views/korean/LessonView.vue'
 
@@ -155,6 +155,43 @@ describe('уроки по темам грамматики', () => {
     w.unmount()
   })
 
+  it('уроки из карточек: по одному на каждую тему 1A, id подходят серверу, содержание из карточки', () => {
+    const a = G.filter(g => g.bk && /^\d+-\d/.test(g.bk))
+    expect(ALL_LESSONS.length).toBe(a.length)
+    expect(new Set(ALL_LESSONS.map(l => l.id)).size).toBe(a.length)
+    expect(new Set(ALL_LESSONS.map(l => l.card)).size).toBe(a.length)
+    for (const l of CARD_LESSONS) {
+      expect(l.id, l.card).toMatch(/^[a-z0-9]{1,6}-\d{1,2}$/)
+      expect(l.unit, l.card).toMatch(/^Единица \d · \d-\d/)
+      const L = lessonOf(l)
+      expect(L.formula.length, l.card).toBeGreaterThan(3)
+      expect(L.rule.length, l.card).toBeGreaterThanOrEqual(1)
+      expect(L.examples.length, l.card).toBeGreaterThanOrEqual(4)
+      expect(L.tasks.length, l.card).toBeGreaterThanOrEqual(5)
+      const all = JSON.stringify(L)
+      expect(all, l.card).not.toMatch(/\{[a-z]+\||\*\*|<[a-z/]/)
+      expect(HAN.test(all), l.card).toBe(false)
+    }
+  })
+
+  it('уроки из карточек: пропуск стоит в примере, части разбора дают предложение, подсвечена одна часть', () => {
+    const strip = (x: string) => x.replace(/[\s.?,!]/g, '')
+    for (const l of CARD_LESSONS) {
+      for (const e of l.spec.ex) {
+        expect(/\[[^\]]+\]/.test(e.ko) || !e.ko.includes('['), `${l.card}: ${e.ko}`).toBe(true)
+        if (!e.parse) continue
+        const parts = parseParts(e.parse)
+        expect(strip(parts.map(p => p.text).join('')), `${l.card}: ${e.ko}`).toBe(strip(plainKo(e.ko)))
+        expect(parts.filter(p => p.hit).length, `${l.card}: ${e.ko}`).toBeLessThanOrEqual(1)
+        for (const p of parts) expect(p.gloss.trim().length, `${l.card}: ${p.text}`).toBeGreaterThan(0)
+      }
+      // ошибки из предупреждений: неверное и верное разные
+      for (const er of l.spec.err ?? []) expect(er.wrong, l.card).not.toBe(er.right)
+      // ответ на вписывание есть в предложении
+      for (const t of lessonOf(l).tasks) if (t.k === 'type' && t.label === 'Вставь слово') expect(lessonOf(l).examples.some(e => e[0].includes(t.a[0]!)), `${l.card}: ${t.a[0]}`).toBe(true)
+    }
+  })
+
   it('окно заданий получает тему урока, а не тему учебника', () => {
     const l = GRAMMAR_LESSONS[0]!
     const topic = lessonTopic(l, '같이')
@@ -170,8 +207,9 @@ describe('уроки по темам грамматики', () => {
     expect(w.findAll('.bookTab.on').length).toBe(1)
     expect(w.findAll('.item').length).toBe(a.length)
     expect(w.findAll('.unit').length).toBe(8)
-    expect(w.findAll('.go').length).toBe(GRAMMAR_LESSONS.length)
-    expect(w.findAll('.item.soon').length).toBe(a.length - GRAMMAR_LESSONS.length)
+    // у каждой темы 1A есть урок
+    expect(w.findAll('.go').length).toBe(a.length)
+    expect(w.findAll('.item.soon').length).toBe(0)
     // единицы идут по порядку, внутри единицы по порядку книги
     expect(w.findAll('.unit h2').map(h => h.text())).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map(n => `Единица ${n}`))
     expect(w.find('.unit .item small').text()).toBe('1-1 ①')

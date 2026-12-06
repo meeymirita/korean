@@ -65,7 +65,7 @@ export const useKguStore = defineStore('kgu', () => {
   }
 
   /** уроки по темам грамматики (`lsn-…`, `lessons.ts`) лежат в том же состоянии, но к темам учебника не относятся */
-  const isLesson = (id: string) => id.startsWith('lsn-')
+  const isLesson = (id: string) => id.startsWith('lsn')
   const count = computed(() => Object.keys(done.value).filter(id => !isLesson(id)).length)
   const recent = computed(() => [...history.value].reverse().filter(h => !isLesson(h.id)))
   return { done, history, loaded, error, load, isDone, toggle, addAttempt, count, recent }
