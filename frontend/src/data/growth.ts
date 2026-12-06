@@ -5,12 +5,12 @@ export interface Growth { generated: string; commits: number; first: { d: string
 
 export const GROWTH: Growth = {
  "generated": "2026-12-06",
- "commits": 1285,
+ "commits": 1286,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 123527,
+ "lines": 123526,
  "days": [
   {
    "d": "2026-10-21",
@@ -273,10 +273,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-06",
-   "n": 3,
-   "cum": 1285,
-   "add": 500,
-   "del": 136
+   "n": 4,
+   "cum": 1286,
+   "add": 623,
+   "del": 183
   }
  ],
  "marks": [
@@ -711,8 +711,8 @@ export const GROWTH: Growth = {
    "d": "2026-12-06",
    "title": "Боковое меню стало рейкой со значками и панелями групп",
    "summary": "Меню слева стало узкой рейкой со значками всех прежних страниц: наведи на значок, и рядом выезжает панель со всеми страницами его группы и описаниями.",
-   "items": 3,
-   "cum": 1285
+   "items": 4,
+   "cum": 1286
   }
  ]
 }

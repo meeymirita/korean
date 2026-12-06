@@ -55,9 +55,9 @@ body:has(.study-shell.sky) { background: transparent; }
 .study.sky .gc:hover, .study.sky .tw-card:hover, .study.sky a.ov-card:hover { border-color: var(--accent); }
 
 /* ---- каркас: стеклянное боковое меню-рейка (значки; с подписями ширина `.wide`) ---- */
-.study-shell.sky { grid-template-columns: 96px minmax(0, 1fr); gap: 22px; max-width: 1640px; margin: 0 auto; padding: 18px;
-  transition: grid-template-columns .3s ease, gap .3s ease, max-width .3s ease; }
-.study-shell.sky .study-main .wrap { transition: max-width .3s ease, padding-top .3s ease; }
+.study-shell.sky { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; margin: 0 auto; padding: 18px 10px;
+  transition: grid-template-columns .3s ease, gap .3s ease; }
+.study-shell.sky .study-main .wrap { transition: padding-top .3s ease; }
 .study-shell.sky .study-side { top: 18px; height: calc(100vh - 36px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 18px 10px 14px; border: 1px solid #fff; border-radius: 24px;
   background: rgba(255, 255, 255, .74); box-shadow: var(--shadow); }
 .study-shell.sky .study-side::-webkit-scrollbar { display: none; }
@@ -68,8 +68,8 @@ body:has(.study-shell.sky) { background: transparent; }
 .study-shell.sky:not(.wide) .brand-row > div { display: none; }
 .study-shell.sky .brand-mark { font-size: 30px; color: var(--gold); line-height: 1; }
 .study-shell.sky .study-main .wrap {
-  border: 1px solid #fff; border-radius: 28px; -webkit-backdrop-filter: blur(10px); padding: 24px 24px 28px; margin-top: 12px; margin-bottom: 18px; max-width: 1280px; }
-@media (max-width: 1100px) { .study-shell.sky { gap: 14px; padding: 12px; } }
+  border: 1px solid #fff; border-radius: 28px; -webkit-backdrop-filter: blur(10px); padding: 20px 16px 24px; margin-top: 12px; margin-bottom: 18px; }
+@media (max-width: 1100px) { .study-shell.sky { padding: 12px 8px; } }
 @media (max-width: 860px) {
   .study-shell.sky { grid-template-columns: 1fr; gap: 0; padding: 10px; }
   .study-shell.sky .study-side { position: sticky; top: 0; height: auto; padding: 8px 10px; border-radius: 20px; margin-bottom: 14px;
@@ -97,12 +97,10 @@ body:has(.study-shell.sky) { background: transparent; }
 .study-shell.sky.wide:not(.focus) { grid-template-columns: 272px minmax(0, 1fr); }
 .study-shell.sky.wide .study-side { padding-left: 14px; padding-right: 14px; }
 /* режим «только задание»: меню спрятано, страница на всю ширину */
-.study-shell.sky.focus { grid-template-columns: 0px minmax(0, 1fr); gap: 0; max-width: 2400px; }
-.study-shell.sky.focus .study-main .wrap { max-width: 2000px; }
+.study-shell.sky.focus { grid-template-columns: 0px minmax(0, 1fr); gap: 0; }
 /* страница без бокового меню (отчёт): одна колонка на всю ширину окна */
 .study-shell.bare { grid-template-columns: minmax(0, 1fr); }
 .study-shell.sky.bare > .study-main { grid-column: 1; }
-.study-shell.sky.bare .study-main .wrap, .study-shell.sky.bare .study-main .crumbs { max-width: none; }
 .study-shell.sky.focus .study-main > .wrap:first-child { padding-top: 70px; } /* страница без хлебных крошек: сверху место под кнопку «Меню» */
 .study-shell.sky .study-side { transition: opacity .2s ease, visibility .3s; }
 .study-shell.sky.focus .study-side { min-width: 0; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; }
@@ -114,7 +112,7 @@ body:has(.study-shell.sky) { background: transparent; }
 /* спрятанное меню выезжает при наведении на «Меню» (на телефоне наведения нет) */
 @media (min-width: 861px) {
   .study-shell.sky.focus.peek.wide .study-side { width: 272px; }
-  .study-shell.sky.focus.peek .study-side { position: fixed; left: 18px; top: 62px; height: calc(100vh - 80px); width: 96px; z-index: 40; opacity: 1; visibility: visible; pointer-events: auto; overflow-y: auto; background: rgba(250, 247, 255, .99); backdrop-filter: blur(14px); box-shadow: 0 24px 60px rgba(60, 50, 130, .28); }
+  .study-shell.sky.focus.peek .study-side { position: fixed; left: 10px; top: 62px; height: calc(100vh - 80px); width: 96px; z-index: 40; opacity: 1; visibility: visible; pointer-events: auto; overflow-y: auto; background: rgba(250, 247, 255, .99); backdrop-filter: blur(14px); box-shadow: 0 24px 60px rgba(60, 50, 130, .28); }
 }
 .study.sky .side-show { position: fixed; top: 14px; left: 18px; z-index: 35; padding: 9px 16px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, .92);
   border: 1px solid #fff; border-radius: 99px; box-shadow: 0 8px 22px rgba(100, 87, 170, .2); cursor: pointer; }
@@ -130,10 +128,10 @@ body:has(.study-shell.sky) { background: transparent; }
 html { scrollbar-gutter: stable; }
 
 /* хлебные крошки над заголовком страницы (отступы как у .wrap в этой теме) */
-.study-main .crumbs { max-width: 1100px; margin: -4px auto 0; padding: 0 158px 0 8px; } /* -4px: страница начинается с отступа 18px, а кнопки «Меню» и «Поиск» стоят на 14px */
+.study-main .crumbs { margin: -4px 0 0; padding: 0 158px 0 6px; } /* -4px: страница начинается с отступа 18px, а кнопки «Меню» и «Поиск» стоят на 14px */
 .study-shell.sky .study-main .crumbs + .wrap, .study-shell.sky .study-main .crumbs + .ref-tabs { padding-top: 14px; }
 /* меню свёрнуто: крошки стоят в одну линию с кнопкой «☰ Меню» (правее неё), а не ниже и по центру */
-.study-shell.sky.focus .study-main .crumbs { max-width: none; margin: -4px 0 0; padding: 0 158px 0 94px; }
+.study-shell.sky.focus .study-main .crumbs { margin: -4px 0 0; padding: 0 158px 0 94px; }
 .study-main .crumbs ol { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; box-sizing: border-box; min-height: 39px; margin: 0; padding: 0 18px; list-style: none; font-size: 13px; font-weight: 600; color: var(--muted);
   background: rgba(255, 255, 255, .92); border: 1px solid #fff; border-radius: 99px; box-shadow: 0 8px 22px rgba(100, 87, 170, .2); } /* та же высота и фон, что у кнопок «Меню» и «Поиск»: все три в одну линию */
 .study-main .crumbs li + li::before { content: '›'; margin-right: 8px; opacity: .55; }
@@ -144,7 +142,7 @@ html { scrollbar-gutter: stable; }
 
 /* подложка под содержимое страниц раздела: текст не теряется на фоне с храмом */
 .study-shell.sky .study-main .wrap { background: rgba(255, 255, 255, .6); border: 1px solid #fff; border-radius: 28px; backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px); padding: 24px 24px 28px; margin-top: 12px; margin-bottom: 18px; max-width: 1280px; }
-.study-shell.sky .study-main .crumbs { max-width: 1280px; }
+  -webkit-backdrop-filter: blur(10px); padding: 20px 16px 24px; margin: 12px 0 18px; max-width: none; }
+.study-shell.sky .study-main .ref-tabs.wrap { max-width: none; margin: 0; }
 @media (max-width: 860px) { .study-shell.sky .study-main .wrap { padding: 18px 14px 44px; border-radius: 22px; } }
 
