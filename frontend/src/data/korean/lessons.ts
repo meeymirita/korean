@@ -2,6 +2,7 @@ import type { KguTopic } from './kgu'
 import type { KguLesson } from './kguPractice'
 import { lessonFromSpec, type KguSpec } from './kguSpec'
 import { cardLessons } from './cardLessons'
+import { CARD_TEXTS } from './cardTexts'
 
 /**
  * Уроки по темам грамматики (`/korean/lesson`): объяснение, примеры, задания и разбор ошибок для ближайших тем книги «서울대 한국어+ 1A».
@@ -298,7 +299,7 @@ const TEXTS: Record<string, LessonText[]> = {
     },
   ],
 }
-export const lessonTexts = (id: string): LessonText[] => TEXTS[id] ?? []
+export const lessonTexts = (id: string): LessonText[] => TEXTS[id] ?? CARD_TEXTS[id] ?? []
 
 /** Уроки, собранные из карточек книги 1A (`cardLessons.ts`), и все уроки вместе: сначала собранные, потом написанные вручную. */
 export const CARD_LESSONS: GrammarLesson[] = cardLessons(GRAMMAR_LESSONS.map(l => l.card))

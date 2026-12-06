@@ -102,15 +102,16 @@ describe('уроки по темам грамматики', () => {
     expect(lessonOf(GRAMMAR_LESSONS[0]!).examples.every(e => e[2]?.length)).toBe(true)
   })
 
-  it('тексты: у каждого урока диалог и рассказ по 10 строк, с переводом, слова из словаря, без иероглифов', () => {
+  it('тексты: у каждого урока диалог (10 строк) и рассказ (от 8), с переводом, слова из словаря, без иероглифов', () => {
     const NEW_FORMS = /까요$|^못$/ // формы самих тем: общий разбор их не знает
-    for (const l of GRAMMAR_LESSONS) {
+    for (const l of ALL_LESSONS) {
       const texts = lessonTexts(l.id)
       expect(texts.map(t => t.kind), l.id).toEqual(['dialog', 'story'])
       for (const t of texts) {
         expect(t.title.length, l.id).toBeGreaterThan(3)
         expect(t.note.length, l.id).toBeGreaterThan(20)
-        expect(t.lines.length, `${l.id}: ${t.title}`).toBe(10)
+        if (t.kind === 'dialog') expect(t.lines.length, `${l.id}: ${t.title}`).toBe(10)
+        else expect(t.lines.length, `${l.id}: ${t.title}`).toBeGreaterThanOrEqual(8)
         for (const [ko, ru] of t.lines) {
           expect(ko.trim() && ru.trim(), `${l.id}: ${ko}`).toBeTruthy()
           expect(HAN.test(ko + ru), ko).toBe(false)
