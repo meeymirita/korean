@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import type { LessonText } from '@/data/korean/lessons'
 
 /**
- * Тексты к уроку (диалоги и рассказы): читаешь по-корейски, перевод строки открывается нажатием, «показать весь перевод» открывает всё.
- * Справа от урока на широком экране, под ним на узком.
+ * Тексты к уроку: два отдельных блока, диалог (пузыри двух собеседников) и рассказ (абзац с нумерованными предложениями).
+ * Читаешь по-корейски, перевод строки открывается нажатием, в заголовке блока «показать весь перевод».
  */
 const props = defineProps<{ texts: LessonText[] }>()
 const shown = ref<Set<string>>(new Set())
@@ -14,47 +14,79 @@ const toggle = (k: string) => {
   if (!s.delete(k)) s.add(k)
   shown.value = s
 }
-const total = computed(() => props.texts.reduce((n, t) => n + t.lines.length, 0))
-const all = computed(() => shown.value.size >= total.value)
-function toggleAll() {
-  shown.value = all.value ? new Set() : new Set(props.texts.flatMap((t, i) => t.lines.map((_, j) => key(i, j))))
+const allOn = (t: number) => props.texts[t]!.lines.every((_, j) => shown.value.has(key(t, j)))
+function toggleAll(t: number) {
+  const s = new Set(shown.value)
+  const on = allOn(t)
+  props.texts[t]!.lines.forEach((_, j) => (on ? s.delete(key(t, j)) : s.add(key(t, j))))
+  shown.value = s
 }
+/** реплика диалога: кто говорит и сам текст */
+const SPEAKER = /^([가나]): /
+const who = (ko: string) => (SPEAKER.exec(ko)?.[1] === '나' ? 'b' : 'a')
+const say = (s: string) => s.replace(SPEAKER, '').replace(/^[АБ]: /, '')
 </script>
 
 <template>
-  <aside v-if="texts.length" class="lt" aria-label="Тексты к уроку">
-    <div class="head">
-      <h3>Тексты</h3>
-      <button type="button" class="all" @click="toggleAll">{{ all ? 'скрыть перевод' : 'показать весь перевод' }}</button>
-    </div>
-    <p class="hint">Читай по-корейски, а перевод строки открывается нажатием.</p>
-    <section v-for="(t, i) in texts" :key="t.title" class="text">
-      <h4>{{ t.title }}</h4>
+  <div v-if="texts.length" class="lt">
+    <section v-for="(t, i) in texts" :key="t.title" class="text" :class="t.kind" :aria-label="t.title">
+      <header>
+        <span class="tag">{{ t.kind === 'dialog' ? 'Диалог' : 'Рассказ' }}</span>
+        <h3>{{ t.title }}</h3>
+        <button type="button" class="all" @click="toggleAll(i)">{{ allOn(i) ? 'скрыть перевод' : 'показать весь перевод' }}</button>
+      </header>
       <p class="note">{{ t.note }}</p>
-      <button v-for="(l, j) in t.lines" :key="j" type="button" class="line" :class="{ on: shown.has(key(i, j)) }" :aria-expanded="shown.has(key(i, j))" @click="toggle(key(i, j))">
-        <span class="ko">{{ l[0] }}</span>
-        <span class="fold" :aria-hidden="!shown.has(key(i, j))"><span class="inner"><span class="ru">{{ l[1] }}</span></span></span>
-      </button>
+      <div class="lines">
+        <button
+          v-for="(l, j) in t.lines"
+          :key="j"
+          type="button"
+          class="line"
+          :class="[{ on: shown.has(key(i, j)) }, t.kind === 'dialog' ? 'who-' + who(l[0]) : '']"
+          :aria-expanded="shown.has(key(i, j))"
+          @click="toggle(key(i, j))"
+        >
+          <b v-if="t.kind === 'dialog'" class="av">{{ who(l[0]) === 'a' ? 'А' : 'Б' }}</b>
+          <i v-else class="n">{{ j + 1 }}</i>
+          <span class="body">
+            <span class="ko">{{ say(l[0]) }}</span>
+            <span class="fold" :aria-hidden="!shown.has(key(i, j))"><span class="inner"><span class="ru">{{ say(l[1]) }}</span></span></span>
+          </span>
+        </button>
+      </div>
     </section>
-  </aside>
+  </div>
 </template>
 
 <style scoped>
-.lt { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
-.head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.head h3 { margin: 0; font-size: 14px; letter-spacing: .03em; color: var(--muted); }
-.all { padding: 0; border: 0; background: none; color: var(--gold); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.lt { display: flex; flex-direction: column; gap: 16px; }
+.text { --ac: #e86bc0; --ad: #b83a92; --bg: linear-gradient(135deg, #fff1fa, #f6f0ff); display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 14px; border: 1px solid color-mix(in srgb, var(--ac) 35%, transparent); border-radius: 22px; background: var(--bg); box-shadow: 0 10px 26px -20px var(--ad); }
+.text.story { --ac: #4fb4d8; --ad: #2d86a8; --bg: linear-gradient(135deg, #eef8ff, #f3f0ff); }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.tag { padding: 3px 11px; border-radius: 999px; background: var(--ac); color: #fff; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+h3 { margin: 0; font-size: 17px; color: #2a2358; }
+.all { margin-left: auto; padding: 0; border: 0; background: none; color: var(--ad); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .all:hover { text-decoration: underline; }
-.hint { margin: 0; font-size: 13px; color: var(--muted); }
-.text { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px dashed var(--line); }
-.text h4 { margin: 0; font-size: 16px; }
-.note { margin: 0 0 6px; font-size: 13px; line-height: 1.45; color: var(--muted); }
-.line { display: flex; flex-direction: column; width: 100%; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .15s; }
-.line:hover, .line.on { background: rgba(125, 100, 200, .08); }
-.ko { font-family: var(--ko); font-size: 17px; line-height: 1.45; word-break: keep-all; }
+.note { margin: 0; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .7); font-size: 13px; line-height: 1.5; color: #4a4f86; }
+.lines { display: flex; flex-direction: column; gap: 8px; }
+.line { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 9px 12px; border: 1px solid transparent; border-radius: 16px; background: rgba(255, 255, 255, .85); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.line:hover { border-color: var(--ac); transform: translateY(-1px); box-shadow: 0 6px 14px -10px var(--ad); }
+.line.on { border-color: var(--ac); }
+.body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ko { font-family: var(--ko); font-size: 17px; line-height: 1.5; word-break: keep-all; color: #1e2350; }
+.ru { display: block; padding-top: 3px; font-size: 13.5px; line-height: 1.4; color: #5b5e8c; }
+.av, .n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin-top: 1px; border-radius: 50%; font-size: 12px; font-weight: 800; font-style: normal; }
+.av { background: var(--ac); color: #fff; }
+.n { background: rgba(79, 180, 216, .18); color: var(--ad); }
+/* диалог: Б отвечает справа, другого цвета */
+.dialog .line.who-a { width: 92%; align-self: flex-start; border-radius: 16px 16px 16px 5px; }
+.dialog .line.who-b { width: 92%; align-self: flex-end; flex-direction: row-reverse; text-align: right; border-radius: 16px 16px 5px 16px; background: #eaf0ff; }
+.dialog .line.who-b .av { background: #5f7fe0; }
+.dialog .line.who-b:hover, .dialog .line.who-b.on { border-color: #5f7fe0; }
+/* рассказ: сплошной текст, строки как абзацы с цифрой */
+.story .line { border-radius: 12px; background: rgba(255, 255, 255, .7); }
 .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease; }
 .line.on .fold { grid-template-rows: 1fr; }
 .inner { min-height: 0; overflow: hidden; }
-.ru { display: block; padding-top: 2px; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .fold { transition: none; } }
 </style>

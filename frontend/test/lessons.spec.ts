@@ -101,15 +101,15 @@ describe('уроки по темам грамматики', () => {
     expect(lessonOf(GRAMMAR_LESSONS[0]!).examples.every(e => e[2]?.length)).toBe(true)
   })
 
-  it('тексты: у каждого урока по два, строки с переводом, слова из словаря, без иероглифов', () => {
+  it('тексты: у каждого урока диалог и рассказ по 10 строк, с переводом, слова из словаря, без иероглифов', () => {
     const NEW_FORMS = /까요$|^못$/ // формы самих тем: общий разбор их не знает
     for (const l of GRAMMAR_LESSONS) {
       const texts = lessonTexts(l.id)
-      expect(texts.length, l.id).toBe(2)
+      expect(texts.map(t => t.kind), l.id).toEqual(['dialog', 'story'])
       for (const t of texts) {
         expect(t.title.length, l.id).toBeGreaterThan(3)
         expect(t.note.length, l.id).toBeGreaterThan(20)
-        expect(t.lines.length, `${l.id}: ${t.title}`).toBeGreaterThanOrEqual(3)
+        expect(t.lines.length, `${l.id}: ${t.title}`).toBe(10)
         for (const [ko, ru] of t.lines) {
           expect(ko.trim() && ru.trim(), `${l.id}: ${ko}`).toBeTruthy()
           expect(HAN.test(ko + ru), ko).toBe(false)
@@ -156,7 +156,9 @@ describe('уроки по темам грамматики', () => {
     await w.findAll('.lt .line')[0]!.trigger('click')
     expect(w.findAll('.lt .line.on').length).toBe(1)
     await w.find('.lt .all').trigger('click')
-    expect(w.findAll('.lt .line.on').length).toBe(w.findAll('.lt .line').length)
+    expect(w.findAll('.lt .text')[0]!.findAll('.line.on').length).toBe(10)
+    expect(w.findAll('.lt .text')[1]!.findAll('.line.on').length).toBe(0)
+    expect(w.find('.lt .dialog .who-b').exists()).toBe(true)
     w.unmount()
   })
 })

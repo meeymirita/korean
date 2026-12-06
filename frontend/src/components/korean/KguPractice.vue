@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { checkBuild, checkType, type KguPart, type BuildTask, type KguLesson, type KguTask, type MatchTask } from '@/data/korean/kguPractice'
 import { useKguStore, KGU_PASS } from '@/stores/kgu'
 import type { KguTopic } from '@/data/korean/kgu'
+import RichKo from '@/components/korean/RichKo.vue'
 
 /**
  * Закрепление темы учебника: сначала правило и примеры, потом задания разных видов (выбор формы, поиск ошибки, сборка предложения,
@@ -51,6 +52,13 @@ const toggleEx = (ko: string) => {
   const s = new Set(openEx.value)
   if (!s.delete(ko)) s.add(ko)
   openEx.value = s
+}
+/** предложение с подсвеченным изучаемым: берутся части разбора с пометкой «изучаем» */
+const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+function hl(ko: string, parts?: KguPart[]): Array<{ t: string; hit: boolean }> {
+  const hits = [...new Set((parts ?? []).filter(p => p.hit).map(p => p.text))].sort((a, b) => b.length - a.length)
+  if (!hits.length) return [{ t: ko, hit: false }]
+  return ko.split(new RegExp(`(${hits.map(esc).join('|')})`)).map((t, i) => ({ t, hit: i % 2 === 1 })).filter(x => x.t)
 }
 const hasParse = computed(() => !!props.lesson?.examples.some(e => e[2]))
 const allOpen = computed(() => !!props.lesson && props.lesson.examples.filter(e => e[2]).every(e => openEx.value.has(e[0])))
@@ -162,17 +170,22 @@ const bestOf = computed(() => {
 
 <template>
   <div class="kp">
-    <div class="top">
-      <button type="button" class="back" @click="emit('back')">← {{ backLabel }}</button>
-      <div class="ttl">
-        <small>{{ topic.groupTitle }}</small>
-        <h2>{{ topic.title }}</h2>
+    <header class="hero">
+      <div class="row">
+        <button type="button" class="back" @click="emit('back')">← {{ backLabel }}</button>
+        <div class="acts">
+          <button v-if="hasPage" type="button" class="ghost" @click="emit('book')">Страница книги {{ topic.page }}</button>
+          <button type="button" class="ghost" :class="{ on: store.isDone(topic.id) }" @click="store.toggle(topic.id)">{{ store.isDone(topic.id) ? '✓ Пройдено' : 'Отметить пройденной' }}</button>
+        </div>
       </div>
-      <div class="acts">
-        <button v-if="hasPage" type="button" class="ghost" @click="emit('book')">Страница книги {{ topic.page }}</button>
-        <button type="button" class="ghost" :class="{ on: store.isDone(topic.id) }" @click="store.toggle(topic.id)">{{ store.isDone(topic.id) ? '✓ Пройдено' : 'Отметить пройденной' }}</button>
-      </div>
-    </div>
+      <small class="unit">{{ topic.groupTitle }}</small>
+      <h2>{{ topic.title }}</h2>
+      <ol v-if="lesson" class="steps" aria-label="Этапы урока">
+        <li :class="{ on: phase === 'read' }"><b>1</b>Читаем</li>
+        <li :class="{ on: phase === 'play' }"><b>2</b>Задания</li>
+        <li :class="{ on: phase === 'done' }"><b>3</b>Итог</li>
+      </ol>
+    </header>
 
     <template v-if="!lesson">
       <div class="card empty">
@@ -182,34 +195,37 @@ const bestOf = computed(() => {
     </template>
 
     <template v-else-if="phase === 'read'">
-      <section class="card">
-        <h3>Правило</h3>
-        <p class="formula">{{ lesson.formula }}</p>
-        <ul class="rule"><li v-for="r in lesson.rule" :key="r">{{ r }}</li></ul>
+      <section class="card rulebox">
+        <h3><i class="dot" />Правило</h3>
+        <p class="formula"><RichKo :text="lesson.formula" /></p>
+        <ol class="rule"><li v-for="r in lesson.rule" :key="r"><RichKo :text="r" /></li></ol>
       </section>
       <section class="card">
-        <h3>Примеры<button v-if="hasParse" type="button" class="all" @click="toggleAllEx">{{ allOpen ? 'свернуть разборы' : 'разобрать все' }}</button></h3>
-        <div v-for="[ko, ru, parts] in lesson.examples" :key="ko" class="ex" :class="{ on: openEx.has(ko) }">
-          <span class="ko">{{ ko }}</span>
-          <span class="ru">{{ ru }}</span>
-          <template v-if="parts">
-            <button type="button" class="how" :aria-expanded="openEx.has(ko)" @click="toggleEx(ko)">{{ openEx.has(ko) ? 'скрыть разбор' : 'разбор ›' }}</button>
-            <div class="fold" :aria-hidden="!openEx.has(ko)">
-              <div class="inner">
-                <div class="parts">
-                  <div v-for="(p, i) in parts" :key="i" class="part" :class="[p.kind, { hit: p.hit }]">
-                    <small>{{ p.hit ? 'изучаем' : KIND_LABEL[p.kind] }}</small>
-                    <b>{{ p.text }}</b>
-                    <span>{{ p.gloss }}</span>
-                  </div>
+        <h3><i class="dot b" />Примеры<span class="cnt">{{ lesson.examples.length }}</span><button v-if="hasParse" type="button" class="all" @click="toggleAllEx">{{ allOpen ? 'свернуть разборы' : 'разобрать все' }}</button></h3>
+        <div v-for="([ko, ru, parts], n) in lesson.examples" :key="ko" class="ex" :class="{ on: openEx.has(ko) }">
+          <div class="exh">
+            <b class="n">{{ n + 1 }}</b>
+            <div class="txt">
+              <span class="ko"><template v-for="(x, i) in hl(ko, parts)" :key="i"><mark v-if="x.hit">{{ x.t }}</mark><template v-else>{{ x.t }}</template></template></span>
+              <span class="ru">{{ ru }}</span>
+            </div>
+            <button v-if="parts" type="button" class="how" :aria-expanded="openEx.has(ko)" @click="toggleEx(ko)">{{ openEx.has(ko) ? 'скрыть разбор' : 'разбор ›' }}</button>
+          </div>
+          <div v-if="parts" class="fold" :aria-hidden="!openEx.has(ko)">
+            <div class="inner">
+              <div class="parts">
+                <div v-for="(p, i) in parts" :key="i" class="part" :class="[p.kind, { hit: p.hit }]">
+                  <small>{{ p.hit ? 'изучаем' : KIND_LABEL[p.kind] }}</small>
+                  <b>{{ p.text }}</b>
+                  <span>{{ p.gloss }}</span>
                 </div>
               </div>
             </div>
-          </template>
+          </div>
         </div>
       </section>
       <div class="go">
-        <button type="button" class="primary" @click="start">Прочитал(а), к заданиям ({{ lesson.tasks.length }}) →</button>
+        <button type="button" class="primary big" @click="start">Прочитал(а), к заданиям ({{ lesson.tasks.length }}) →</button>
         <span v-if="bestOf !== null" class="best">Лучший результат: {{ bestOf }}%</span>
       </div>
       <p class="src">{{ lesson.source }}</p>
@@ -217,7 +233,7 @@ const bestOf = computed(() => {
 
     <template v-else-if="phase === 'play' && task">
       <div class="bar"><i :style="{ width: (idx / tasks.length) * 100 + '%' }" /></div>
-      <div class="meta">Задание {{ idx + 1 }} из {{ tasks.length }} · верно {{ right }}</div>
+      <div class="meta"><span>Задание <b>{{ idx + 1 }}</b> из {{ tasks.length }}</span><span class="rt">верно {{ right }}</span></div>
 
       <section class="card play">
         <template v-if="task.k === 'choose'">
@@ -265,7 +281,7 @@ const bestOf = computed(() => {
         </template>
 
         <div v-if="answered" class="fb" :class="wasRight ? 'ok' : 'bad'">
-          <b>{{ wasRight ? 'Верно!' : 'Пока нет.' }}</b> {{ task.why }}
+          <b>{{ wasRight ? 'Верно!' : 'Пока нет.' }}</b> <RichKo :text="task.why" />
           <button type="button" class="primary" @click="next">{{ idx + 1 >= tasks.length ? 'Итог' : 'Дальше →' }}</button>
         </div>
       </section>
@@ -287,36 +303,52 @@ const bestOf = computed(() => {
 </template>
 
 <style scoped>
-.kp { display: flex; flex-direction: column; gap: 14px; max-width: 760px; margin-top: 14px; }
-.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-.ttl { flex: 1; min-width: 200px; }
-.ttl small { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--gold); text-transform: uppercase; }
-.ttl h2 { margin: 2px 0 0; font-size: 20px; line-height: 1.3; }
+.kp { --pk: #e86bc0; --pk-d: #b83a92; --bl: #5f7fe0; --grad: linear-gradient(120deg, #ffe0f3 0%, #ece4ff 55%, #dfeaff 100%); display: flex; flex-direction: column; gap: 14px; max-width: 760px; margin-top: 14px; }
+.hero { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 6px; padding: 16px 20px 18px; border: 1px solid rgba(214, 77, 169, .22); border-radius: 22px; background: var(--grad); box-shadow: 0 10px 28px -16px rgba(120, 90, 200, .5); }
+.hero::after { content: '✳︎'; position: absolute; right: 18px; top: 40px; font-size: 92px; line-height: 1; color: rgba(214, 77, 169, .12); pointer-events: none; }
+.hero .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.unit { align-self: flex-start; margin-top: 6px; padding: 3px 11px; border-radius: 999px; background: rgba(255, 255, 255, .75); color: var(--pk-d); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.hero h2 { margin: 2px 0 0; font-family: var(--ko); font-size: clamp(26px, 5vw, 38px); line-height: 1.2; color: #2a2358; word-break: keep-all; }
+.steps { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.steps li { display: flex; align-items: center; gap: 7px; padding: 4px 12px 4px 5px; border-radius: 999px; background: rgba(255, 255, 255, .55); color: #6b70a8; font-size: 13px; font-weight: 600; transition: background .2s, color .2s; }
+.steps li b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(120, 110, 200, .18); font-size: 12px; }
+.steps li.on { background: #fff; color: var(--pk-d); box-shadow: 0 2px 10px -4px rgba(184, 58, 146, .5); }
+.steps li.on b { background: linear-gradient(135deg, var(--pk), var(--bl)); color: #fff; }
 .acts { display: flex; gap: 8px; flex-wrap: wrap; }
-.ghost, .back { padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s; }
-.ghost:hover, .back:hover { border-color: var(--gold); }
-.ghost.on { background: var(--gold); border-color: var(--gold); color: #fff; }
-.card { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); padding: 16px 18px; }
-.card h3 { margin: 0 0 8px; font-size: 14px; letter-spacing: .03em; color: var(--muted); }
+.ghost, .back { padding: 7px 14px; border: 1px solid rgba(120, 110, 200, .25); border-radius: 999px; background: rgba(255, 255, 255, .8); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s; }
+.ghost:hover, .back:hover { border-color: var(--pk); }
+.ghost.on { background: linear-gradient(135deg, var(--pk), var(--bl)); border-color: transparent; color: #fff; }
+.card { border: 1px solid var(--line); border-radius: 20px; background: var(--surface); padding: 18px 20px; box-shadow: 0 8px 22px -18px rgba(80, 60, 160, .5); }
+.card h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 12px; font-size: 15px; letter-spacing: .02em; color: #3d3a66; }
+.dot { width: 11px; height: 11px; border-radius: 50%; background: linear-gradient(135deg, var(--pk), #ff9bd9); box-shadow: 0 0 0 4px rgba(232, 107, 192, .18); }
+.dot.b { background: linear-gradient(135deg, var(--bl), #8fb0ff); box-shadow: 0 0 0 4px rgba(95, 127, 224, .18); }
+.cnt { padding: 1px 9px; border-radius: 999px; background: rgba(95, 127, 224, .14); color: #4a64c8; font-size: 12px; font-weight: 700; }
 .empty p { margin: 6px 0 0; color: var(--muted); line-height: 1.5; }
-.formula { margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; background: rgba(125, 100, 200, .08); font-weight: 600; line-height: 1.45; }
-.rule { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.5; font-size: 14.5px; }
-.ex { display: flex; flex-direction: column; gap: 1px; padding: 8px 0; border-top: 1px dashed var(--line); }
-.ex:first-of-type { border-top: 0; }
-.ex .ko { font-size: 17px; }
-.ex .ru { font-size: 13.5px; color: var(--muted); }
-.card h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.all, .how { padding: 0; border: 0; background: none; color: var(--gold); font: inherit; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; cursor: pointer; }
-.all:hover, .how:hover { text-decoration: underline; }
-.how { align-self: flex-start; margin-top: 2px; }
+.formula { margin: 0 0 14px; padding: 14px 16px; border: 1.5px solid rgba(232, 107, 192, .45); border-radius: 16px; background: linear-gradient(120deg, rgba(255, 224, 243, .6), rgba(223, 234, 255, .6)); font-size: 16px; font-weight: 700; line-height: 1.7; color: #2a2358; }
+.formula :deep(.rk) { background: #fff; box-shadow: 0 1px 6px -2px rgba(184, 58, 146, .4); }
+.rule { margin: 0; padding: 0; list-style: none; counter-reset: r; display: flex; flex-direction: column; gap: 10px; line-height: 1.65; font-size: 15px; }
+.rule li { position: relative; padding: 2px 0 2px 38px; counter-increment: r; }
+.rule li::before { content: counter(r); position: absolute; left: 0; top: 1px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(135deg, var(--pk), var(--bl)); color: #fff; font-size: 13px; font-weight: 800; }
+.ex { display: flex; flex-direction: column; padding: 11px 0; border-top: 1px dashed var(--line); }
+.ex:first-of-type { border-top: 0; padding-top: 2px; }
+.exh { display: flex; align-items: flex-start; gap: 12px; }
+.exh .n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-top: 3px; border-radius: 8px; background: rgba(95, 127, 224, .14); color: #4a64c8; font-size: 12px; font-weight: 800; }
+.txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ex .ko { font-family: var(--ko); font-size: 19px; line-height: 1.45; word-break: keep-all; }
+.ex mark { padding: 0 4px; border-radius: 6px; background: linear-gradient(transparent 52%, rgba(232, 107, 192, .38) 52%); color: var(--pk-d); font-weight: 700; }
+.ex .ru { font-size: 14px; color: var(--muted); }
+.all { margin-left: auto; padding: 0; border: 0; background: none; color: var(--pk-d); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.all:hover { text-decoration: underline; }
+.how { flex: none; align-self: flex-start; padding: 4px 12px; border: 1px solid rgba(232, 107, 192, .5); border-radius: 999px; background: #fff; color: var(--pk-d); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background .15s, color .15s; }
+.how:hover, .ex.on .how { background: var(--pk); color: #fff; }
 .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ease; }
 .ex.on .fold { grid-template-rows: 1fr; }
 .fold > .inner { min-height: 0; overflow: hidden; }
-.fold > .inner > .parts { padding: 8px 2px 4px; }
+.fold > .inner > .parts { padding: 10px 2px 4px 36px; }
 .parts { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
-.part { --pt: rgba(125, 100, 200, .12); --pl: var(--line); --pi: var(--muted); display: flex; flex-direction: column; gap: 2px; max-width: min(230px, 100%); padding: 8px 12px; border: 1.5px solid var(--pl); border-radius: 12px; background: var(--pt); }
+.part { --pt: rgba(125, 100, 200, .12); --pl: var(--line); --pi: var(--muted); display: flex; flex-direction: column; gap: 2px; max-width: min(230px, 100%); padding: 8px 12px; border: 1.5px solid var(--pl); border-radius: 14px; background: var(--pt); }
 .part small { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--pi); }
-.part b { font-size: 20px; line-height: 1.15; color: var(--pi); }
+.part b { font-family: var(--ko); font-size: 20px; line-height: 1.15; color: var(--pi); }
 .part span { font-size: 13px; line-height: 1.35; }
 .part.word { --pt: rgba(120, 120, 140, .1); --pi: inherit; }
 .part.particle { --pt: rgba(232, 107, 192, .16); --pl: #e86bc0; --pi: #d64da9; }
@@ -330,40 +362,44 @@ const bestOf = computed(() => {
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .best { font-size: 13px; color: var(--muted); }
 .src { margin: 0; font-size: 12.5px; color: var(--muted); }
-.primary { padding: 9px 18px; border: 0; border-radius: 999px; background: var(--gold); color: #fff; font: inherit; font-weight: 700; cursor: pointer; transition: opacity .15s, transform .15s; }
-.primary:hover:not(:disabled) { transform: translateY(-1px); }
-.primary:disabled { opacity: .45; cursor: default; }
-.bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
-.bar i { display: block; height: 100%; background: var(--gold); transition: width .3s ease; }
-.meta { font-size: 13px; color: var(--muted); }
-.play { display: flex; flex-direction: column; gap: 12px; }
-.lab { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--gold); text-transform: uppercase; }
-.q { margin: 0; font-size: 19px; line-height: 1.5; }
+.primary { padding: 9px 18px; border: 0; border-radius: 999px; background: linear-gradient(120deg, var(--pk), var(--bl)); color: #fff; font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 8px 18px -10px rgba(184, 58, 146, .8); transition: opacity .15s, transform .15s; }
+.primary.big { padding: 13px 26px; font-size: 16px; }
+.primary:hover:not(:disabled) { transform: translateY(-2px); }
+.primary:disabled { opacity: .45; cursor: default; box-shadow: none; }
+.bar { height: 10px; border-radius: 6px; background: rgba(120, 110, 200, .15); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--pk), var(--bl)); transition: width .35s ease; }
+.meta { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.meta b { color: #3d3a66; }
+.rt { padding: 1px 10px; border-radius: 999px; background: rgba(63, 166, 107, .14); color: #2f8a57; font-weight: 700; }
+.play { display: flex; flex-direction: column; gap: 14px; }
+.lab { align-self: flex-start; padding: 3px 12px; border-radius: 999px; background: rgba(95, 127, 224, .14); color: #4a64c8; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.q { margin: 0; font-family: var(--ko); font-size: 22px; line-height: 1.5; color: #2a2358; }
 .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; }
-.opt { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; font-size: 17px; cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
-.opt:hover:not(:disabled) { border-color: var(--gold); transform: translateY(-1px); }
-.opt.sel { border-color: var(--gold); background: rgba(125, 100, 200, .1); }
+.opt { padding: 13px 14px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--surface); color: inherit; font: inherit; font-family: var(--ko); font-size: 18px; cursor: pointer; transition: border-color .15s, background .15s, transform .15s, box-shadow .15s; }
+.opt:hover:not(:disabled) { border-color: var(--pk); transform: translateY(-2px); box-shadow: 0 8px 16px -12px rgba(184, 58, 146, .7); }
+.opt.sel { border-color: var(--pk); background: rgba(232, 107, 192, .12); }
 .opt.ok { border-color: #3fa66b; background: rgba(63, 166, 107, .14); }
 .opt.bad { border-color: #d0506d; background: rgba(208, 80, 109, .12); }
 .opt:disabled { cursor: default; }
-.line { min-height: 54px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1.5px dashed var(--line); border-radius: 14px; }
+.line { min-height: 58px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1.5px dashed rgba(120, 110, 200, .4); border-radius: 16px; background: rgba(120, 110, 200, .04); }
 .line.ok { border-color: #3fa66b; } .line.bad { border-color: #d0506d; }
 .tiles { display: flex; flex-wrap: wrap; gap: 8px; }
-.tile { padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: inherit; font: inherit; font-size: 17px; cursor: pointer; box-shadow: 0 1px 4px rgba(40, 30, 70, .12); transition: transform .15s; }
+.tile { padding: 9px 15px; border: 1px solid var(--line); border-radius: 13px; background: #fff; color: inherit; font: inherit; font-family: var(--ko); font-size: 18px; cursor: pointer; box-shadow: 0 2px 6px rgba(40, 30, 70, .12); transition: transform .15s; }
 .tile:hover:not(:disabled) { transform: translateY(-2px); }
 .hint { margin: 0; font-size: 13px; color: var(--muted); }
 .pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .col { display: flex; flex-direction: column; gap: 8px; }
 .typed { display: flex; flex-wrap: wrap; gap: 10px; }
-.typed input { flex: 1; min-width: 200px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; font-size: 18px; }
-.typed input:focus { outline: none; border-color: var(--gold); }
+.typed input { flex: 1; min-width: 200px; padding: 12px 15px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--surface); color: inherit; font: inherit; font-family: var(--ko); font-size: 19px; }
+.typed input:focus { outline: none; border-color: var(--pk); }
 .typed input.ok { border-color: #3fa66b; } .typed input.bad { border-color: #d0506d; }
 .good { margin: 0; color: #2f8a57; font-weight: 600; }
-.fb { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px; line-height: 1.5; font-size: 14.5px; }
+.fb { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px; border-radius: 16px; line-height: 1.6; font-size: 14.5px; }
 .fb.ok { background: rgba(63, 166, 107, .12); } .fb.bad { background: rgba(208, 80, 109, .1); }
-.done { text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; }
-.done h3 { font-size: 18px; color: inherit; letter-spacing: 0; }
-.score { margin: 0; font-size: 34px; font-weight: 800; }
-.score span { font-size: 16px; color: var(--muted); font-weight: 600; }
+.done { text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 26px 20px; background: var(--grad); }
+.done h3 { justify-content: center; font-size: 20px; margin: 0; letter-spacing: 0; }
+.score { margin: 0; font-size: 46px; font-weight: 800; background: linear-gradient(120deg, var(--pk-d), var(--bl)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.score span { font-size: 18px; font-weight: 600; }
 .done p { margin: 0; color: var(--muted); }
+@media (max-width: 560px) { .hero { padding: 14px 14px 16px; } .card { padding: 15px 14px; } .fold > .inner > .parts { padding-left: 2px; } .exh { flex-wrap: wrap; } .pairs { grid-template-columns: 1fr; } }
 </style>

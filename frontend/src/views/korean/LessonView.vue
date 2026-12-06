@@ -71,8 +71,8 @@ onMounted(() => void kgu.load())
 .cols { display: flex; flex-direction: column; gap: 14px; }
 .cols :deep(.kp) { width: 100%; }
 @media (min-width: 1160px) {
-  .cols { display: grid; grid-template-columns: minmax(0, 760px) minmax(300px, 1fr); align-items: start; gap: 22px; max-width: 1240px; }
-  .side { position: sticky; top: 16px; margin-top: 14px; max-height: calc(100vh - 32px); overflow-y: auto; }
+  .cols { display: grid; grid-template-columns: minmax(0, 760px) minmax(340px, 1fr); align-items: start; gap: 22px; max-width: 1280px; }
+  .side { margin-top: 14px; }
 }
 .intro { margin: 14px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
 .err { margin: 10px 0 0; color: #b3425f; font-size: 14px; }
