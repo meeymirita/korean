@@ -1,11 +1,26 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import SectionHead from '@/components/korean/SectionHead.vue'
-import { KGU_APPENDIX, KGU_FRONT, KGU_INTRO, KGU_TABS, KGU_UNITS } from '@/data/korean/kgu'
+import { KGU_APPENDIX, KGU_FRONT, KGU_INTRO, KGU_TABS, KGU_UNITS, type KguGroup } from '@/data/korean/kgu'
 import { useQueryParam } from '@/composables/useQueryParam'
+import { usePersisted } from '@/composables/usePersisted'
 
-/** Демо: оглавление учебника Korean Grammar in Use (Beginning) вкладкой «Введение»; уроки 1–24 добавим позже. */
+/** Демо: оглавление учебника Korean Grammar in Use (Beginning) вкладкой «Введение»: один список сверху вниз, каждый раздел и урок раскрывается и сворачивается. */
 const tab = useQueryParam('tab', 'intro', KGU_TABS.map(t => t.id))
+const open = usePersisted<string[]>('kgu_open', [], v => Array.isArray(v) && v.every(x => typeof x === 'string'))
+
+const blocks = computed<Array<KguGroup & { numbered: boolean }>>(() => [
+  { id: 'front', title: 'Начало книги', items: KGU_FRONT, numbered: false },
+  ...KGU_INTRO.map(g => ({ ...g, numbered: g.id === 'azov' })),
+  ...KGU_UNITS.map(g => ({ ...g, numbered: true })),
+  { id: 'app', title: 'Приложение', items: KGU_APPENDIX, numbered: false },
+])
 const topics = KGU_UNITS.reduce((n, u) => n + u.items.length, 0)
+
+const isOpen = (id: string) => open.value.includes(id)
+const toggle = (id: string) => (open.value = isOpen(id) ? open.value.filter(x => x !== id) : [...open.value, id])
+const allOpen = computed(() => open.value.length >= blocks.value.length)
+const toggleAll = () => (open.value = allOpen.value ? [] : blocks.value.map(b => b.id))
 </script>
 
 <template>
@@ -16,35 +31,30 @@ const topics = KGU_UNITS.reduce((n, u) => n + u.items.length, 0)
     </div>
 
     <template v-if="tab === 'intro'">
-      <p class="intro">Содержание учебника: введение, «Начнем с азов», {{ KGU_UNITS.length }} урока и приложение. Цифры справа это страницы книги. Всего {{ topics }} тем в уроках.</p>
-
-      <section class="grp">
-        <div class="list one">
-          <div v-for="i in KGU_FRONT" :key="i.t" class="row"><span>{{ i.t }}</span><i>{{ i.p }}</i></div>
-        </div>
-      </section>
-
-      <section v-for="g in KGU_INTRO" :key="g.id" class="grp">
-        <h2>{{ g.title }}</h2>
-        <div class="list one">
-          <div v-for="(i, n) in g.items" :key="i.t" class="row"><em>{{ g.id === 'azov' ? String(n + 1).padStart(2, '0') : n + 1 }}</em><span>{{ i.t }}</span><i>{{ i.p }}</i></div>
-        </div>
-      </section>
-
-      <h2 class="big-h">Уроки</h2>
-      <div class="units">
-        <section v-for="u in KGU_UNITS" :id="u.id" :key="u.id" class="unit">
-          <header><small>{{ u.label }}</small><b>{{ u.title }}</b></header>
-          <div class="row" v-for="(i, n) in u.items" :key="i.t"><em>{{ String(n + 1).padStart(2, '0') }}</em><span>{{ i.t }}</span><i>{{ i.p }}</i></div>
-        </section>
+      <div class="bar">
+        <p class="intro">Содержание учебника: {{ KGU_UNITS.length }} урока, {{ topics }} тем. Цифры справа это страницы книги.</p>
+        <button type="button" class="all" @click="toggleAll">{{ allOpen ? 'Свернуть все' : 'Развернуть все' }}</button>
       </div>
 
-      <section class="grp">
-        <h2>Приложение</h2>
-        <div class="list one">
-          <div v-for="i in KGU_APPENDIX" :key="i.t" class="row"><span>{{ i.t }}</span><i>{{ i.p }}</i></div>
-        </div>
-      </section>
+      <div class="list">
+        <section v-for="b in blocks" :id="b.id" :key="b.id" class="blk" :class="{ on: isOpen(b.id) }">
+          <button type="button" class="head" :aria-expanded="isOpen(b.id)" :aria-controls="`${b.id}-body`" @click="toggle(b.id)">
+            <small v-if="b.label">{{ b.label }}</small>
+            <b>{{ b.title }}</b>
+            <span class="cnt">{{ b.items.length }}</span>
+            <i class="chev" aria-hidden="true" />
+          </button>
+          <div :id="`${b.id}-body`" class="fold" :aria-hidden="!isOpen(b.id)">
+            <div class="inner">
+              <div v-for="(i, n) in b.items" :key="i.t" class="row">
+                <em v-if="b.numbered">{{ String(n + 1).padStart(2, '0') }}</em>
+                <span>{{ i.t }}</span>
+                <i>{{ i.p }}</i>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
     </template>
   </div>
 </template>
@@ -54,18 +64,26 @@ const topics = KGU_UNITS.reduce((n, u) => n + u.items.length, 0)
 .tab { padding: 8px 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: inherit; font: inherit; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s; }
 .tab:hover { border-color: var(--gold); }
 .tab.on { background: var(--gold); border-color: var(--gold); color: #fff; }
-.intro { margin: 10px 0 14px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
-.grp h2, .big-h { margin: 24px 0 10px; font-size: 15px; letter-spacing: .03em; color: var(--muted); }
-.list { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 6px 16px; }
-.list.one { max-width: 640px; }
-.row { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; font-size: 14.5px; line-height: 1.4; border-bottom: 1px dashed var(--line); }
-.row:last-child { border-bottom: 0; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 10px 0 14px; max-width: 760px; }
+.intro { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+.all { padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .15s; }
+.all:hover { border-color: var(--gold); }
+.list { display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
+.blk { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); transition: border-color .15s; }
+.blk.on, .blk:hover { border-color: var(--gold); }
+.head { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 13px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.head small { flex: none; min-width: 56px; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--gold); text-transform: uppercase; }
+.head b { flex: 1; min-width: 0; font-size: 15.5px; line-height: 1.35; }
+.cnt { flex: none; padding: 1px 9px; border-radius: 999px; background: var(--bg-soft, rgba(125, 100, 200, .1)); color: var(--muted); font-size: 12px; font-weight: 600; }
+.chev { flex: none; align-self: center; width: 8px; height: 8px; margin: 0 4px 3px 2px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .25s; }
+.on .chev { transform: rotate(-135deg); margin-bottom: -2px; }
+.fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s ease; }
+.on .fold { grid-template-rows: 1fr; }
+.inner { min-height: 0; overflow: hidden; padding: 0 16px; }
+.on .inner { padding-bottom: 8px; }
+.row { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; font-size: 14.5px; line-height: 1.4; border-top: 1px dashed var(--line); }
 .row span { flex: 1; min-width: 0; }
-.row em { font-style: normal; font-weight: 700; font-size: 12px; color: var(--gold); min-width: 20px; }
-.row i { font-style: normal; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.units { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 12px; align-items: start; }
-.unit { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 12px 16px 6px; }
-.unit header { display: flex; flex-direction: column; gap: 2px; margin-bottom: 4px; }
-.unit header small { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--gold); text-transform: uppercase; }
-.unit header b { font-size: 16px; }
+.row em { flex: none; min-width: 20px; font-style: normal; font-weight: 700; font-size: 12px; color: var(--gold); }
+.row i { flex: none; font-style: normal; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .fold, .chev { transition: none; } }
 </style>
