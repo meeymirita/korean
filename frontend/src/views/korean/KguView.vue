@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import SectionHead from '@/components/korean/SectionHead.vue'
-import KguReader from '@/components/korean/KguReader.vue'
+import KguReader, { type KguPage } from '@/components/korean/KguReader.vue'
 import { KGU_APPENDIX, KGU_FRONT, KGU_INTRO, KGU_TABS, KGU_UNITS, kguRange, type KguGroup } from '@/data/korean/kgu'
 import { useProgressStore } from '@/stores/progress'
 import { fetchT } from '@/lib/http'
@@ -29,7 +29,7 @@ onMounted(async () => {
     /* без сервера страницы просто не открываются */
   }
 })
-const reading = ref<{ title: string; from: number; to: number } | null>(null)
+const reading = ref<KguPage | null>(null)
 function rangeOf(b: KguGroup, i: number) {
   const r = kguRange(b.items, i, b.end)
   if (!r) return null
@@ -50,7 +50,7 @@ const toggleAll = () => (open.value = allOpen.value ? [] : blocks.value.map(b =>
 </script>
 
 <template>
-  <div class="wrap">
+  <div class="wrap" :class="{ side: reading }">
     <SectionHead id="kgu" :big="KGU_UNITS.length" />
     <div class="tabs" role="tablist">
       <button v-for="t in KGU_TABS" :key="t.id" type="button" role="tab" class="tab" :class="{ on: tab === t.id }" :aria-selected="tab === t.id" @click="tab = t.id">{{ t.name }}</button>
@@ -83,11 +83,14 @@ const toggleAll = () => (open.value = allOpen.value ? [] : blocks.value.map(b =>
         </section>
       </div>
     </template>
-    <KguReader v-if="reading" :title="reading.title" :from="reading.from" :to="reading.to" @close="reading = null" />
+    <KguReader :page="reading" @close="reading = null" />
   </div>
 </template>
 
 <style scoped>
+/* панель чтения справа: страница сдвигается влево, список и панель не накладываются (на узком экране панель поверх) */
+.study-shell .study-main .wrap { transition: padding-top .3s ease, padding-right .3s ease; }
+@media (min-width: 1100px) { .study-shell .study-main .wrap.side { padding-right: calc(min(46vw, 720px) + 16px); } }
 .tabs { display: flex; gap: 8px; margin: 14px 0 4px; flex-wrap: wrap; }
 .tab { padding: 8px 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: inherit; font: inherit; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s; }
 .tab:hover { border-color: var(--gold); }
