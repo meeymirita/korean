@@ -7,7 +7,7 @@ import RichKo from '@/components/korean/RichKo.vue'
 import WordWindows from '@/components/korean/WordWindows.vue'
 import { useWordWindows } from '@/composables/useWordWindows'
 import { analyze } from '@/data/korean/parse'
-import { wordOfSegment } from '@/data/korean/word-segment'
+import { wordByK, wordOfSegment } from '@/data/korean/word-segment'
 
 /**
  * Закрепление темы учебника: сначала правило и примеры, потом задания разных видов (выбор формы, поиск ошибки, сборка предложения,
@@ -77,10 +77,14 @@ function targetOf(p: KguPart): PartTarget | null {
   let t: PartTarget | null = null
   if (p.kind !== 'note') {
     const segs = analyze(p.text)
+    // слово названо в подписи («от 살다»): оно главнее догадки разбора (살 может быть и 사다 + ㄹ, и 살다)
+    const named = /от ([가-힣]+다)(?![가-힣])/.exec(p.gloss)?.[1]
     for (const s of segs) {
       const w = wordOfSegment(s)
-      if (w) { t = { n: w.word.n, tense: w.tense }; break }
+      if (w && (!named || w.word.k === named)) { t = { n: w.word.n, tense: w.tense }; break }
     }
+    const byName = named ? wordByK(named) : undefined
+    if (!t && byName) t = { n: byName.n }
     t ??= segs.find(s => s.g) ? { g: segs.find(s => s.g)!.g! } : null
     if (!t && p.hit && props.ruleCard) t = { g: props.ruleCard }
   }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { G } from '@/data/korean/grammar'
+import { D } from '@/data/korean/words'
 import { parseParts, plainKo } from '@/data/korean/kguSpec'
 import { normalizeAnswer } from '@/data/korean/kguPractice'
 import { analyze } from '@/data/korean/parse'
@@ -191,6 +192,32 @@ describe('уроки по темам грамматики', () => {
       // ответ на вписывание есть в предложении
       for (const t of lessonOf(l).tasks) if (t.k === 'type' && t.label === 'Вставь слово') expect(lessonOf(l).examples.some(e => e[0].includes(t.a[0]!)), `${l.card}: ${t.a[0]}`).toBe(true)
     }
+  })
+
+  it('разбор: «살» в «서울에서 살 거예요» это «жить», а не «купить», и открывает слово 살다', async () => {
+    const l = CARD_LESSONS.find(x => x.card === 'future_my')!
+    const e = l.spec.ex.find(x => plainKo(x.ko) === '서울에서 살 거예요.')!
+    const part = parseParts(e.parse!).find(p => p.text === '살')!
+    expect(part.gloss).toContain('жить')
+    expect(part.gloss).toContain('от 살다')
+    const w = await mountSuspended(LessonView, { route: '/korean/lesson?c=future_my' })
+    const wins = useWordWindows()
+    wins.closeAll()
+    await w.findAll('.ex .how')[0]!.trigger('click')
+    const live = w.findAll('.ex')[0]!.findAll('.part').find(d => d.find('b').text() === '살')!
+    expect(live.classes()).toContain('pick')
+    await live.trigger('click')
+    const last = wins.wins.value.at(-1)!
+    expect(last.kind).toBe('word')
+    expect(D.find(d => d.n === last.n)?.k).toBe('살다')
+    wins.closeAll()
+    w.unmount()
+  })
+
+  it('разбор: счётное слово 개 подписано как «штука», а не «собака»', () => {
+    const glosses = CARD_LESSONS.flatMap(l => l.spec.ex.flatMap(e => (e.parse ? parseParts(e.parse) : []))).filter(p => p.text === '개').map(p => p.gloss)
+    expect(glosses.length).toBeGreaterThan(0)
+    for (const g of glosses) expect(g).not.toContain('собака')
   })
 
   it('окно заданий получает тему урока, а не тему учебника', () => {

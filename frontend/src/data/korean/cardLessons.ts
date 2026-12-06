@@ -18,6 +18,14 @@ export const plainText = (s: string) => s.replace(/\{[a-z]+\|([^}]*)\}/g, '$1').
 const KIND: Record<Segment['type'], string> = { word: 'w', verb: 'v', particle: 'p', ending: 'e', num: 'w', unknown: 'w' }
 
 /** Разбор по частям в записи `KguEx.parse`; без разбора, если в предложении есть слово не из словаря. */
+/**
+ * Исправления разбора там, где общий разбор путает омонимы: предложение → часть → подпись. «살» после «서울에서» это «жить» (살다),
+ * а разбор берёт «купить» (사다 + ㄹ). Подпись обязательно называет слово («от 살다»): по ней нажатие открывает нужное окно.
+ */
+const GLOSS_FIX: Record<string, Record<string, string>> = {
+  '서울에서 살 거예요.': { 살: 'жить (форма перед 거예요, от 살다): основа уже кончается на ㄹ, поэтому просто 살 + 거예요' },
+}
+
 const hangul = (x: string) => x.replace(/[^가-힣]/g, '')
 
 /**
@@ -41,7 +49,10 @@ function parseOf(sentence: string, at: number, target: string): string | undefin
     const first = s.type !== 'word' && s.explain ? (s.explain.split(/(?<=[.!])\s/)[0] ?? '').trim() : ''
     const ex = first.length > 110 ? first.slice(0, 110).replace(/\s\S*$/, '') + '…' : first
     const same = !ex || s.gloss.includes(ex) || ex.includes(s.gloss)
-    const gloss = (same ? s.gloss : `${s.gloss}: ${ex}`).replace(/ \| /g, ' / ').replace(/=/g, ' = ').replace(/\s+/g, ' ').trim()
+    // 개 после числа это счётное слово, а не «собака»
+    const counter = s.text === '개' && s.type === 'word' ? 'штука (счётное слово для предметов)' : undefined
+    const fix = GLOSS_FIX[sentence]?.[s.text] ?? counter
+    const gloss = (fix ?? (same ? s.gloss : `${s.gloss}: ${ex}`)).replace(/ \| /g, ' / ').replace(/=/g, ' = ').replace(/\s+/g, ' ').trim()
     return `${i === hitIdx ? '*' : ''}${KIND[s.type]}:${s.text}=${gloss}`
   })
   return parts.join(' | ')
