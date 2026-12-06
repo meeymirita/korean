@@ -483,8 +483,7 @@ const bestOf = computed(() => {
 .rule { margin: 0; padding: 0; list-style: none; counter-reset: r; display: flex; flex-direction: column; gap: 10px; line-height: 1.65; font-size: 15px; }
 .rule li { position: relative; padding: 2px 0 2px 38px; counter-increment: r; }
 .rule li::before { content: counter(r); position: absolute; left: 0; top: 1px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(135deg, var(--pk), var(--bl)); color: #fff; font-size: 13px; font-weight: 800; }
-.ex { display: flex; flex-direction: column; padding: 11px 0; border-top: 1px dashed var(--line); }
-.ex:first-of-type { border-top: 0; padding-top: 2px; }
+.ex { display: flex; flex-direction: column; padding: 12px 14px; border: 1px solid rgba(120, 110, 200, .16); border-radius: 14px; background: rgba(255, 255, 255, .7); }
 .exh { display: flex; align-items: flex-start; gap: 12px; }
 .exh .n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-top: 3px; border-radius: 8px; background: rgba(95, 127, 224, .14); color: #4a64c8; font-size: 12px; font-weight: 800; }
 .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
