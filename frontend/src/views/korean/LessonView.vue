@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import KguPractice from '@/components/korean/KguPractice.vue'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import { useGrammarModal } from '@/composables/useGrammarModal'
@@ -59,13 +59,16 @@ const BOOKS = [
 const bookUnits = computed(() => units.value.filter(u => u.book === book.value))
 const bookCount = (id: string) => units.value.filter(u => u.book === id).reduce((n, u) => n + u.items.length, 0)
 const current = computed(() => rows.value.find(r => r.l.card === cardId.value) ?? null)
+/** Что открыто в уроке: вкладка чтения или этап заданий. Диалог и рассказ рядом нужны только на вкладке «Правило», на остальных страница занимает всю ширину. */
+const lessonView = ref('rule')
+const showSide = computed(() => !!current.value && lessonTexts(current.value.l.id).length > 0 && lessonView.value === 'rule')
 onMounted(() => void kgu.load())
 </script>
 
 <template>
   <div class="wrap">
     <SectionHead id="lesson" />
-    <div v-if="current" class="cols" :class="{ solo: !lessonTexts(current.l.id).length }">
+    <div v-if="current" class="cols" :class="{ solo: !showSide }">
       <KguPractice
         :key="current.l.id"
         :topic="lessonTopic(current.l, current.ko)"
@@ -74,8 +77,9 @@ onMounted(() => void kgu.load())
         back-label="К урокам"
         :rule-card="current.l.card"
         @back="cardId = ''"
+        @view="lessonView = $event"
       />
-      <LessonTexts :key="'t' + current.l.id" :texts="lessonTexts(current.l.id)" class="side" />
+      <LessonTexts v-if="showSide" :key="'t' + current.l.id" :texts="lessonTexts(current.l.id)" class="side" />
     </div>
     <template v-else>
       <p class="intro">Темы книг 1A и 1B по единицам, книга выбирается вкладкой. У тем с готовым уроком есть кнопка «Начать урок»: коротко правило и примеры, потом задания (выбрать форму, вписать, собрать предложение, найти ошибку). Это подготовка к занятию с Лерой. Тема попадёт в «Сегодня» и в игры, только когда ты отметишь карточку пройденной.</p>
@@ -115,7 +119,7 @@ onMounted(() => void kgu.load())
 .cols :deep(.kp) { width: 100%; }
 @media (min-width: 1160px) {
   .cols { display: grid; grid-template-columns: minmax(0, 760px) minmax(340px, 1fr); align-items: start; gap: 22px; max-width: 1280px; }
-  .cols.solo { grid-template-columns: minmax(0, 760px); }
+  .cols.solo { grid-template-columns: minmax(0, 1fr); }
   .side { margin-top: 14px; }
 }
 .intro { margin: 14px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
