@@ -75,30 +75,30 @@ const SECTIONS = [
 
 <style>
 .rsyl { --rsyl-ink: #2a2a45; --rsyl-muted: #6b6b88; --rsyl-pink: #d64da9; --rsyl-violet: #6c5bd6; --rsyl-line: #ece6fb; --rsyl-ko: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif;
-  color: var(--rsyl-ink); font-size: 15px; line-height: 1.45; word-break: keep-all; }
+  color: var(--rsyl-ink); font-size: 17px; line-height: 1.5; word-break: keep-all; }
 .rsyl-lead { margin: 0 0 6px; max-width: 760px; color: var(--rsyl-muted); }
 .rsyl-lead b { font-family: var(--rsyl-ko); color: var(--rsyl-pink); }
 .rsyl-lead .rsyl-mark { font-family: inherit; }
 .rsyl-sec { margin-top: 38px; }
-.rsyl-h { margin: 0 0 4px; font-family: inherit; font-size: 22px; font-weight: 700; color: var(--rsyl-ink); }
-.rsyl-sub { margin: 0 0 12px; font-size: 13.5px; color: var(--rsyl-muted); }
+.rsyl-h { margin: 0 0 4px; font-family: inherit; font-size: 26px; font-weight: 700; color: var(--rsyl-ink); }
+.rsyl-sub { margin: 0 0 12px; font-size: 15px; color: var(--rsyl-muted); }
 
 /* таблица раздела */
 .rsyl-table { width: 100%; margin-top: 12px; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid var(--rsyl-line); border-radius: 18px; overflow: hidden; box-shadow: 0 14px 40px -24px rgba(80, 70, 160, .5); }
 .rsyl-sub + .rsyl-table { margin-top: 0; }
-.rsyl-table th { padding: 10px 16px; text-align: left; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #fff; background: linear-gradient(100deg, #e86bc0, #8f7cf0); }
-.rsyl-table td { padding: 12px 16px; vertical-align: top; border-top: 1px solid #f0ecfa; }
+.rsyl-table th { padding: 11px 18px; text-align: left; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #fff; background: linear-gradient(100deg, #e86bc0, #8f7cf0); }
+.rsyl-table td { padding: 14px 18px; vertical-align: top; border-top: 1px solid #f0ecfa; }
 .rsyl-table tbody tr:nth-child(even) { background: #fcfaff; }
-.rsyl-th-s, .rsyl-s { width: 96px; }
-.rsyl-th-m, .rsyl-m { width: 190px; }
-.rsyl-s { font-family: var(--rsyl-ko); font-size: 30px; font-weight: 700; line-height: 1.2; color: var(--rsyl-violet); white-space: nowrap; }
-.rsyl-m { font-weight: 600; }
-.rsyl-skip .rsyl-m { font-size: 13px; font-weight: 500; color: var(--rsyl-muted); }
+.rsyl-th-s, .rsyl-s { width: 112px; }
+.rsyl-th-m, .rsyl-m { width: 210px; }
+.rsyl-s { font-family: var(--rsyl-ko); font-size: 38px; font-weight: 700; line-height: 1.2; color: var(--rsyl-violet); white-space: nowrap; }
+.rsyl-m { font-size: 17px; font-weight: 600; }
+.rsyl-skip .rsyl-m { font-size: 15px; font-weight: 500; color: var(--rsyl-muted); }
 .rsyl-skip .rsyl-s { color: #9c9abf; }
-.rsyl-words { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.rsyl-words { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .rsyl-g { display: flex; gap: 6px 14px; margin-bottom: 8px; }
 .rsyl-g:last-child { margin-bottom: 0; }
-.rsyl-gm { flex: 0 0 160px; padding-top: 1px; font-size: 13.5px; font-weight: 700; color: #c4572f; }
+.rsyl-gm { flex: 0 0 180px; padding-top: 2px; font-size: 15.5px; font-weight: 700; color: #c4572f; }
 .rsyl-g .rsyl-words { flex: 1; }
 
 /* слово: корейский сверху, перевод и пометка под ним */
@@ -107,30 +107,30 @@ const SECTIONS = [
 .rsyl-w.btn:hover, .rsyl-w.btn:focus-visible { transform: translateY(-1px); outline: none; }
 .rsyl-w.btn:hover .rsyl-ko, .rsyl-w.btn:focus-visible .rsyl-ko { color: var(--rsyl-violet); }
 .rsyl-w.ext .rsyl-ko { border-bottom: 1.5px dashed #c9c2e8; }
-.rsyl-ko { font-family: var(--rsyl-ko); font-size: 17px; font-weight: 700; line-height: 1.3; }
+.rsyl-ko { font-family: var(--rsyl-ko); font-size: 22px; font-weight: 700; line-height: 1.3; }
 .rsyl-ko b { color: var(--rsyl-pink); }
-.rsyl-ru { font-size: 12px; line-height: 1.2; color: var(--rsyl-muted); }
-.rsyl-note { font-size: 12px; line-height: 1.2; font-weight: 600; color: var(--rsyl-violet); }
+.rsyl-ru { font-size: 14px; line-height: 1.25; color: var(--rsyl-muted); }
+.rsyl-note { font-size: 14px; line-height: 1.25; font-weight: 600; color: var(--rsyl-violet); }
 
 /* сборка слова: часть + часть = слово */
-.rsyl-build { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 10px; margin-top: 12px; }
+.rsyl-build { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; margin-top: 12px; }
 .rsyl-eq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 14px; background: #fff; border: 1px solid var(--rsyl-line); border-radius: 14px; }
 .rsyl-part { display: inline-flex; flex-direction: column; align-items: center; padding: 2px 10px; border-radius: 10px; background: #f1edff; }
-.rsyl-pk { font-family: var(--rsyl-ko); font-size: 19px; font-weight: 700; color: var(--rsyl-violet); }
-.rsyl-part small { font-size: 11.5px; line-height: 1.2; color: var(--rsyl-muted); }
+.rsyl-pk { font-family: var(--rsyl-ko); font-size: 23px; font-weight: 700; color: var(--rsyl-violet); }
+.rsyl-part small { font-size: 13px; line-height: 1.2; color: var(--rsyl-muted); }
 .rsyl-op { font-weight: 700; color: var(--rsyl-muted); }
 .rsyl-res { display: inline-flex; padding: 2px 10px; border: 1.5px solid #e86bc0; border-radius: 10px; }
-.rsyl-res .rsyl-ko { font-size: 17px; }
-.rsyl-end { margin: 28px 0 0; padding: 12px 16px; border-radius: 14px; background: rgba(143, 124, 240, .1); font-size: 13.5px; color: var(--rsyl-muted); }
+.rsyl-res .rsyl-ko { font-size: 21px; }
+.rsyl-end { margin: 28px 0 0; padding: 12px 16px; border-radius: 14px; background: rgba(143, 124, 240, .1); font-size: 15px; color: var(--rsyl-muted); }
 
 @media screen and (max-width: 760px) {
   .rsyl-table, .rsyl-table tbody { display: block; }
   .rsyl-table thead { display: none; }
-  .rsyl-table tbody tr { display: grid; grid-template-columns: 70px 1fr; border-top: 1px solid #f0ecfa; }
+  .rsyl-table tbody tr { display: grid; grid-template-columns: 84px 1fr; border-top: 1px solid #f0ecfa; }
   .rsyl-table tbody tr:first-child { border-top: 0; }
   .rsyl-table td { border-top: 0; padding: 10px 14px; }
   .rsyl-table td:last-child:not(.rsyl-m) { grid-column: 1 / -1; padding-top: 0; }
-  .rsyl-s { width: auto; font-size: 26px; }
+  .rsyl-s { width: auto; font-size: 32px; }
   .rsyl-m { width: auto; }
   .rsyl-g { flex-direction: column; }
   .rsyl-gm { flex-basis: auto; }
