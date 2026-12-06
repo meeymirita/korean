@@ -45,13 +45,21 @@ export interface TypeTask {
 }
 export type KguTask = ChooseTask | BuildTask | MatchTask | TypeTask
 
+/** часть разбора примера: слово, частица, глагол… с пояснением; `hit` подсвечивает изучаемое */
+export interface KguPart {
+  text: string
+  kind: 'word' | 'particle' | 'verb' | 'adj' | 'ending' | 'note'
+  gloss: string
+  hit?: boolean
+}
+
 export interface KguLesson {
   /** формула: как строится форма */
   formula: string
   /** правило несколькими короткими пунктами */
   rule: string[]
   /** примеры: корейский и перевод */
-  examples: Array<[string, string]>
+  examples: Array<[string, string, KguPart[]?]>
   tasks: KguTask[]
   /** откуда материал, для подписи на странице */
   source: string

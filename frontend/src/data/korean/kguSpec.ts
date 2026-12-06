@@ -4,7 +4,7 @@
  * Задания строятся из примеров сами: вставить форму (выбор или ввод), собрать предложение, найти пары, найти ошибку.
  * Так тема добавляется только данными, а задания верны по построению: ответ всегда взят из примера книги.
  */
-import type { BuildTask, ChooseTask, KguLesson, KguTask, MatchTask, TypeTask } from './kguPractice'
+import type { BuildTask, ChooseTask, KguLesson, KguPart, KguTask, MatchTask, TypeTask } from './kguPractice'
 
 export interface KguEx {
   /** предложение; изучаемая форма в скобках: `옷을 [사러] 시장에 가요.` */
@@ -22,6 +22,11 @@ export interface KguEx {
   noBuild?: boolean
   /** пояснение после ответа, если нужно своё */
   why?: string
+  /**
+   * разбор по частям: `часть=пояснение | часть=пояснение`; перед частью `*` подсвечивает изучаемое, `w: p: v: a: e: n:` задают вид
+   * (слово, частица, глагол, прилагательное, окончание, реплика); без вида частицы и «ко:» узнаются сами, остальное считается словом
+   */
+  parse?: string
 }
 
 export interface KguErr {
@@ -38,6 +43,24 @@ export interface KguSpec {
   ex: KguEx[]
   err?: KguErr[]
   source: string
+}
+
+const PARTICLES = new Set(['은', '는', '이', '가', '을', '를', '에', '에서', '도', '만', '와', '과', '하고'])
+const KINDS: Record<string, KguPart['kind']> = { w: 'word', p: 'particle', v: 'verb', a: 'adj', e: 'ending', n: 'note' }
+
+/** Разбирает запись `parse` в части; сначала в тесте проверяется, что части вместе дают предложение. */
+export function parseParts(src: string): KguPart[] {
+  return src.split(' | ').map(item => {
+    let t = item.trim()
+    const hit = t.startsWith('*')
+    if (hit) t = t.slice(1)
+    const eq = t.indexOf('=')
+    const left = t.slice(0, eq)
+    const m = /^([wpvaen]):(.+)$/.exec(left)
+    const text = m ? m[2]! : left
+    const kind = m ? KINDS[m[1]!]! : text.endsWith(':') ? 'note' : PARTICLES.has(text) ? 'particle' : 'word'
+    return { text, kind, gloss: t.slice(eq + 1).trim(), ...(hit ? { hit } : {}) }
+  })
 }
 
 function permutations<T>(a: T[]): T[][] {
@@ -91,5 +114,5 @@ export function lessonFromSpec(s: KguSpec): KguLesson {
     ...errs,
     ...builds.slice(1),
   ]
-  return { formula: s.formula, rule: s.rule, examples: s.ex.map(e => [plainKo(e.ko), e.ru] as [string, string]), tasks, source: s.source }
+  return { formula: s.formula, rule: s.rule, examples: s.ex.map(e => (e.parse ? [plainKo(e.ko), e.ru, parseParts(e.parse)] : [plainKo(e.ko), e.ru]) as [string, string, KguPart[]?]), tasks, source: s.source }
 }

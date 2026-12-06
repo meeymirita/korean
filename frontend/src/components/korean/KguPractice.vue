@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { checkBuild, checkType, type BuildTask, type KguLesson, type KguTask, type MatchTask } from '@/data/korean/kguPractice'
+import { checkBuild, checkType, type KguPart, type BuildTask, type KguLesson, type KguTask, type MatchTask } from '@/data/korean/kguPractice'
 import { useKguStore, KGU_PASS } from '@/stores/kgu'
 import type { KguTopic } from '@/data/korean/kgu'
 
@@ -43,6 +43,21 @@ const matchWrong = ref(0)
 const wrongFlash = ref('')
 
 const task = computed(() => tasks.value[idx.value] ?? null)
+
+/* ---- разбор примеров: раскрывается плавно, по одному предложению ---- */
+const KIND_LABEL: Record<KguPart['kind'], string> = { word: 'слово', particle: 'частица', verb: 'глагол', adj: 'прилагательное', ending: 'окончание', note: 'реплика' }
+const openEx = ref<Set<string>>(new Set())
+const toggleEx = (ko: string) => {
+  const s = new Set(openEx.value)
+  if (!s.delete(ko)) s.add(ko)
+  openEx.value = s
+}
+const hasParse = computed(() => !!props.lesson?.examples.some(e => e[2]))
+const allOpen = computed(() => !!props.lesson && props.lesson.examples.filter(e => e[2]).every(e => openEx.value.has(e[0])))
+const toggleAllEx = () => {
+  const withParse = props.lesson?.examples.filter(e => e[2]).map(e => e[0]) ?? []
+  openEx.value = allOpen.value ? new Set() : new Set(withParse)
+}
 
 function setup(t: KguTask) {
   answered.value = false
@@ -173,8 +188,25 @@ const bestOf = computed(() => {
         <ul class="rule"><li v-for="r in lesson.rule" :key="r">{{ r }}</li></ul>
       </section>
       <section class="card">
-        <h3>Примеры</h3>
-        <div v-for="[ko, ru] in lesson.examples" :key="ko" class="ex"><span class="ko">{{ ko }}</span><span class="ru">{{ ru }}</span></div>
+        <h3>Примеры<button v-if="hasParse" type="button" class="all" @click="toggleAllEx">{{ allOpen ? 'свернуть разборы' : 'разобрать все' }}</button></h3>
+        <div v-for="[ko, ru, parts] in lesson.examples" :key="ko" class="ex" :class="{ on: openEx.has(ko) }">
+          <span class="ko">{{ ko }}</span>
+          <span class="ru">{{ ru }}</span>
+          <template v-if="parts">
+            <button type="button" class="how" :aria-expanded="openEx.has(ko)" @click="toggleEx(ko)">{{ openEx.has(ko) ? 'скрыть разбор' : 'разбор ›' }}</button>
+            <div class="fold" :aria-hidden="!openEx.has(ko)">
+              <div class="inner">
+                <div class="parts">
+                  <div v-for="(p, i) in parts" :key="i" class="part" :class="[p.kind, { hit: p.hit }]">
+                    <small>{{ p.hit ? 'изучаем' : KIND_LABEL[p.kind] }}</small>
+                    <b>{{ p.text }}</b>
+                    <span>{{ p.gloss }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
       </section>
       <div class="go">
         <button type="button" class="primary" @click="start">Прочитал(а), к заданиям ({{ lesson.tasks.length }}) →</button>
@@ -273,6 +305,26 @@ const bestOf = computed(() => {
 .ex:first-of-type { border-top: 0; }
 .ex .ko { font-size: 17px; }
 .ex .ru { font-size: 13.5px; color: var(--muted); }
+.card h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.all, .how { padding: 0; border: 0; background: none; color: var(--gold); font: inherit; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.all:hover, .how:hover { text-decoration: underline; }
+.how { align-self: flex-start; margin-top: 2px; }
+.fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ease; }
+.ex.on .fold { grid-template-rows: 1fr; }
+.fold > .inner { min-height: 0; overflow: hidden; }
+.parts { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
+.part { --pt: rgba(125, 100, 200, .12); --pl: var(--line); --pi: var(--muted); display: flex; flex-direction: column; gap: 2px; max-width: 230px; padding: 8px 12px; border: 1.5px solid var(--pl); border-radius: 12px; background: var(--pt); }
+.part small { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--pi); }
+.part b { font-size: 20px; line-height: 1.15; color: var(--pi); }
+.part span { font-size: 13px; line-height: 1.35; }
+.part.word { --pt: rgba(120, 120, 140, .1); --pi: inherit; }
+.part.particle { --pt: rgba(232, 107, 192, .16); --pl: #e86bc0; --pi: #d64da9; }
+.part.verb { --pt: rgba(95, 127, 224, .16); --pl: #5f7fe0; --pi: #4a64c8; }
+.part.adj { --pt: rgba(95, 190, 224, .16); --pl: #4fb4d8; --pi: #2d86a8; }
+.part.ending { --pt: rgba(58, 168, 108, .16); --pl: #3aa86c; --pi: #2f7a52; }
+.part.note { --pt: transparent; --pl: transparent; --pi: var(--muted); padding: 8px 4px; }
+.part.hit { box-shadow: 0 0 0 2px var(--gold); }
+@media (prefers-reduced-motion: reduce) { .fold { transition: none; } }
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .best { font-size: 13px; color: var(--muted); }
 .src { margin: 0; font-size: 12.5px; color: var(--muted); }

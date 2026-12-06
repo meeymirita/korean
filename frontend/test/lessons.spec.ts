@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { G } from '@/data/korean/grammar'
-import { plainKo } from '@/data/korean/kguSpec'
+import { parseParts, plainKo } from '@/data/korean/kguSpec'
 import { normalizeAnswer } from '@/data/korean/kguPractice'
 import { GRAMMAR_LESSONS, lessonByCard, lessonOf, lessonTopic } from '@/data/korean/lessons'
 import LessonView from '@/views/korean/LessonView.vue'
@@ -76,6 +76,30 @@ describe('уроки по темам грамматики', () => {
     }
   })
 
+  it('разбор: у каждого примера есть части, вместе они дают предложение, изучаемое подсвечено', () => {
+    const strip = (x: string) => x.replace(/[\s.?,!]/g, '')
+    for (const l of GRAMMAR_LESSONS) {
+      for (const e of l.spec.ex) {
+        expect(e.parse, `${l.id}: нет разбора ${e.ko}`).toBeTruthy()
+        const parts = parseParts(e.parse!)
+        expect(strip(parts.map(p => p.text).join('')), `${l.id}: части не дают предложение ${e.ko}`).toBe(strip(plainKo(e.ko)))
+        expect(parts.some(p => p.hit), `${l.id}: ничего не подсвечено ${e.ko}`).toBe(true)
+        for (const p of parts) expect(p.gloss.length, `${l.id}: ${p.text}`).toBeGreaterThan(1)
+      }
+    }
+  })
+
+  it('разбор по записи: вид по приставке, частицы и реплики узнаются сами, звёздочка подсвечивает', () => {
+    expect(parseParts('*w:이=этот | 책=книга | 은=тема | v:가요=идти | n:가:=реплика')).toEqual([
+      { text: '이', kind: 'word', gloss: 'этот', hit: true },
+      { text: '책', kind: 'word', gloss: 'книга' },
+      { text: '은', kind: 'particle', gloss: 'тема' },
+      { text: '가요', kind: 'verb', gloss: 'идти' },
+      { text: '가:', kind: 'note', gloss: 'реплика' },
+    ])
+    expect(lessonOf(GRAMMAR_LESSONS[0]!).examples.every(e => e[2]?.length)).toBe(true)
+  })
+
   it('окно заданий получает тему урока, а не тему учебника', () => {
     const l = GRAMMAR_LESSONS[0]!
     const topic = lessonTopic(l, '같이')
@@ -95,6 +119,17 @@ describe('уроки по темам грамматики', () => {
     expect(w.findAll('.item').length).toBe(0)
     expect(w.text()).toContain('К урокам')
     expect(w.text()).toContain('같이 공원에서 산책해요')
+    // разбор: у каждого примера кнопка, нажатие раскрывает карточки частей, изучаемое подсвечено
+    const how = w.findAll('.how')
+    expect(how.length).toBe(7)
+    expect(w.findAll('.ex.on').length).toBe(0)
+    await how[0]!.trigger('click')
+    expect(w.findAll('.ex.on').length).toBe(1)
+    const first = w.findAll('.ex')[0]!
+    expect(first.findAll('.part').length).toBe(4)
+    expect(first.find('.part.hit').text()).toContain('같이')
+    await w.find('.all').trigger('click')
+    expect(w.findAll('.ex.on').length).toBe(7)
     w.unmount()
   })
 })
