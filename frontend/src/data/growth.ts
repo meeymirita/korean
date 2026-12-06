@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-05",
- "commits": 1281,
+ "generated": "2026-12-06",
+ "commits": 1284,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 123084,
+ "lines": 123049,
  "days": [
   {
    "d": "2026-10-21",
@@ -266,10 +266,17 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-05",
-   "n": 3,
-   "cum": 1281,
-   "add": 1361,
-   "del": 101
+   "n": 4,
+   "cum": 1282,
+   "add": 1485,
+   "del": 235
+  },
+  {
+   "d": "2026-12-06",
+   "n": 2,
+   "cum": 1284,
+   "add": 33,
+   "del": 27
   }
  ],
  "marks": [
@@ -698,7 +705,14 @@ export const GROWTH: Growth = {
    "title": "Слова: окна по центру и лист «Корневые слоги»",
    "summary": "На странице «Слова» слово и предложение открываются окном по центру, а слово внутри окна открывает ещё одно окно рядом. Появился лист «Корневые слоги» с печатной версией.",
    "items": 5,
-   "cum": 1281
+   "cum": 1282
+  },
+  {
+   "d": "2026-12-06",
+   "title": "Боковое меню стало рейкой со значками и панелями групп",
+   "summary": "Вместо длинного списка пунктов слева узкая рейка со значками: наведи на группу, и рядом выезжает панель со всеми её страницами и описаниями.",
+   "items": 3,
+   "cum": 1284
   }
  ]
 }

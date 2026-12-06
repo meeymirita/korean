@@ -54,37 +54,26 @@ body:has(.study-shell.sky) { background: transparent; }
 .study.sky .rich .card { border-color: #fff; border-radius: 21px; }
 .study.sky .gc:hover, .study.sky .tw-card:hover, .study.sky a.ov-card:hover { border-color: var(--accent); }
 
-/* ---- каркас: стеклянное боковое меню ---- */
-.study-shell.sky { grid-template-columns: 300px minmax(0, 1fr); gap: 22px; max-width: 1640px; margin: 0 auto; padding: 18px;
+/* ---- каркас: стеклянное боковое меню-рейка (значки; с подписями ширина `.wide`) ---- */
+.study-shell.sky { grid-template-columns: 96px minmax(0, 1fr); gap: 22px; max-width: 1640px; margin: 0 auto; padding: 18px;
   transition: grid-template-columns .3s ease, gap .3s ease, max-width .3s ease; }
 .study-shell.sky .study-main .wrap { transition: max-width .3s ease, padding-top .3s ease; }
-.study-shell.sky .study-side { top: 18px; height: calc(100vh - 36px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 22px 16px 28px; border: 1px solid #fff; border-radius: 24px;
+.study-shell.sky .study-side { top: 18px; height: calc(100vh - 36px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 18px 10px 14px; border: 1px solid #fff; border-radius: 24px;
   background: rgba(255, 255, 255, .74); box-shadow: var(--shadow); }
 .study-shell.sky .study-side::-webkit-scrollbar { display: none; }
 .study-shell.sky .study-side .side-title { font-family: var(--serif); font-weight: 700; font-size: 24px; letter-spacing: 1px; }
 .study-shell.sky .study-side .course { color: var(--muted); font-size: 11px; }
-.study-shell.sky .brand-row { display: flex; align-items: center; gap: 10px; padding: 2px 8px 22px; }
+.study-shell.sky .brand-row { display: flex; align-items: center; gap: 10px; padding: 2px 8px 18px; }
+.study-shell.sky:not(.wide) .brand-row { justify-content: center; padding: 2px 0 16px; }
+.study-shell.sky:not(.wide) .brand-row > div { display: none; }
 .study-shell.sky .brand-mark { font-size: 30px; color: var(--gold); line-height: 1; }
-.study-shell.sky .study-links { margin-top: 0; gap: 7px; }
-.study-shell.sky .study-links a { gap: 12px; padding: 7px 19px; border-radius: 15px; color: var(--muted); font-weight: 500; transition: all .2s; }
-.study-shell.sky .study-links a:hover, .study-shell.sky .study-links a.router-link-active, .study-shell.sky .study-links a.active {
-  padding-left: 13px; color: var(--pink); background: linear-gradient(100deg, #ffe0f5, #ece5ff); }
-.study-shell.sky .study-links .line { display: none; }
-.study-shell.sky .study-links .ic { width: 20px; text-align: center; font-size: 17px; flex: none; }
-.study-shell.sky .study-links .num, .study-shell.sky .study-links .ct { opacity: .6; font-size: 11px; }
-.study-shell.sky .study-level { border-color: #fff; border-radius: 18px; background: rgba(255, 255, 255, .8); }
-.study-shell.sky .study-level:hover { border-color: var(--accent); }
-.study-shell.sky .study-level .lv-bar i { background: linear-gradient(90deg, #e9a7ed, #88cfff); }
-.study-shell.sky .study-side .foot a { color: var(--gold); }
 .study-shell.sky .study-main .wrap {
   border: 1px solid #fff; border-radius: 28px; -webkit-backdrop-filter: blur(10px); padding: 24px 24px 28px; margin-top: 12px; margin-bottom: 18px; max-width: 1280px; }
-@media (max-width: 1100px) { .study-shell.sky { grid-template-columns: 200px minmax(0, 1fr); gap: 14px; padding: 12px; } }
+@media (max-width: 1100px) { .study-shell.sky { gap: 14px; padding: 12px; } }
 @media (max-width: 860px) {
   .study-shell.sky { grid-template-columns: 1fr; gap: 0; padding: 10px; }
   .study-shell.sky .study-side { position: sticky; top: 0; height: auto; padding: 8px 10px; border-radius: 20px; margin-bottom: 14px;
     background: rgba(255, 255, 255, .92); z-index: 10; }
-  .study-shell.sky .study-links a { padding: 9px 11px; border-radius: 99px; }
-  .study-shell.sky .study-links .ic { display: none; }
   .study-shell.sky .study-main .wrap { padding: 8px 4px 64px; }
 }
 
@@ -104,6 +93,9 @@ body:has(.study-shell.sky) { background: transparent; }
 .study.sky .sw-btn:hover { transform: translateY(-1px); color: var(--pink); }
 .study.sky .theme-btn { display: inline-flex; align-items: center; gap: 8px; width: 100%; padding: 9px 14px; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 14px; cursor: pointer; }
 .study.sky .theme-btn:hover { color: var(--pink); border-color: var(--pink); }
+/* рейка с подписями */
+.study-shell.sky.wide:not(.focus) { grid-template-columns: 272px minmax(0, 1fr); }
+.study-shell.sky.wide .study-side { padding-left: 14px; padding-right: 14px; }
 /* режим «только задание»: меню спрятано, страница на всю ширину */
 .study-shell.sky.focus { grid-template-columns: 0px minmax(0, 1fr); gap: 0; max-width: 2400px; }
 .study-shell.sky.focus .study-main .wrap { max-width: 2000px; }
@@ -121,7 +113,8 @@ body:has(.study-shell.sky) { background: transparent; }
 }
 /* спрятанное меню выезжает при наведении на «Меню» (на телефоне наведения нет) */
 @media (min-width: 861px) {
-  .study-shell.sky.focus.peek .study-side { position: fixed; left: 18px; top: 62px; height: calc(100vh - 80px); width: 300px; z-index: 40; opacity: 1; visibility: visible; pointer-events: auto; overflow-y: auto; background: rgba(250, 247, 255, .99); backdrop-filter: blur(14px); box-shadow: 0 24px 60px rgba(60, 50, 130, .28); }
+  .study-shell.sky.focus.peek.wide .study-side { width: 272px; }
+  .study-shell.sky.focus.peek .study-side { position: fixed; left: 18px; top: 62px; height: calc(100vh - 80px); width: 96px; z-index: 40; opacity: 1; visibility: visible; pointer-events: auto; overflow-y: auto; background: rgba(250, 247, 255, .99); backdrop-filter: blur(14px); box-shadow: 0 24px 60px rgba(60, 50, 130, .28); }
 }
 .study.sky .side-show { position: fixed; top: 14px; left: 18px; z-index: 35; padding: 9px 16px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, .92);
   border: 1px solid #fff; border-radius: 99px; box-shadow: 0 8px 22px rgba(100, 87, 170, .2); cursor: pointer; }

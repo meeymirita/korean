@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import Icon from '@/components/Icon.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { visit } from '@/composables/useLastVisited'
 import '@/assets/home/fonts.css'
 import '@/assets/sky.css'
-import Avatar from '@/components/Avatar.vue'
 import AuthGate from '@/components/AuthGate.vue'
 import GuestBlocked from '@/components/korean/GuestBlocked.vue'
 import { useGuestAccess } from '@/composables/useGuestAccess'
@@ -14,18 +12,15 @@ import { openSearch } from '@/composables/useSearchWindow'
 import Breadcrumbs from '@/components/korean/Breadcrumbs.vue'
 import GrammarModal from '@/components/korean/GrammarModal.vue'
 import NotificationsBell from '@/components/korean/NotificationsBell.vue'
+import SideRail from '@/components/korean/SideRail.vue'
 import MusicButton from '@/components/music/MusicButton.vue'
 import VoiceButton from '@/components/voice/VoiceButton.vue'
-import { MENU_ICONS, sections } from '@/data/korean/sections'
-import { D } from '@/data/korean/words'
-import { RULES_COUNT } from '@/data/korean/grammar'
 import { comboFromEvent } from '@/lib/shortcuts'
 import { useProgressStore } from '@/stores/progress'
 import { useShortcutsStore } from '@/stores/shortcuts'
 
-const counts: Record<string, number> = { words: D.length, grammar: RULES_COUNT }
 const progress = useProgressStore()
-const { blocked: guestBlocked, menuOpen } = useGuestAccess()
+const { blocked: guestBlocked } = useGuestAccess()
 const route = useRoute()
 const router = useRouter()
 const shortcuts = useShortcutsStore()
@@ -42,8 +37,25 @@ try {
 } catch {
   /* без запоминания */
 }
-/** Меню спрятано: при наведении на «☰ Меню» оно выезжает поверх страницы и прячется, когда курсор уходит. */
+/** Рейка с подписями (кнопка ⇥ в меню): выбор помнится на устройстве. */
+const WIDE_KEY = 'menu_wide'
+const wide = ref(false)
+try {
+  wide.value = localStorage.getItem(WIDE_KEY) === '1'
+} catch {
+  /* без запоминания */
+}
+function setWide(v: boolean) {
+  wide.value = v
+  try {
+    localStorage.setItem(WIDE_KEY, v ? '1' : '0')
+  } catch {
+    /* без запоминания */
+  }
+}
+/** Меню спрятано: при наведении на «☰ Меню» оно выезжает поверх страницы и прячется, когда курсор уходит (пока открыта панель группы, остаётся). */
 const peek = ref(false)
+const flyOpen = ref(false)
 let peekTimer: ReturnType<typeof setTimeout> | undefined
 function peekOpen() {
   clearTimeout(peekTimer)
@@ -51,7 +63,13 @@ function peekOpen() {
 }
 function peekClose(delay = 250) {
   clearTimeout(peekTimer)
-  peekTimer = setTimeout(() => (peek.value = false), delay)
+  peekTimer = setTimeout(() => {
+    if (!flyOpen.value) peek.value = false
+  }, delay)
+}
+function onFly(open: boolean) {
+  flyOpen.value = open
+  if (!open && focus.value) peekClose(600)
 }
 function setFocus(v: boolean) {
   peek.value = false
@@ -87,7 +105,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="study study-shell sky" :class="{ focus, peek, bare }">
+  <div class="study study-shell sky" :class="{ focus, peek, bare, wide }">
     <aside v-if="!bare" class="study-side" @mouseenter="peekOpen" @mouseleave="peekClose()">
       <RouterLink to="/" class="brand brand-row brand-home" title="На главную страницу">
         <span class="brand-mark">✳︎</span>
@@ -96,43 +114,7 @@ onBeforeUnmount(() => {
           <div class="course">서울대 한국어+ 1A</div>
         </div>
       </RouterLink>
-      <div class="study-links" role="navigation">
-        <template v-for="s in sections.filter(s => !s.group && !(s.owner && progress.isGuest) && (s.id === 'home' || menuOpen(s.id)))" :key="s.id">
-        <RouterLink :to="`/korean/${s.id}`">
-          <span class="line"></span>
-          <span class="ic"><Icon :name="MENU_ICONS[s.id] ?? 'star'" /></span>
-          <span>{{ s.menu }}</span>
-          <kbd v-if="shortcuts.labelOf('nav:' + s.id)" class="kb">{{ shortcuts.labelOf('nav:' + s.id) }}</kbd>
-          <span v-if="s.private && !progress.unlocked" class="lock" title="Откроется после входа по токену"><Icon name="lock" /></span>
-          <span v-else-if="counts[s.id]" class="ct">{{ counts[s.id] }}</span>
-          <span v-else class="num">{{ s.num }}</span>
-        </RouterLink>
-        <RouterLink v-if="s.id === 'today' && menuOpen('game')" to="/game/home">
-          <span class="line"></span>
-          <span class="ic"><Icon :name="MENU_ICONS.game!" /></span>
-          <span>Игра на слова</span>
-          <kbd v-if="shortcuts.labelOf('nav:game')" class="kb">{{ shortcuts.labelOf('nav:game') }}</kbd>
-          <span v-if="!progress.unlocked" class="lock" title="Откроется после входа по токену"><Icon name="lock" /></span>
-        </RouterLink>
-        </template>
-      </div>
-      <RouterLink v-if="progress.unlocked" to="/korean/cabinet" class="study-level">
-        <span class="lv-who">
-          <Avatar :avatar="progress.data.profile.avatar" :size="26" />
-          <b>{{ progress.data.profile.name || 'Мой кабинет' }}</b>
-        </span>
-        <span><Icon name="star" /> Уровень {{ progress.info.level }} · {{ progress.info.title }}</span>
-        <span class="lv-bar"><i :style="{ width: progress.info.pct + '%' }"></i></span>
-        <small><Icon name="fire" /> дней занятий {{ progress.studyDays }} · <Icon name="target" /> {{ Math.min(progress.todayOk, progress.goal) }} / {{ progress.goal }} сегодня</small>
-      </RouterLink>
-      <RouterLink v-else to="/korean/cabinet" class="study-level">
-        <span><Icon name="lock" /> Войти по токену</span>
-        <small>откроются задания, тренажёры, игра и кабинет</small>
-      </RouterLink>
-      <div class="foot">
-        <button v-if="focus" class="theme-btn" title="Вернуть меню на место (клавиша F)" aria-label="Закрепить меню" @click="setFocus(false)"><span aria-hidden="true">⇥</span> Закрепить меню</button>
-        <button v-else class="theme-btn" title="Спрятать меню (клавиша F)" aria-label="Спрятать меню" @click="setFocus(true)"><span aria-hidden="true">⇤</span> Спрятать меню</button>
-      </div>
+      <SideRail :wide="wide" :focus="focus" @wide="setWide" @focus="setFocus" @fly="onFly" />
     </aside>
     <button v-if="focus && !bare" class="side-show" title="Наведи, чтобы открыть меню; нажми, чтобы закрепить (клавиша F)" aria-label="Показать меню" @mouseenter="peekOpen" @mouseleave="peekClose()" @focus="peekOpen" @click="setFocus(false)">☰ Меню</button>
     <main class="study-main">

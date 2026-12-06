@@ -44,7 +44,7 @@ export function swapTab(root: ParentNode = document) {
 /** Левое меню раздела при первом открытии: пункты по очереди. */
 export function enterMenu(root: ParentNode = document) {
   if (calm()) return
-  const links = root.querySelectorAll('.study-links a, .gh-groups .gh-grp')
+  const links = root.querySelectorAll('.rail > *, .gh-groups .gh-grp')
   if (links.length) gsap.from(links, { opacity: 0, x: -14, duration: 0.45, stagger: 0.035, ease: 'power2.out', clearProps: 'opacity,transform' })
 }
 
