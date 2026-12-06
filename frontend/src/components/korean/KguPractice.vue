@@ -8,7 +8,7 @@ import WordWindows from '@/components/korean/WordWindows.vue'
 import { useWordWindows } from '@/composables/useWordWindows'
 import { analyze } from '@/data/korean/parse'
 import { wordByK, wordOfSegment } from '@/data/korean/word-segment'
-import { lessonWords, shortRu } from '@/data/korean/lessonWords'
+import { lessonWords, shortRu, wordTasks as buildWordTasks } from '@/data/korean/lessonWords'
 
 /**
  * Закрепление темы учебника: сначала правило и примеры, потом задания разных видов (выбор формы, поиск ошибки, сборка предложения,
@@ -100,17 +100,8 @@ function openPart(p: KguPart) {
 }
 /* ---- слова урока: 10–25 слов из словаря, плитки открывают окно слова, в конце пары «перевод → слово» ---- */
 const isLessonTopic = computed(() => props.topic.id.startsWith('lsn'))
-const round = ref(0)
-const words = computed(() => (props.lesson && isLessonTopic.value ? lessonWords(props.topic.id, props.lesson.examples.map(e => e[0]), round.value) : []))
-const wordTasks = computed<MatchTask[]>(() => {
-  const ws = words.value.filter((w, i, a) => shortRu(w) && a.findIndex(x => shortRu(x) === shortRu(w)) === i)
-  const out: MatchTask[] = []
-  for (let i = 0; i < ws.length; i += 5) {
-    const chunk = ws.slice(i, i + 5)
-    if (chunk.length >= 3) out.push({ k: 'match', q: 'Слова урока: соедини перевод со словом', pairs: chunk.map(w => [shortRu(w), w.k] as [string, string]), why: 'Эти слова из твоего словаря: нажми на них в блоке «Слова урока», чтобы открыть карточку.' })
-  }
-  return out
-})
+const words = computed(() => (props.lesson && isLessonTopic.value ? lessonWords(props.topic.id, props.lesson.examples.map(e => e[0])) : []))
+const wordTasks = computed<KguTask[]>(() => buildWordTasks(props.topic.id, words.value))
 const hasParse = computed(() => !!props.lesson?.examples.some(e => e[2]))
 const allOpen = computed(() => !!props.lesson && props.lesson.examples.filter(e => e[2]).every(e => openEx.value.has(e[0])))
 const toggleAllEx = () => {
@@ -279,14 +270,14 @@ const bestOf = computed(() => {
         </div>
       </section>
       <section v-if="words.length" class="card">
-        <h3><i class="dot p" />Слова урока<span class="cnt">{{ words.length }}</span><button type="button" class="all" @click="round++">другие слова</button></h3>
-        <p class="tip">Нажми на слово: откроется окно со словом. В конце урока будут пары «перевод → слово» по этому набору.</p>
+        <h3><i class="dot p" />Слова урока<span class="cnt">{{ words.length }}</span></h3>
+        <p class="tip">Нажми на слово: откроется окно со словом. Набор не меняется: после заданий по теме идут {{ wordTasks.length }} заданий на эти слова.</p>
         <div class="vocab-list">
           <button v-for="w in words" :key="w.n" type="button" class="vocab-item" @click="wins.open(w.n)"><b>{{ w.k }}</b><span>{{ shortRu(w) }}</span></button>
         </div>
       </section>
       <div class="go">
-        <button type="button" class="primary big" @click="start">Прочитал(а), к заданиям ({{ lesson.tasks.length + wordTasks.length }}) →</button>
+        <button type="button" class="primary big" @click="start">Прочитал(а), к заданиям ({{ lesson.tasks.length + wordTasks.length }}: тема и слова) →</button>
         <span v-if="bestOf !== null" class="best">Лучший результат: {{ bestOf }}%</span>
       </div>
       <p class="src">{{ lesson.source }}</p>

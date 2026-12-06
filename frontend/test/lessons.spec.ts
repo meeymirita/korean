@@ -252,7 +252,7 @@ describe('уроки по темам грамматики', () => {
   })
 
   it('слова урока: 10–25 слов из словаря, стабильный набор, плитка открывает окно слова, в заданиях есть пары по словам', async () => {
-    const { lessonWords } = await import('@/data/korean/lessonWords')
+    const { lessonWords, wordTasks, shortRu } = await import('@/data/korean/lessonWords')
     const { STUDY } = await import('@/data/korean/study')
     for (const l of CARD_LESSONS) {
       const ex = lessonOf(l).examples.map(e => e[0])
@@ -262,7 +262,21 @@ describe('уроки по темам грамматики', () => {
       expect(new Set(ws.map(w => w.n)).size).toBe(ws.length)
       for (const w of ws) expect(STUDY.some(d => d.n === w.n), `${l.card}: ${w.k}`).toBe(true)
       expect(lessonWords(l.id, ex).map(w => w.n)).toEqual(ws.map(w => w.n))
-      expect(lessonWords(l.id, ex, 1).map(w => w.n)).not.toEqual(ws.map(w => w.n))
+      const ts = wordTasks(l.id, ws)
+      expect(ts.length, l.card).toBeGreaterThanOrEqual(15)
+      expect(ts.length, l.card).toBeLessThanOrEqual(25)
+      expect(ts.map(t => JSON.stringify(t))).toEqual(wordTasks(l.id, ws).map(t => JSON.stringify(t)))
+      for (const t of ts) {
+        if (t.k === 'choose') {
+          expect(new Set(t.opts).size, `${l.card}: ${t.q}`).toBe(t.opts.length)
+          expect(t.opts.length).toBe(4)
+        }
+        if (t.k === 'type') expect(ws.some(w => w.k === t.a[0])).toBe(true)
+        if (t.k === 'match') expect(new Set(t.pairs.map(p => p[0])).size).toBe(t.pairs.length)
+      }
+      // каждое слово урока встречается хотя бы в одном задании
+      const text = JSON.stringify(ts)
+      for (const w of ws) expect(text.includes(w.k) || text.includes(shortRu(w)), `${l.card}: ${w.k}`).toBe(true)
     }
     const w = await mountSuspended(LessonView, { route: '/korean/lesson?c=man' })
     const chips = w.findAll('.vocab-item')
@@ -272,8 +286,8 @@ describe('уроки по темам грамматики', () => {
     await chips[0]!.trigger('click')
     expect(wins.wins.value.at(-1)?.kind).toBe('word')
     wins.closeAll()
-    const before = lessonOf(CARD_LESSONS.find(l => l.card === 'man')!).tasks.length
-    expect(w.find('.primary.big').text()).not.toContain(`(${before})`)
+    const own = lessonOf(CARD_LESSONS.find(l => l.card === 'man')!).tasks.length
+    expect(w.find('.primary.big').text()).not.toContain(`(${own}:`)
     w.unmount()
   })
 
