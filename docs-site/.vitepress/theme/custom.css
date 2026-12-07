@@ -1,0 +1,29 @@
+/* Пастельный розово-голубой, как на платформе */
+:root {
+  --vp-c-brand-1: #d9577f;
+  --vp-c-brand-2: #e8789a;
+  --vp-c-brand-3: #ef93ae;
+  --vp-c-brand-soft: rgba(239, 147, 174, 0.16);
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #e8789a 10%, #7fb4e6 90%);
+  --vp-home-hero-image-background-image: linear-gradient(-45deg, #f6c1d1 40%, #bfdcf5 60%);
+  --vp-home-hero-image-filter: blur(44px);
+  --vp-font-family-base: 'Archivo', 'Noto Sans KR', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --vp-c-bg-soft: #fdf6f8;
+  --vp-c-bg-alt: #fbf1f5;
+}
+.dark {
+  --vp-c-brand-1: #f08fb0;
+  --vp-c-brand-2: #e8789a;
+  --vp-c-brand-3: #d9577f;
+  --vp-c-bg-soft: #1f1a1d;
+  --vp-c-bg-alt: #1a1618;
+}
+.VPDoc h1 { letter-spacing: -0.01em; }
+.vp-doc table { display: table; width: 100%; font-size: 0.92em; }
+.vp-doc th { background: var(--vp-c-brand-soft); }
+.vp-doc a { text-underline-offset: 3px; }
+.VPFeature { border-radius: 16px; transition: transform 0.15s, box-shadow 0.15s; }
+.VPFeature:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(232, 120, 154, 0.18); }
+.VPButton.brand { border-radius: 999px; }
+.VPButton.alt { border-radius: 999px; }
