@@ -169,3 +169,11 @@ describe('analyze: частица сама по себе', () => {
     assert.equal(analyze('쀍')[0].type, 'unknown')
   })
 })
+
+describe('analyze: знаки без букв', () => {
+  test('«→» в пояснении задания не становится словом «нет в словаре»', () => {
+    const segs = analyze('은행은 학교 앞에 있어요. 학교는 어디에 있어요? → 은행 뒤에 있어요.')
+    assert.equal(segs.filter(s => s.type === 'unknown').length, 0)
+    assert.ok(!segs.some(s => s.text === '→'))
+  })
+})

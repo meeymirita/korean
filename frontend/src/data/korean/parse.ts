@@ -442,7 +442,8 @@ export function particleStem(tok: string): string | null {
 
 /** Разбирает предложение на слова, частицы и окончания. */
 export function analyze(sentence: string): Segment[] {
-  const tokens = sentence.split(/\s+/).map(clean).filter(Boolean)
+  // знаки без букв и цифр («→», «=», «+» в пояснениях заданий) словами не считаем
+  const tokens = sentence.split(/\s+/).map(clean).filter(t => /[\p{L}\p{N}]/u.test(t))
   const out: Segment[] = []
   for (let i = 0; i < tokens.length; i++) {
     const pair = tokens[i + 1] ? `${tokens[i]} ${tokens[i + 1]}` : ''
