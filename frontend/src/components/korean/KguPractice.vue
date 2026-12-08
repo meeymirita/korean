@@ -78,8 +78,10 @@ function targetOf(p: KguPart): PartTarget | null {
   let t: PartTarget | null = null
   if (p.kind !== 'note') {
     const segs = analyze(p.text)
+    // изучаемая форма урока («갈까요»): разбор сам относит её к теме урока, значит открываем карточку темы, а не слово «가다»
     // слово названо в подписи («от 살다»): оно главнее догадки разбора (살 может быть и 사다 + ㄹ, и 살다)
     const named = /от ([가-힣]+다)(?![가-힣])/.exec(p.gloss)?.[1]
+    if (!named && p.hit && props.ruleCard && segs.some(s => s.g === props.ruleCard)) { targets.set(k, { g: props.ruleCard }); return { g: props.ruleCard } }
     for (const s of segs) {
       const w = wordOfSegment(s)
       if (w && (!named || w.word.k === named)) { t = { n: w.word.n, tense: w.tense }; break }

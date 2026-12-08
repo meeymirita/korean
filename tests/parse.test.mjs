@@ -177,3 +177,18 @@ describe('analyze: знаки без букв', () => {
     assert.ok(!segs.some(s => s.text === '→'))
   })
 })
+
+describe('analyze: -(으)ㄹ까요? (карточка next_lkka) и «도» градус', () => {
+  test('основа + ㄹ / 을 + 까요: с 받침и без, на ㄹ, на 하다, 치다', () => {
+    for (const [s, form] of [['같이 갈까요?', '갈까요'], ['뭘 먹을까요?', '먹을까요'], ['어디에서 만날까요?', '만날까요'], ['같이 산책할까요?', '산책할까요'], ['언제 골프를 칠까요?', '칠까요'], ['여기에서 좀 쉴까요?', '쉴까요']]) {
+      const segs = analyze(s)
+      assert.ok(segs.some(x => x.text === form && x.type === 'verb' && x.g === 'next_lkka'), s)
+      assert.equal(segs.filter(x => x.type === 'unknown').length, 0, s)
+    }
+  })
+
+  test('«도»: частица после слова, «градус» после числа', () => {
+    assert.deepEqual(parts('저도 가요'), [['저', 'word'], ['도', 'particle'], ['가요', 'verb']])
+    assert.deepEqual(parts('오늘은 19도예요'), [['오늘', 'word'], ['은', 'particle'], ['19', 'num'], ['도', 'word'], ['예요', 'ending']])
+  })
+})

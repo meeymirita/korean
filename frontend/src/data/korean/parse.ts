@@ -285,7 +285,8 @@ const fitsRest = (b: string, token: string) => {
 
 /** Глаголы, у которых бывает форма «основа + ㄹ / 을» перед 거예요: глаголы из тренажёров и на -하다 (прилагательные не берём). */
 const VERB_BASES = new Set<string>(
-  [...VERBS.map(e => e.k), ...D.filter(w => w.k.endsWith('하다')).map(w => clean(w.k))].filter(k => !ADJECTIVES.some(a => a.k === k)),
+  // 치다 («играть»: 골프를 칠까요?) в тренажёрах нет, но в словаре есть
+  [...VERBS.map(e => e.k), '치다', ...D.filter(w => w.k.endsWith('하다')).map(w => clean(w.k))].filter(k => !ADJECTIVES.some(a => a.k === k)),
 )
 
 /**
@@ -326,6 +327,13 @@ function analyzeToken(tok: string, depth = 0): Segment[] | null {
   if (fb) {
     const base = LEX.get(fb)?.gloss ?? fb
     return [{ text: tok, type: 'verb', lemma: fb, gloss: `${base} (форма перед 거예요, от ${fb})`, explain: `${fb.slice(0, -1)} + ${tok.endsWith('을') ? '을' : 'ㄹ'} → ${tok}: основа с ㄹ / 을 перед 거예요`, g: 'future_my' }]
+  }
+
+  // «갈까요», «먹을까요», «산책할까요»: основа + ㄹ / 을 + 까요 (предложение «давай…?», «может, …?»)
+  const kb = tok.length > 2 && tok.endsWith('까요') ? futureBase(tok.slice(0, -2)) : null
+  if (kb) {
+    const base = LEX.get(kb)?.gloss ?? kb
+    return [{ text: tok, type: 'verb', lemma: kb, gloss: `${base} (форма -(으)ㄹ까요?, от ${kb}): «давай…?», «может, …?»`, explain: `${kb.slice(0, -1)} + ${tok.slice(0, -2).endsWith('을') ? '을' : 'ㄹ'}까요 → ${tok}: предложение сделать вместе или вопрос о мнении собеседника`, g: 'next_lkka' }]
   }
 
   // «공부해요», «공부했어요»: существительное + 하다 в настоящем и прошедшем времени

@@ -80,7 +80,9 @@ eunneun
 EXIF
 exlist
 facebookexternalhit
+gachi
 Grammatika
+lkka
 fakeмодель
 fams
 fapp
@@ -495,6 +497,8 @@ zxcvbnm
 дорама
 дораму
 дорисоваться
+катхи
+качхи
 кхотхы
 оттохта
 симсимхада
