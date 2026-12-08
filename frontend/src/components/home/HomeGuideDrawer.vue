@@ -56,7 +56,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         <div id="guide-pages" class="acc" :class="{ open: pagesOpen }" :inert="!pagesOpen">
           <div class="acc-in">
             <div class="grid">
-              <component :is="locked(c) ? 'button' : RouterLink" v-for="c in PAGES" :key="c.title" :to="locked(c) ? undefined : c.to" :type="locked(c) ? 'button' : undefined" class="card" @click="onCard(c)">
+              <component :is="locked(c) ? 'button' : RouterLink" v-for="c in PAGES" :key="c.title" v-bind="locked(c) ? { type: 'button' } : { to: c.to }" class="card" @click="onCard(c)">
                 <span class="ph">
                   <img v-if="shotUrl(c.to)" :src="shotUrl(c.to)" :alt="`Страница «${c.title}»`" loading="lazy" decoding="async" />
                   <em v-if="c.private && !progress.unlocked" class="lk" title="Откроется после входа"><Icon name="lock" /></em>
@@ -74,7 +74,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         <div id="guide-games" class="acc" :class="{ open: gamesOpen }" :inert="!gamesOpen">
           <div class="acc-in">
             <div v-if="gamesSeen" class="grid">
-              <component :is="locked(c) ? 'button' : RouterLink" v-for="c in GAMES" :key="c.title" :to="locked(c) ? undefined : c.to" :type="locked(c) ? 'button' : undefined" class="card" @click="onCard(c)">
+              <component :is="locked(c) ? 'button' : RouterLink" v-for="c in GAMES" :key="c.title" v-bind="locked(c) ? { type: 'button' } : { to: c.to }" class="card" @click="onCard(c)">
                 <span class="ph">
                   <img v-if="shotUrl(c.to)" :src="shotUrl(c.to)" :alt="`Игра «${c.title}»`" loading="lazy" decoding="async" />
                   <em v-if="c.private && !progress.unlocked" class="lk" title="Откроется после входа"><Icon name="lock" /></em>

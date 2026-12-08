@@ -19,7 +19,7 @@ const progress = useProgressStore()
 type Link = { to: string; title: string; private?: boolean }
 const ask = ref<Link | null>(null)
 const locked = (c: Link) => !!c.private && !progress.unlocked
-const target = (c: Link) => ({ is: locked(c) ? 'button' : RouterLink, to: locked(c) ? undefined : c.to, type: locked(c) ? 'button' : undefined })
+const target = (c: Link) => ({ is: locked(c) ? 'button' : RouterLink, attrs: locked(c) ? { type: 'button' } : { to: c.to } })
 const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 </script>
 
@@ -46,7 +46,7 @@ const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behav
     </section>
 
     <section v-for="(s, n) in ABOUT_SLIDES" :id="s.id" :key="s.id" class="row" :class="{ flip: n % 2 === 1 }">
-      <component :is="target(s).is" :to="target(s).to" :type="target(s).type" class="shot" :aria-label="`Открыть: ${s.title}`" @click="locked(s) && (ask = s)">
+      <component :is="target(s).is" v-bind="target(s).attrs" class="shot" :aria-label="`Открыть: ${s.title}`" @click="locked(s) && (ask = s)">
         <span v-if="s.hideShot && !progress.unlocked" class="shot-lock"><Icon name="lock" /><span>Откроется после входа по токену</span></span>
         <img v-else :src="shotUrl(s.to)" :alt="`Страница «${s.title}»`" loading="lazy" decoding="async" />
       </component>
@@ -55,7 +55,7 @@ const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behav
         <h2>{{ s.title }}</h2>
         <p>{{ s.text }}</p>
         <p v-if="s.private && !progress.unlocked" class="lock"><Icon name="lock" /> Откроется после входа по токену</p>
-        <component :is="target(s).is" :to="target(s).to" :type="target(s).type" class="open" @click="locked(s) && (ask = s)">Открыть страницу →</component>
+        <component :is="target(s).is" v-bind="target(s).attrs" class="open" @click="locked(s) && (ask = s)">Открыть страницу →</component>
       </div>
     </section>
 
@@ -64,7 +64,7 @@ const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behav
       <h2>{{ GAMES.length }} режимов игры на слова</h2>
       <p class="pk-lead lead">Каждая игра берёт слова и правила только из пройденного. Нажми на карточку, чтобы открыть режим.</p>
       <div class="grid">
-        <component :is="target(g).is" v-for="g in GAMES" :key="g.title" :to="target(g).to" :type="target(g).type" class="card" @click="locked(g) && (ask = g)">
+        <component :is="target(g).is" v-for="g in GAMES" :key="g.title" v-bind="target(g).attrs" class="card" @click="locked(g) && (ask = g)">
           <span class="ph"><img v-if="shotUrl(g.to)" :src="shotUrl(g.to)" :alt="`Игра «${g.title}»`" loading="lazy" decoding="async" /></span>
           <b>{{ g.title }}</b>
           <span class="tx">{{ g.text }}</span>
