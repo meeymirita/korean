@@ -64,7 +64,7 @@ fail() { echo "ОШИБКА: $*" >&2; notify "우리말: деплой не уд�
 wait_for() { # url [шаблон ответа]
   local i
   for i in $(seq 1 "$HEALTH_TRIES"); do
-    if curl -fsS -m 3 "$1" 2>/dev/null | grep -q "${2:-.}"; then return 0; fi
+    if curl -fsS -m 3 -H 'Cookie: own=1' "$1" 2>/dev/null | grep -q "${2:-.}"; then return 0; fi
     sleep 1
   done
   return 1
