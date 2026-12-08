@@ -229,7 +229,7 @@ onBeforeUnmount(() => {
 .rail-kb { margin-left: auto; margin-right: 10px; }
 .rail-kb + .rail-ctn, .rail-kb + .rail-lock { margin-left: 0; }
 .rail-pages .rail-lock { margin-left: auto; margin-right: 12px; }
-.rail-btn { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0 10px 13px; border: 0; border-radius: 16px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; text-align: left; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s; }
+.rail-btn { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0 10px 13px; border: 0; border-radius: 16px; background: transparent; color: var(--muted); font: inherit; font-weight: 500; text-align: left; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s; }
 .rail-btn .ic-img { width: 26px; height: 26px; flex: none; }
 .rail-btn:hover, .rail-btn.open { background: rgba(255, 255, 255, .92); color: var(--ink); }
 .rail-btn.on, .rail-btn.router-link-active { background: linear-gradient(100deg, #ffe0f5, #ece5ff); color: var(--pink); box-shadow: 0 10px 22px -16px #8f7cf0; }
@@ -253,7 +253,7 @@ onBeforeUnmount(() => {
 .rail-who small { font-size: 11.5px; color: var(--muted); }
 .study-shell:not(.wide) .rail-me { justify-content: center; padding: 6px 0; }
 .rail-foot { display: flex; gap: 4px; margin-top: 10px; }
-.rail-fb { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 8px 6px; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.rail-fb { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 8px 6px; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .rail-fb:hover { color: var(--pink); border-color: var(--pink); }
 
 /* выезжающая панель группы: поверх страницы, ниже окон слов (48), грамматики (50) и поиска (45) */
@@ -261,18 +261,18 @@ onBeforeUnmount(() => {
 .rail-fly.mobile { width: auto; right: 10px; }
 .rail-fh { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 8px; }
 .rail-fh h3 { margin: 0; font-size: 18px; }
-.rail-pin { padding: 5px 12px; border: 0; border-radius: 99px; background: #efeafc; color: #6c5bd6; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.rail-pin { padding: 5px 12px; border: 0; border-radius: 99px; background: #efeafc; color: #6c5bd6; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .rail-pin.on { background: linear-gradient(100deg, #e86bc0, #8f7cf0); color: #fff; }
-.rail-sh { margin: 10px 8px 3px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.rail-sh { margin: 10px 8px 3px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .rail-sh:first-of-type { margin-top: 4px; }
 .rail-fl { display: flex; align-items: flex-start; gap: 12px; padding: 9px 10px; border-radius: 16px; color: var(--ink); text-decoration: none; }
 .rail-fl:hover, .rail-fl:focus-visible { background: #fff; outline: none; }
 .rail-fl.cur { background: linear-gradient(100deg, #ffe0f5, #ece5ff); }
 .rail-fl .ic-img { width: 26px; height: 26px; flex: none; margin-top: 1px; }
 .rail-fn { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.rail-fn b { font-weight: 600; }
+.rail-fn b { font-weight: 500; }
 .rail-fn small { color: var(--muted); font-size: 12px; line-height: 1.3; }
-.rail-ct { align-self: center; padding: 1px 8px; border-radius: 99px; background: #e86bc0; color: #fff; font-size: 11px; font-weight: 700; }
+.rail-ct { align-self: center; padding: 1px 8px; border-radius: 99px; background: #e86bc0; color: #fff; font-size: 11px; font-weight: 600; }
 .rail-lock { align-self: center; opacity: .6; }
 .rail-fl .kb { align-self: center; }
 .rail-fly-enter-active, .rail-fly-leave-active { transition: opacity .18s, transform .18s; }
