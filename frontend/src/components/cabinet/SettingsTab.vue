@@ -137,18 +137,18 @@ function download() {
   URL.revokeObjectURL(a.href)
 }
 const wordsBusy = ref(false)
-/** «Скачать мои слова»: CSV с сервера (только владелец), в файл через Blob. */
-async function downloadWords() {
+/** «Скачать мои слова»: CSV или текст для Anki с сервера (только владелец), в файл через Blob. */
+async function downloadWords(anki = false) {
   if (wordsBusy.value) return
   wordsBusy.value = true
   try {
-    const res = await fetchT('/api/words/export', { headers: { Authorization: `Bearer ${progress.bearer}` } }, LONG_TIMEOUT)
+    const res = await fetchT(`/api/words/export${anki ? '?format=anki' : ''}`, { headers: { Authorization: `Bearer ${progress.bearer}` } }, LONG_TIMEOUT)
     if (!res.ok) throw new Error(res.status === 403 ? 'гостю недоступно' : `сервер ответил ${res.status}`)
     const count = Number(res.headers.get('X-Words-Count') ?? 0)
-    const blob = new Blob([await res.arrayBuffer()], { type: 'text/csv;charset=utf-8' })
+    const blob = new Blob([await res.arrayBuffer()], { type: anki ? 'text/plain;charset=utf-8' : 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `my-words-${new Date().toISOString().slice(0, 10)}.csv`
+    a.download = `my-words-${new Date().toISOString().slice(0, 10)}.${anki ? 'txt' : 'csv'}`
     a.click()
     URL.revokeObjectURL(a.href)
     toast.ok(count ? `Файл со словами скачан: ${count}.` : 'Файл скачан, но слов пока нет: только заголовок.')
@@ -328,7 +328,8 @@ async function refreshPublic() {
         </form>
         <div class="pg-btns">
           <button class="plain" @click="download">⬇ Скачать копию</button>
-          <button v-if="!progress.isGuest" class="plain" :disabled="wordsBusy" @click="downloadWords">⬇ Скачать мои слова (CSV)</button>
+          <button v-if="!progress.isGuest" class="plain" :disabled="wordsBusy" @click="downloadWords()">⬇ Скачать мои слова (CSV)</button>
+          <button v-if="!progress.isGuest" class="plain" :disabled="wordsBusy" @click="downloadWords(true)">⬇ Скачать мои слова для Anki</button>
           <label class="pg-file plain">⬆ Загрузить копию<input type="file" accept="application/json,.json" @change="restore" /></label>
           <button class="plain danger" @click="reset">Сбросить прогресс</button>
         </div>

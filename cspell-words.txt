@@ -219,6 +219,7 @@ nomail
 NOPART
 noreading
 nosniff
+notetype
 Noto
 notopic
 NOUNISH
@@ -351,6 +352,7 @@ vkshare
 vlpop
 vremya
 vsize
+vyucheno
 wagwa
 webcopier
 weekgoal

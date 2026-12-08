@@ -20,6 +20,19 @@ export function csvField(v: string | number): string {
   return /[",\r\n]|^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
+/** Поле для Anki: без табуляции и переносов (они ломают строку) и лишних пробелов. */
+const ankiField = (v: string) => v.replace(/[\t\r\n]+/g, ' ').trim()
+
+/**
+ * Текст для импорта в Anki («Файл → Импорт», разделитель табуляция): лицевая сторона корейское слово, оборот перевод и чтение.
+ * Заголовочные строки `#…` Anki читает сам: разделитель, колонки, колода и тип записи; в метках `uri-mal` и `vyucheno` (если слово выучено).
+ */
+export function buildWordsAnki(rows: WordsCsvRow[]): string {
+  const lines = ['#separator:tab', '#html:false', '#notetype:Basic', '#deck:우리말', '#columns:Front\tBack\tTags', '#tags column:3']
+  for (const r of rows) lines.push([ankiField(r.ko), ankiField(r.reading ? `${r.ru} (${r.reading})` : r.ru), r.known ? 'uri-mal vyucheno' : 'uri-mal'].join('\t'))
+  return lines.join('\n') + '\n'
+}
+
 /** Текст файла: BOM UTF-8 (Excel узнаёт кодировку), строки через CRLF, первая строка заголовок. */
 export function buildWordsCsv(rows: WordsCsvRow[]): string {
   const lines = [WORDS_CSV_HEAD.map(csvField).join(',')]

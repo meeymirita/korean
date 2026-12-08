@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { buildWordsCsv, csvField } from '../src/wordsexport/csv'
+import { buildWordsAnki, buildWordsCsv, csvField } from '../src/wordsexport/csv'
 import { collectRows } from '../src/wordsexport/wordsexport.service'
 
 describe('CSV «Мои слова»', () => {
+  it('Anki: заголовки импорта, слово и перевод с чтением через табуляцию, метка выучено, без переносов внутри поля', () => {
+    const t = buildWordsAnki([
+      { ko: '사람', reading: 'сарам', ru: 'человек', score: 5, ok: 7, bad: 2, known: true },
+      { ko: '이것', reading: '', ru: 'это,\nэта\tвещь', score: 1, ok: 1, bad: 0, known: false },
+    ])
+    const lines = t.trimEnd().split('\n')
+    expect(lines.slice(0, 6)).toEqual(['#separator:tab', '#html:false', '#notetype:Basic', '#deck:우리말', '#columns:Front\tBack\tTags', '#tags column:3'])
+    expect(lines[6]).toBe('사람\tчеловек (сарам)\turi-mal vyucheno')
+    expect(lines[7]).toBe('이것\tэто, эта вещь\turi-mal')
+    expect(lines).toHaveLength(8)
+  })
+
   it('поле: кавычки удваиваются, запятая и перенос берутся в кавычки, простое остаётся как есть', () => {
     expect(csvField('человек')).toBe('человек')
     expect(csvField('друг, приятель')).toBe('"друг, приятель"')

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { Db } from '../db/db.service.js'
-import { buildWordsCsv, type WordsCsvRow } from './csv.js'
+import { buildWordsAnki, buildWordsCsv, type WordsCsvRow } from './csv.js'
 import { EXPORT_VOCAB } from './vocab.js'
 
 /** «Выучено» с серии 5 (как KNOWN_STREAK в progress.service.ts и stores/progress.ts). */
@@ -32,11 +32,21 @@ export function collectRows(
 export class WordsExportService {
   constructor(private readonly db: Db) {}
 
-  async csv() {
+  private async rows() {
     const orm = await this.db.orm()
     const stats = await orm.word.findMany({ select: { word: true, ok: true, bad: true, streak: true } })
     const written = await orm.newWord.findMany({ orderBy: { created: 'asc' }, select: { ko: true, reading: true, ru: true } })
-    const rows = collectRows(stats, written)
+    return collectRows(stats, written)
+  }
+
+  async csv() {
+    const rows = await this.rows()
     return { text: buildWordsCsv(rows), count: rows.length }
+  }
+
+  /** Те же слова для импорта в Anki (`csv.ts`, `buildWordsAnki`). */
+  async anki() {
+    const rows = await this.rows()
+    return { text: buildWordsAnki(rows), count: rows.length }
   }
 }
