@@ -1,4 +1,4 @@
-# Настройки Gitleaks: стандартные правила плюс исключения для двух ложных срабатываний (проверено 2026-12-04).
+# Настройки Gitleaks: стандартные правила плюс исключения для ложных срабатываний (проверено 2026-12-04 и 2026-12-08).
 [extend]
 useDefault = true
 
@@ -9,3 +9,7 @@ paths = ['''backend/src/manhwa/manhwa\.state\.ts''']
 [[allowlists]]
 description = "тест сочетаний клавиш (KeyT и т.п.), не секрет"
 paths = ['''tests/shortcuts\.test\.mjs''']
+
+[[allowlists]]
+description = "тест подписи метки владельца: вымышленный секрет для проверки, не настоящий"
+paths = ['''tests/own-mark\.test\.mjs''']
