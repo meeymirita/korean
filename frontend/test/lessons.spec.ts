@@ -301,7 +301,7 @@ describe('уроки по темам грамматики', () => {
     expect(items('next_go').every(w => /고 [가-힣]+다$/.test(w.ko))).toBe(true)
     expect(items('when_e').every(w => w.ko.endsWith('에'))).toBe(true)
     expect(items('juse').every(w => w.ko.endsWith(' 주세요'))).toBe(true)
-    expect(items('counters').every(w => /(개|잔|병|권|장|명|마리)$/.test(w.ko))).toBe(true)
+    expect(items('counters').every(w => /(개|잔|병|권|장|명|마리|그릇)$/.test(w.ko))).toBe(true)
     const w = await mountSuspended(LessonView, { route: '/korean/lesson?c=eul' })
     const chips = w.findAll('.word-card')
     expect(chips.length).toBeGreaterThanOrEqual(10)

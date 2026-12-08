@@ -38,7 +38,7 @@ export interface LessonItem {
 
 const byK = new Map(STUDY.map(d => [d.k, d]))
 /** Короткий перевод для плитки: до первой запятой или точки с запятой, без скобок (`t` перевод, `r` русское чтение). */
-export const shortRu = (w: Word) => w.t.replace(/\s*[(（].*$/, '').split(/[;,/]/)[0]!.trim()
+export const shortRu = (w: Word) => (w.k === '공부하다' ? 'заниматься' : w.t.replace(/\s*[(（].*$/, '').split(/[;,/]/)[0]!.trim())
 
 const hasBatchim = (s: string) => {
   const c = s.charCodeAt(s.length - 1) - 0xac00
@@ -57,7 +57,7 @@ type Attach = Allo | { fixed: string } | { copy: string; before?: string }
 
 interface Profile {
   /** откуда берутся слова */
-  pool: { pos: 'verb' | 'adj' } | { cats: Record<string, number> } | { keys: string[] } | { phrases: Array<[string, string, string]> } | { pairs: Array<[string, string]> } | { couples: true }
+  pool: { pos: 'verb' | 'adj' } | { cats: Record<string, number> } | { keys: string[] } | { phrases: Array<[string, string, string]> } | { pairs: Array<[string, string]> } | { duos: Array<[string, string]> }
   attach?: Attach
   /** слова, которых в этом наборе быть не должно */
   skip?: ReadonlySet<string>
@@ -85,12 +85,21 @@ const PLACES = { место: 70 }
 const PROFILES: Record<string, Profile> = {
   eun: { pool: { cats: { Люди: 40, время: 30, окружение: 40 } }, attach: 'topic' },
   iyo: { pool: { cats: { Люди: 60 } }, attach: 'cop' },
-  anie: { pool: { cats: { Люди: 60 } }, attach: 'notcop', skip: DEMO },
+  anie: { pool: { cats: { Люди: 60 } }, attach: 'notcop', skip: new Set([...DEMO, '여성', '남성']) },
   ijeo: { pool: { cats: { окружение: 60 } } },
   ui: { pool: { cats: { Люди: 30 } }, attach: { fixed: '의' } },
   iga: { pool: { cats: { Люди: 30, окружение: 45 } }, attach: 'subj', skip: DEMO },
-  hago: { pool: { couples: true } },
-  juse: { pool: { cats: FOOD }, attach: { copy: '주세요' }, skip: new Set([...DEMO, '요리', '맛', '입맛', '식사', '한식', '재료', '음식', '점심', '아침밥', '간식']) },
+  // пары продуктов, которые вправду берут вместе (случайные пары давали «спагетти и еду», «пиво и огурец»; замечание проверки 2026-12-08)
+  hago: {
+    pool: {
+      duos: [
+        ['빵', '우유'], ['밥', '김치'], ['커피', '케이크'], ['사과', '바나나'], ['김밥', '라면'], ['고기', '야채'], ['피자', '콜라'], ['밥', '국'], ['치킨', '맥주'], ['우유', '과자'],
+        ['과일', '주스'], ['냉면', '만두'], ['불고기', '김치'], ['녹차', '커피'], ['돼지고기', '소고기'], ['생선', '고기'], ['스파게티', '피자'], ['샌드위치', '주스'], ['아이스크림', '과자'],
+        ['딸기', '바나나'], ['햄버거', '콜라'], ['쌀', '소금'], ['두부', '김치'], ['달걀', '우유'], ['떡볶이', '김밥'], ['감자', '당근'], ['오렌지', '귤'], ['홍차', '녹차'],
+      ],
+    },
+  },
+  juse: { pool: { cats: FOOD }, attach: { copy: '주세요' }, skip: new Set([...DEMO, '요리', '맛', '입맛', '식사', '한식', '재료', '음식', '점심', '아침밥', '간식', '기름']) },
   iss: { pool: { cats: THINGS }, attach: { copy: '있어요', before: 'subj' }, skip: DEMO },
   pos: { pool: { keys: ['앞', '뒤', '옆', '위', '밑', '밖', '왼쪽', '오른쪽', '가운데'] } },
   ayo: { pool: { pos: 'verb' } },
@@ -103,10 +112,10 @@ const PROFILES: Record<string, Profile> = {
     pool: {
       phrases: [
         ['사과 세 개', 'три яблока', '사과'], ['우유 한 병', 'бутылка молока', '우유'], ['커피 두 잔', 'две чашки кофе', '커피'], ['책 세 권', 'три книги', '책'],
-        ['종이 두 장', 'два листа бумаги', '종이'], ['학생 네 명', 'четыре ученика', '학생'], ['고양이 한 마리', 'одна кошка', '고양이'], ['개 두 마리', 'две собаки', '개'],
+        ['종이 두 장', 'два листа бумаги', '종이'], ['학생 네 명', 'четыре ученика', '학생'], ['고양이 한 마리', 'одна кошка', '고양이'], ['비빔밥 한 그릇', 'одна миска бибимбапа', '비빔밥'],
         ['볼펜 다섯 개', 'пять ручек', '볼펜'], ['물 한 병', 'бутылка воды', '물'], ['차 두 잔', 'две чашки чая', '차'], ['의자 세 개', 'три стула', '의자'],
         ['공책 두 권', 'две тетради', '공책'], ['표 한 장', 'один билет', '표'], ['사진 두 장', 'две фотографии', '사진'], ['친구 세 명', 'три друга', '친구'],
-        ['빵 두 개', 'два хлеба', '빵'], ['콜라 한 병', 'бутылка колы', '콜라'], ['새 두 마리', 'две птицы', '새'], ['가방 한 개', 'одна сумка', '가방'],
+        ['빵 두 개', 'две булочки', '빵'], ['콜라 한 병', 'бутылка колы', '콜라'], ['새 두 마리', 'две птицы', '새'], ['가방 한 개', 'одна сумка', '가방'],
       ],
     },
   },
@@ -146,7 +155,7 @@ const PROFILES: Record<string, Profile> = {
   next_go: {
     pool: {
       pairs: [
-        ['먹다', '마시다'], ['읽다', '쓰다'], ['일어나다', '씻다'], ['만나다', '이야기하다'], ['가다', '사다'], ['보다', '듣다'], ['공부하다', '쉬다'], ['일하다', '쉬다'],
+        ['먹다', '마시다'], ['읽다', '쓰다'], ['씻다', '먹다'], ['만나다', '이야기하다'], ['보다', '사다'], ['보다', '듣다'], ['공부하다', '쉬다'], ['일하다', '쉬다'],
         ['운동하다', '샤워하다'], ['요리하다', '먹다'], ['사다', '먹다'], ['씻다', '자다'], ['듣다', '쓰다'], ['청소하다', '쉬다'], ['세수하다', '먹다'],
       ],
     },
@@ -192,7 +201,7 @@ function attachItem(w: Word, a: Attach): LessonItem {
     const { pair, label } = ALLOMORPH[a]
     const right = pair[hasBatchim(w.k) ? 0 : 1]
     const wrong = pair[hasBatchim(w.k) ? 1 : 0]
-    return withEx({ ko: `${w.k}${right}`, ru, n: w.n, plain: false, label, wrong: `${w.k}${wrong}` })
+    return withEx({ ko: `${w.k}${right}`, ru: a === 'notcop' ? `не ${ru}` : ru, n: w.n, plain: false, label, wrong: `${w.k}${wrong}` })
   }
   if ('fixed' in a) return withEx({ ko: `${w.k}${a.fixed}`, ru, n: w.n, plain: false, label: `+ ${a.fixed}` })
   const sub = a.before ? ALLOMORPH[a.before as Allo].pair[hasBatchim(w.k) ? 0 : 1] : ''
@@ -218,12 +227,13 @@ function pool(card: string, rnd: () => number, own: Set<number>): LessonItem[] {
       const stem = a.slice(0, -1)
       return [{ ko: `${stem}고 ${b}`, ru: `${shortRu(x)} и ${shortRu(y)}`, n: x.n, plain: false }]
     })
-  if ('couples' in p) {
-    const ws = sortOwn(nouns({ еда: 85 }))
-    const out: LessonItem[] = []
-    for (let i = 0; i + 1 < ws.length; i += 2) out.push({ ko: `${ws[i]!.k}하고 ${ws[i + 1]!.k}`, ru: `${shortRu(ws[i]!)} и ${shortRu(ws[i + 1]!)}`, n: ws[i]!.n, plain: false, alt: `${ws[i + 1]!.k}하고 ${ws[i]!.k}` })
-    return out
-  }
+  if ('duos' in p)
+    return shuffled(p.duos, rnd).flatMap(([a, b]) => {
+      const x = byK.get(a)
+      const y = byK.get(b)
+      if (!x || !y) return []
+      return [{ ko: `${a}하고 ${b}`, ru: `${shortRu(x)} и ${shortRu(y)}`, n: x.n, plain: false, alt: `${b}하고 ${a}` }]
+    })
   let ws: Word[]
   if ('pos' in p) {
     const list = (p.pos === 'verb' ? VERBS : ADJECTIVES).map(v => byK.get(v.k)).filter((w): w is Word => !!w)
