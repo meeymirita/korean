@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Icon from '@/components/Icon.vue'
-import { ref } from 'vue'
+import { ref, type Component } from 'vue'
 import { RouterLink } from 'vue-router'
 import PinkShell from '@/components/site/PinkShell.vue'
 import AccessRequest from '@/components/home/AccessRequest.vue'
@@ -19,7 +19,8 @@ const progress = useProgressStore()
 type Link = { to: string; title: string; private?: boolean }
 const ask = ref<Link | null>(null)
 const locked = (c: Link) => !!c.private && !progress.unlocked
-const target = (c: Link) => ({ is: locked(c) ? 'button' : RouterLink, attrs: locked(c) ? { type: 'button' } : { to: c.to } })
+/** Закрытая без токена: кнопка; иначе ссылка. Типы расширены намеренно: vue-tsc 3.4 не сводит разные наборы атрибутов у `<component :is>`. */
+const target = (c: Link): { is: string | Component; attrs: Record<string, unknown> } => ({ is: locked(c) ? 'button' : RouterLink, attrs: locked(c) ? { type: 'button' } : { to: c.to } })
 const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 </script>
 

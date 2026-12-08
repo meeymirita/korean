@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Icon from '@/components/Icon.vue'
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import { RouterLink } from 'vue-router'
 import AccessRequest from '@/components/home/AccessRequest.vue'
 import type { GuideCard } from '@/data/guide'
@@ -21,6 +21,8 @@ const gamesSeen = ref(false)
 /** Закрытая страница без токена: вместо перехода показываем окно «Запросить доступ» с Telegram автора. */
 const ask = ref<GuideCard | null>(null)
 const locked = (c: GuideCard) => !!c.private && !progress.unlocked
+/** Закрытая без токена: кнопка; иначе ссылка. Типы расширены намеренно: vue-tsc 3.4 не сводит разные наборы атрибутов у `<component :is>`. */
+const target = (c: GuideCard): { is: string | Component; attrs: Record<string, unknown> } => ({ is: locked(c) ? 'button' : RouterLink, attrs: locked(c) ? { type: 'button' } : { to: c.to } })
 const onCard = (c: GuideCard) => {
   if (locked(c)) ask.value = c
   else open.value = false
@@ -56,7 +58,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         <div id="guide-pages" class="acc" :class="{ open: pagesOpen }" :inert="!pagesOpen">
           <div class="acc-in">
             <div class="grid">
-              <component :is="locked(c) ? 'button' : RouterLink" v-for="c in PAGES" :key="c.title" v-bind="locked(c) ? { type: 'button' } : { to: c.to }" class="card" @click="onCard(c)">
+              <component :is="target(c).is" v-for="c in PAGES" :key="c.title" v-bind="target(c).attrs" class="card" @click="onCard(c)">
                 <span class="ph">
                   <img v-if="shotUrl(c.to)" :src="shotUrl(c.to)" :alt="`Страница «${c.title}»`" loading="lazy" decoding="async" />
                   <em v-if="c.private && !progress.unlocked" class="lk" title="Откроется после входа"><Icon name="lock" /></em>
@@ -74,7 +76,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         <div id="guide-games" class="acc" :class="{ open: gamesOpen }" :inert="!gamesOpen">
           <div class="acc-in">
             <div v-if="gamesSeen" class="grid">
-              <component :is="locked(c) ? 'button' : RouterLink" v-for="c in GAMES" :key="c.title" v-bind="locked(c) ? { type: 'button' } : { to: c.to }" class="card" @click="onCard(c)">
+              <component :is="target(c).is" v-for="c in GAMES" :key="c.title" v-bind="target(c).attrs" class="card" @click="onCard(c)">
                 <span class="ph">
                   <img v-if="shotUrl(c.to)" :src="shotUrl(c.to)" :alt="`Игра «${c.title}»`" loading="lazy" decoding="async" />
                   <em v-if="c.private && !progress.unlocked" class="lk" title="Откроется после входа"><Icon name="lock" /></em>
