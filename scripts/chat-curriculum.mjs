@@ -6,6 +6,9 @@ import { writeFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { close, load } from '../tests/_load.mjs'
 
+/** Темы, которых нет в книгах 1A и 1B (во «Мои карточки» их нет), но которые помощник и голос не должны использовать, пока их не объяснит Лера. */
+export const OUTSIDE_BOOKS = ['-(으)니까 («потому что», причина и повод)', '-겠어요 / -(으)ㄹ게요 (будущее: решение)', '반말 (без 요)', '-는 것 / -(으)ㄴ 것 («то, что …»)']
+
 export const OUT = fileURLToPath(new URL('../backend/src/chat/curriculum.ts', import.meta.url))
 
 /** @typedef {{ n: number; k: string; r: string; t: string; s: string }} RawWord слово словаря сайта (dictionary.ts) */
@@ -46,7 +49,7 @@ export async function build() {
 export const KNOWN_GRAMMAR = ${JSON.stringify(grammar.join('\n'))}
 
 /** Свои карточки («Мои карточки», без номера урока), которые ещё не пройдены: темы впереди (карточки-заглушки с полем ahead в grammar.ts) и непройденные карточки; инструкции модели не используют их без прямого вопроса. */
-export const KNOWN_NOT_YET = ${JSON.stringify(G.filter(g => !g.l && g.st !== 'ok').map(g => (g.bk?.startsWith('1B ') ? g.ko : `${g.ko} (${g.ru})`)).join('; '))}
+export const KNOWN_NOT_YET = ${JSON.stringify([...G.filter(g => !g.l && g.st !== 'ok').map(g => (g.bk?.startsWith('1B ') ? g.ko : `${g.ko} (${g.ru})`)), ...OUTSIDE_BOOKS].join('; '))}
 
 /** Краткие правила пройденных карточек (для голосового собеседника). */
 export const KNOWN_RULES = ${JSON.stringify(rulesOf(G).join('\n'))}
