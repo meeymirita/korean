@@ -31,11 +31,13 @@ const current = () => {
   const k = Number(m[1]) - 1
   const n = Number(m[2])
   const prompt = document.querySelector('.prompt')!.textContent
+  // «уже есть: …» в подписи с третьего задания и далее отличает предложения, у которых первые части совпадают
+  const prefix = /\(уже есть: (.*)\)$/.exec(label())?.[1] ?? ''
   const have = tiles().map(word)
   // подходящих может быть несколько (у частей одинаковый перевод, плитки одного предложения покрывают части другого): берём то, чьи слова на экране покрыты полнее всего
   const fits = LONG_SENTENCES.filter(s => {
     const st = growSteps(s)
-    if (st.length !== n || st[k]?.ru !== prompt) return false
+    if (st.length !== n || st[k]?.ru !== prompt || st[k]?.prefix !== prefix) return false
     const need = [...stepWords(s, st[k]!.ko)]
     for (const t of have) {
       const i = need.indexOf(t)
@@ -69,11 +71,12 @@ describe('«Собери предложение»: уровень «Растёт
     start()
     expect(label()).toMatch(/Растёт · часть 1 из/)
     const n = Number(/из (\d+)/.exec(label())![1])
-    const x = current()
-    const steps = growSteps(x)
-    expect(steps.length).toBe(n)
     for (let k = 0; k < n; k++) {
       expect(label()).toContain('часть ' + (k + 1) + ' из ' + n)
+      // у некоторых предложений первые части совпадают (слова и перевод), поэтому предложение определяется заново на каждой ступени
+      const x = current()
+      const steps = growSteps(x)
+      expect(steps.length).toBe(n)
       answer(stepWords(x, steps[k]!.ko))
       expect(document.querySelector('#slots')!.classList.contains('ok'), 'ступень ' + k).toBe(true)
       if (k < n - 1) next()!.click()
