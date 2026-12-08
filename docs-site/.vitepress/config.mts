@@ -47,7 +47,7 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: false,
   ignoreDeadLinks: true,
-  head: [['link', { rel: 'icon', href: 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><text y=%2226%22 font-size=%2226%22 fill=%22%23e8789a%22>✳︎</text></svg>' }]],
+  head: [['meta', { name: 'robots', content: 'noindex, nofollow' }], ['link', { rel: 'icon', href: 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><text y=%2226%22 font-size=%2226%22 fill=%22%23e8789a%22>✳︎</text></svg>' }]],
   themeConfig: {
     logo: undefined,
     siteTitle: '우리말 · документация',
