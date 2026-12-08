@@ -37,6 +37,8 @@ export const ENV_VARS: Record<string, EnvKind> = {
   YADISK_TOKEN: 'secret', YADISK_ROOT: 'string', YADISK_KEEP: 'int', YADISK_SYNC_DELAY_MS: 'int', YADISK_DUMP_DIR: 'path', YTDLP_BIN: 'path', YTDLP_COOKIES: 'path',
   // Docker и мониторинг
   DOCKER_API_URL: 'url', COMPOSE_PROJECT_NAME: 'string', PROMETHEUS_URL: 'url',
+  // образ поиска читает только docker-compose (не код), но имя начинается с MEILISEARCH_ и без записи считалось опечаткой
+  MEILISEARCH_IMAGE: 'string',
 }
 
 /** Переменные с общим началом (номера тем Telegram: TELEGRAM_TOPIC_LOGIN, …): проверяются как целые. */
