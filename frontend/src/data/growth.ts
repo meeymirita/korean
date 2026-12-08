@@ -5,7 +5,7 @@ export interface Growth { generated: string; commits: number; first: { d: string
 
 export const GROWTH: Growth = {
  "generated": "2026-12-08",
- "commits": 1378,
+ "commits": 1379,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
@@ -287,10 +287,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-08",
-   "n": 19,
-   "cum": 1378,
-   "add": 798,
-   "del": 1369
+   "n": 20,
+   "cum": 1379,
+   "add": 843,
+   "del": 1388
   }
  ],
  "marks": [
@@ -747,7 +747,7 @@ export const GROWTH: Growth = {
    "title": "Урок 8-1: две темы пройдены, шесть слов и 36 предложений",
    "summary": "Карточки «같이 + -아요/어요» («давай вместе») и «-(으)ㄹ까요?» («давай?», «может, …?») больше не заглушки: правило, формула, примеры, таблицы образования, частые ошибки, сравнения и блок «Глубже». Из «Входящих» внесены слова и предложения урока.",
    "items": 6,
-   "cum": 1378
+   "cum": 1379
   }
  ]
 }
