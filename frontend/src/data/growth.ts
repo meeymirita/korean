@@ -5,12 +5,12 @@ export interface Growth { generated: string; commits: number; first: { d: string
 
 export const GROWTH: Growth = {
  "generated": "2026-12-08",
- "commits": 1363,
+ "commits": 1365,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 131726,
+ "lines": 131757,
  "days": [
   {
    "d": "2026-10-21",
@@ -287,10 +287,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-08",
-   "n": 4,
-   "cum": 1363,
-   "add": 244,
-   "del": 64
+   "n": 6,
+   "cum": 1365,
+   "add": 373,
+   "del": 162
   }
  ],
  "marks": [
@@ -746,8 +746,8 @@ export const GROWTH: Growth = {
    "d": "2026-12-08",
    "title": "Урок 8-1: две темы пройдены, шесть слов и 36 предложений",
    "summary": "Карточки «같이 + -아요/어요» («давай вместе») и «-(으)ㄹ까요?» («давай?», «может, …?») больше не заглушки: правило, формула, примеры, таблицы образования, частые ошибки, сравнения и блок «Глубже». Из «Входящих» внесены слова и предложения урока.",
-   "items": 4,
-   "cum": 1363
+   "items": 5,
+   "cum": 1365
   }
  ]
 }
