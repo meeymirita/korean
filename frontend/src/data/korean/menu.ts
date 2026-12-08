@@ -20,7 +20,7 @@ export const MENU_GROUPS: MenuGroup[] = [
   { id: 'ref', name: 'Справочник', icon: 'book', ids: ['cheat', 'talk', 'expressions', 'hangul', 'alphabet', 'reading', 'sentences', 'numbers'] },
   { id: 'live', name: 'Живая речь', icon: 'picture', ids: ['vlog', 'vlog-study', 'manhwa', 'clip', 'culture', 'sites'] },
   { id: 'check', name: 'Помощь и проверка', icon: 'speech', ids: ['chat', 'talks', 'exam', 'garden'] },
-  { id: 'me', name: 'Я и сервис', icon: 'heart', ids: ['cabinet', 'report', 'docs', 'services'] },
+  { id: 'me', name: 'Я и сервис', icon: 'heart', ids: ['cabinet', 'report', 'services'] },
 ]
 
 /**
@@ -134,7 +134,7 @@ export const MENU_KIDS: Record<string, () => MenuKidSection[]> = {
     ...GAME_GROUPS.map(g => ({ title: g.title, items: g.games.map(kidOfGame) })),
   ],
   ref: () => [{ items: pages(['cheat', 'talk', 'expressions', 'hangul', 'alphabet', 'reading', 'sentences', 'numbers']) }],
-  cabinet: () => [{ items: [...CABINET_TABS.slice(0, 3), ...pages(['report']), ...CABINET_TABS.slice(3), ...pages(['services', 'docs'])] }],
+  cabinet: () => [{ items: [...CABINET_TABS.slice(0, 3), ...pages(['report']), ...CABINET_TABS.slice(3), ...pages(['services'])] }],
   exam: () => [{ items: EXAM_TABS }],
   review: () => [{ items: pages(['mistakes', 'marks']) }],
   grammar: () => [{ items: pages(['forms', 'kgu', 'lesson', 'lab', 'know']) }],

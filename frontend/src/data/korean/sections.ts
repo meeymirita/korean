@@ -52,7 +52,6 @@ export const sections: Section[] = [
   { id: 'kgu', num: '33', menu: 'Учебник', kicker: 'Грамматика', title: 'Korean Grammar in Use', sub: 'содержание купленного учебника: введение, 24 урока и приложение (демо)', private: true, owner: true, group: 'extra' },
   { id: 'sites', num: '22', menu: 'Сайты', kicker: 'Практика', title: 'Полезные сайты', sub: 'словари, уроки, произношение и общение с носителями', private: true, group: 'extra' },
   { id: 'clip', num: '26', menu: 'Вырезка', kicker: 'Свой текст', title: 'Вырезка из текста', sub: 'вставь корейский текст: слова из твоего словаря подсветятся, по нажатию будет перевод', private: true, group: 'extra' },
-  { id: 'docs', num: '32', menu: 'Документация', kicker: 'Проект', title: 'Документация', sub: 'всё про платформу: данные, игры, сервер, выкладка, API; меню, поиск и оглавление', private: true, owner: true, group: 'extra' },
   { id: 'services', num: '23', menu: 'Сервисы', kicker: 'Сервер', title: 'Сервисы', sub: 'контейнеры, журналы, поиск, Grafana и Prometheus', private: true, owner: true, group: 'extra' },
   { id: 'report', num: '25', menu: 'Отчёт', kicker: 'Кабинет', title: 'Отчёт', sub: 'все ответы по режимам: графики, PDF и каждое занятие целиком', private: true, owner: true, group: 'extra' },
   { id: 'exam', num: '24', menu: 'Экзамены', kicker: 'Проверка знаний', title: 'Экзамены', sub: 'блиц дня, экзамен единицы, большой экзамен и пробник TOPIK I в одном месте', private: true, owner: true },

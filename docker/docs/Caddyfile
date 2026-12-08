@@ -1,0 +1,19 @@
+# Раздача собранной документации. Наружу её открывает хостовый Caddy под логином и паролем (docs/docker.md).
+{
+	auto_https off
+	admin off
+}
+
+:80 {
+	root * /srv
+	encode zstd gzip
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+	# VitePress с чистыми адресами: /docs/data открывает data.html
+	try_files {path} {path}.html {path}/index.html
+	file_server
+}

@@ -122,7 +122,6 @@ const PAGES: Record<string, Seo> = {
   '/korean/know': { title: `Что я уже знаю · ${BRAND}`, description: DEFAULT.description, noindex: true },
   '/korean/lab': { title: `Мастерская грамматики · ${BRAND}`, description: DEFAULT.description, noindex: true },
   '/korean/report': { title: `Отчёт · ${BRAND}`, description: DEFAULT.description, noindex: true },
-  '/korean/docs': { title: `Документация проекта · ${BRAND}`, description: DEFAULT.description, noindex: true },
   '/korean/services': { title: `Сервисы · ${BRAND}`, description: DEFAULT.description, noindex: true },
   '/korean/vlog-study': { title: `Разбор влога · ${BRAND}`, description: DEFAULT.description, noindex: true },
   '/korean/vlog': { title: `Влог: смотри и читай по-корейски · ${BRAND}`, description: 'Видео с медленной корейской речью: текст по фразам со временем, перевод по нажатию, подсветка слов из твоего словаря, замедление и повтор фразы.', noindex: true },

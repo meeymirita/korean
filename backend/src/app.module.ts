@@ -4,7 +4,6 @@ import { AdminModule } from './admin/admin.module.js'
 import { AuthModule } from './auth/auth.module.js'
 import { ChatModule } from './chat/chat.module.js'
 import { DbModule } from './db/db.module.js'
-import { DocsSiteModule } from './docs-site/docs-site.module.js'
 import { CspReportController } from './csp-report.controller.js'
 import { ErrorFilter } from './error.filter.js'
 import { EventsModule } from './events/events.module.js'
@@ -48,7 +47,7 @@ import { YaDiskModule } from './yadisk/yadisk.module.js'
 import { WordsExportModule } from './wordsexport/wordsexport.module.js'
 
 @Module({
-  imports: [CacheModule, PicModule, KguModule, VideoModule, ManhwaModule, MusicModule, VoiceModule, TalksModule, YaDiskModule, NotifyModule, JobsModule, DbModule, EventsModule, AuthModule, GuestsModule, NotesModule, TrashModule, NewWordsModule, MaterialsModule, LearningModule, ProgressModule, ImagesModule, PlansModule, ChatModule, SetsModule, TranslationSetsModule, ExamsModule, PublicModule, SiteImgModule, ReminderModule, LessonModule, DigestModule, RuleModule, TopikModule, VlogModule, WordsExportModule, AdminModule, DocsSiteModule, SearchModule, DictModule],
+  imports: [CacheModule, PicModule, KguModule, VideoModule, ManhwaModule, MusicModule, VoiceModule, TalksModule, YaDiskModule, NotifyModule, JobsModule, DbModule, EventsModule, AuthModule, GuestsModule, NotesModule, TrashModule, NewWordsModule, MaterialsModule, LearningModule, ProgressModule, ImagesModule, PlansModule, ChatModule, SetsModule, TranslationSetsModule, ExamsModule, PublicModule, SiteImgModule, ReminderModule, LessonModule, DigestModule, RuleModule, TopikModule, VlogModule, WordsExportModule, AdminModule, SearchModule, DictModule],
   controllers: [HealthController, MetricsController, CspReportController],
   providers: [{ provide: APP_FILTER, useClass: ErrorFilter }, MetricsService, ContainerMetrics],
 })

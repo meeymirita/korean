@@ -1,0 +1,10 @@
+*
+!README.md
+!CLAUDE.md
+!docs
+!docs-site
+!docker/docs
+docs-site/node_modules
+docs-site/content
+docs-site/.vitepress/dist
+docs-site/.vitepress/cache

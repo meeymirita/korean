@@ -89,7 +89,7 @@ docker stop kt-pg kt-redis kt-meili
 
 ## Свои адреса для сервисов (Grafana, Prometheus, Meilisearch)
 
-Сервисы слушают только `127.0.0.1`, наружу их открывает хостовый Caddy. DNS-записи A на сервер: `grafana.korean`, `prometheus.korean`, `search.korean` (зона `meeymirita.ru`). Страница «Сервисы» в кабинете (`/korean/services`) ссылается на все три.
+Сервисы слушают только `127.0.0.1`, наружу их открывает хостовый Caddy. DNS-записи A на сервер: `grafana.korean`, `prometheus.korean`, `search.korean`, `docs.korean` (зона `meeymirita.ru`; `docs` это документация проекта на VitePress, `docs/docs-site.md`). Страница «Сервисы» в кабинете (`/korean/services`) ссылается на все.
 
 1. **Настройки в `.env`** (Grafana нужен её внешний адрес, иначе вход уводит на localhost):
 ```
@@ -122,6 +122,14 @@ search.korean.meeymirita.ru {
 		korean $HASH
 	}
 	reverse_proxy 127.0.0.1:7700
+}
+
+docs.korean.meeymirita.ru {
+	basic_auth {
+		korean $HASH
+	}
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3003
 }
 BLOCKS
 caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy

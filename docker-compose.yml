@@ -212,6 +212,26 @@ services:
       retries: 5
       start_period: 30s
 
+  # Документация проекта (VitePress, docs/docs-site.md): статический сайт; наружу открывает хостовый Caddy под логином и паролем (docs/docker.md)
+  docs:
+    image: ${DOCS_IMAGE:-local/korean-docs:latest}
+    build:
+      context: .
+      dockerfile: docker/docs/Dockerfile
+      args:
+        CADDY_IMAGE: ${CADDY_IMAGE}
+    restart: unless-stopped
+    mem_limit: 64m
+    ports:
+      - "127.0.0.1:${DOCS_PORT:-3003}:80"
+    networks: [app]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   node-exporter:
     image: ${NODE_EXPORTER_IMAGE}
     restart: unless-stopped

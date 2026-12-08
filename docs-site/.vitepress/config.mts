@@ -12,7 +12,7 @@ const GROUPS: [string, string[]][] = [
   ['Игры и тренажёры', ['docs/game', 'docs/games-catalog', 'docs/bot', 'docs/trainers/']],
   ['Возможности', ['docs/chat', 'docs/voice', 'docs/music', 'docs/manhwa', 'docs/mac-app', 'docs/desktop-skill']],
   ['Сервер и выкладка', ['docs/server', 'docs/docker', 'docs/hosting', 'docs/backup', 'docs/disk-and-telegram', 'docs/telegram']],
-  ['Идеи и записки', ['docs/ideas', 'docs/map-notes/']],
+  ['Идеи и записки', ['docs/ideas']],
 ]
 
 const walk = (dir: string, out: string[] = []) => {

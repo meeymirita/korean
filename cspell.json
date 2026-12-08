@@ -29,7 +29,6 @@
     "**/dist/**",
     "frontend/src/data/korean/**",
     "backend/src/translation-sets/pool.data.ts",
-    "backend/src/docs-site/docs.data.ts",
     "frontend/src/assets/**",
     "package-lock.json",
     "docs/map-notes/**"

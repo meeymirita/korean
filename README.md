@@ -90,7 +90,7 @@ docs/       документация по темам
 | [`docs/bot.md`](docs/bot.md) | бот-игрок: проходит все режимы игры и ищет ошибки |
 | [`docs/mac-app.md`](docs/mac-app.md) | личное приложение 우리말 для Mac (Electron вокруг сайта) |
 | [`docs/manhwa.md`](docs/manhwa.md) | манхва: полка, главы, читалка, как добавить манхву и загрузить на Диск, своя обложка |
-| [`docs/docs-site.md`](docs/docs-site.md) | страница «Документация» (`/korean/docs`): все `.md` проекта в HTML, меню, поиск; после правки любого `.md` запускай `npm run sync` |
+| [`docs/docs-site.md`](docs/docs-site.md) | документация сайтом на VitePress (`docs.korean.meeymirita.ru`, у себя `npm run docs`), как попасть и как устроено |
 | [`docs/translate-sets.md`](docs/translate-sets.md) | «Перевод по грамматикам»: пул предложений по грамматике и уровню, наборы, проверка через API |
 | [`docs/music.md`](docs/music.md) | музыкальный плеер: песни на Диске, загрузка файлом и по ссылке, подписанные ссылки |
 | [`docs/chat.md`](docs/chat.md) | помощник-чат |

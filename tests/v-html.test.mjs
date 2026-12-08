@@ -18,7 +18,6 @@ const STATIC = {
   'components/korean/GrammarAsk.vue': { 'm.html': 'ответы помощника: собираются в коде из карточек грамматики через esc/F/blocksHtml, ввода пользователя нет', 'm.form': 'формула карточки, уже прошла через F()' },
   'components/cabinet/TelegramGuide.vue': { preview: 'текст экранируется, обратно разрешены только теги b, i, u, s, code и ссылки http(s)' },
   'components/korean/VlogMap.vue': { ICON_DEFS: 'значки мест из data/korean/vlog-map-art.ts, строка собрана из кода сайта' },
-  'views/korean/DocsView.vue': { 'doc.html': 'HTML документации собирает scripts/build-docs-site.mjs из .md проекта (сырой HTML в тексте экранируется), сервер отдаёт его только владельцу' },
   'views/korean/RichView.vue': { html: 'готовые страницы справочника из data/korean/pages.ts' },
 }
 
