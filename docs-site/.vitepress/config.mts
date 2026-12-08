@@ -7,12 +7,11 @@ const CONTENT = fileURLToPath(new URL('../content', import.meta.url))
 
 // Порядок и группы меню
 const GROUPS: [string, string[]][] = [
-  ['О проекте', ['README', 'CLAUDE', 'docs/architecture', 'docs/home-and-theme', 'docs/ui', 'docs/docs-site']],
+  ['О проекте', ['README', 'docs/architecture', 'docs/home-and-theme', 'docs/ui', 'docs/docs-site']],
   ['Учёба и данные', ['docs/progress', 'docs/data', 'docs/translate-sets', 'docs/dict']],
   ['Игры и тренажёры', ['docs/game', 'docs/games-catalog', 'docs/bot', 'docs/trainers/']],
-  ['Возможности', ['docs/chat', 'docs/voice', 'docs/music', 'docs/manhwa', 'docs/mac-app', 'docs/desktop-skill']],
+  ['Возможности', ['docs/chat', 'docs/voice', 'docs/music', 'docs/manhwa', 'docs/mac-app']],
   ['Сервер и выкладка', ['docs/server', 'docs/docker', 'docs/hosting', 'docs/backup', 'docs/disk-and-telegram', 'docs/telegram']],
-  ['Идеи и записки', ['docs/ideas']],
 ]
 
 const walk = (dir: string, out: string[] = []) => {

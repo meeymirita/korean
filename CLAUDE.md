@@ -162,7 +162,7 @@
 | `docs/desktop-skill.md` | **навык десктопного Claude** для отправки материалов во «Входящие» через API (копия на случай потери; источник истины по сценариям `workflow` в `/api/public/rules`) |
 | `docs/manhwa.md` | **манхва** `/korean/manhwa`: полка, главы, читалка, как добавить манхву (импорт, загрузка на Диск, сверка), своя обложка |
 | `docs/music.md` | **музыкальный плеер**: кнопка на всех страницах, песни на Диске, загрузка файлом и по ссылке (yt-dlp), подписанные ссылки, лимиты Caddy |
-| `docs/docs-site.md` | **документация сайтом (VitePress)**: `docs-site/`, образ `docs`, адрес `https://docs.korean.meeymirita.ru` (логин и пароль Caddy), ссылка на странице «Сервисы», запуск у себя `npm run docs`; новый файл в `docs/` допиши в `GROUPS` (`docs-site/.vitepress/config.mts`) |
+| `docs/docs-site.md` | **документация сайтом (VitePress)**: `docs-site/`, образ `docs`, адрес `https://docs.korean.meeymirita.ru` (логин и пароль Caddy), ссылка на странице «Сервисы», запуск у себя `npm run docs`; новый файл в `docs/` допиши в `GROUPS` (`docs-site/.vitepress/config.mts`); файлы для Claude (`CLAUDE.md`, `docs/desktop-skill.md`, `docs/ideas.md`) на сайт не выводятся, список `EXCLUDE` в `docs-site/exclude.mjs` |
 | `docs/translate-sets.md` | **«Перевод по грамматикам»** `/korean/translate-sets`: пул предложений по грамматике и уровню, наборы, проверка через API, тестовые предложения |
 | `docs/chat.md` | помощник-чат (OpenRouter) |
 | `docs/voice.md` | **голосовой собеседник** (OpenAI Realtime): кнопка и окно как у музыки, лимит минут, расшифровки, что сделано и что осталось |

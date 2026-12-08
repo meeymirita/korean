@@ -7,7 +7,7 @@ WORKDIR /app/docs-site
 COPY docs-site/package*.json ./
 RUN npm ci
 COPY docs-site ./
-COPY README.md CLAUDE.md /app/
+COPY README.md /app/
 COPY docs /app/docs
 RUN npm run build
 

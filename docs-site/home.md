@@ -8,9 +8,6 @@ hero:
     - theme: brand
       text: О проекте
       link: /README
-    - theme: alt
-      text: Контекст для Claude
-      link: /CLAUDE
 features:
   - icon: 🌸
     title: Учёба и данные
