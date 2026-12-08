@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-06",
- "commits": 1355,
+ "generated": "2026-12-08",
+ "commits": 1356,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 131524,
+ "lines": 131531,
  "days": [
   {
    "d": "2026-10-21",
@@ -277,6 +277,13 @@ export const GROWTH: Growth = {
    "cum": 1355,
    "add": 9850,
    "del": 1469
+  },
+  {
+   "d": "2026-12-08",
+   "n": 1,
+   "cum": 1356,
+   "add": 100,
+   "del": 28
   }
  ],
  "marks": [
@@ -726,7 +733,7 @@ export const GROWTH: Growth = {
    "title": "Урок 8-1: две карточки грамматики и пять слов",
    "summary": "Карточки «같이 + -아요/어요» («давай вместе») и «-(으)ㄹ까요?» («давай?», «может, …?») больше не заглушки: правило, формула, примеры, таблицы образования, частые ошибки и сравнения. Из «Входящих» внесены слова урока.",
    "items": 3,
-   "cum": 1355
+   "cum": 1356
   }
  ]
 }
