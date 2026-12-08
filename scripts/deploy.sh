@@ -61,10 +61,20 @@ notify() {
 fail() { echo "ОШИБКА: $*" >&2; notify "우리말: деплой не удался: $*"; exit 1; }
 
 # адрес отвечает? (ждём до HEALTH_TRIES секунд)
+# метка владельца для проверочных запросов, чтобы защита словаря не подсовывала им чужие слова: подписанная, если в .env задан OWN_MARK_SECRET, иначе прежняя «1»
+own_cookie() {
+  local secret exp sig
+  secret=$(grep -s '^OWN_MARK_SECRET=' .env | head -1 | cut -d= -f2-)
+  if [ -z "$secret" ]; then echo 1; return; fi
+  exp=$(( $(date +%s) + 3600 ))
+  sig=$(printf 'own.%s' "$exp" | openssl dgst -sha256 -hmac "$secret" -hex | awk '{print $NF}')
+  echo "$exp.$sig"
+}
+
 wait_for() { # url [шаблон ответа]
   local i
   for i in $(seq 1 "$HEALTH_TRIES"); do
-    if curl -fsS -m 3 -H 'Cookie: own=1' "$1" 2>/dev/null | grep -q "${2:-.}"; then return 0; fi
+    if curl -fsS -m 3 -H "Cookie: own=$(own_cookie)" "$1" 2>/dev/null | grep -q "${2:-.}"; then return 0; fi
     sleep 1
   done
   return 1

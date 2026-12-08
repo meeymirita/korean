@@ -1,7 +1,8 @@
-import { Controller, HttpCode, Post } from '@nestjs/common'
+import { Controller, Get, HttpCode, Post } from '@nestjs/common'
 import { Db } from '../db/db.service.js'
 import { Events } from '../events/events.service.js'
-import { AllowPending, CurrentWho, Who } from './auth.js'
+import { AllowPending, CurrentWho, Owner, Who } from './auth.js'
+import { ownMark } from './own-mark.js'
 import { TwoFaService } from './twofa.service.js'
 
 /** POST /api/session: сайт вызывает его один раз при входе по токену, чтобы вход попал в журнал событий. */
@@ -32,5 +33,12 @@ export class SessionController {
       await this.events.log('guest_login', guest?.label || who.id)
     }
     return { role: who.role }
+  }
+
+  /** GET /api/session/own-mark: метка владельца для cookie `own` (подписанная, если задан `OWN_MARK_SECRET`; `own-mark.ts`). */
+  @Owner()
+  @Get('own-mark')
+  mark() {
+    return { mark: ownMark(process.env.OWN_MARK_SECRET) }
   }
 }

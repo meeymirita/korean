@@ -12,7 +12,7 @@ export type EnvKind = 'string' | 'secret' | 'flag' | 'int' | 'num' | 'port' | 'u
 export const ENV_VARS: Record<string, EnvKind> = {
   // сервер
   PORT: 'port', HOST: 'string', DATA_DIR: 'path', PROGRESS_TOKEN: 'secret', TRUST_PROXY: 'string',
-  NODE_ENV: 'string', VITEST: 'string', TZ: 'string', OWNER_SESSION_HOURS: 'num', DISABLE_2FA: 'flag', SITE_URL: 'url',
+  NODE_ENV: 'string', VITEST: 'string', TZ: 'string', OWNER_SESSION_HOURS: 'num', OWN_MARK_SECRET: 'secret', DISABLE_2FA: 'flag', SITE_URL: 'url',
   RATE_LIMIT_PER_MIN: 'int', RATE_HEAVY_PER_MIN: 'int', RATE_DICT_PER_MIN: 'int', RATE_INTERNAL_FACTOR: 'int', RATE_BULK_PER_HOUR: 'int', RATE_BAD_LIMIT: 'int', RATE_LOCK_MIN: 'int',
   // база и поиск
   DATABASE_URL: 'url', REDIS_URL: 'url', CACHE_REDIS_URL: 'url', MEILISEARCH_URL: 'url', MEILISEARCH_MASTER_KEY: 'secret', DICT_FILE: 'path',

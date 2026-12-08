@@ -4,6 +4,7 @@
 import { defineEventHandler, getRequestHeader, getRequestIP, getRequestURL, parseCookies, setResponseHeader, setResponseStatus, type H3Event } from 'h3'
 import { promises as dns } from 'node:dns'
 import { useRuntimeConfig } from '#imports'
+import { isOwnMark } from '../utils/ownMark'
 import { BulkLimit, CLAIMED_BOT, ScrapeGuard, TRAP_PATH, botHost, decoyPath } from '../../lib/scrapeGuard'
 
 const guard = new ScrapeGuard()
@@ -83,7 +84,7 @@ export default defineEventHandler(async (event: H3Event) => {
   const ip = getRequestIP(event, { xForwardedFor: true }) ?? 'unknown'
   // весь словарь одним файлом: открыт по решению владельца (сверка слов приложением Claude), но повторные выгрузки с одного адреса ограничены
   if (pathname === '/words.json') {
-    if (parseCookies(event).own === '1' || bulk.check(ip)) return
+    if (isOwnMark(parseCookies(event).own) || bulk.check(ip)) return
     report(event, 'bulk', ip, pathname)
     return refusal(event)
   }
@@ -91,8 +92,8 @@ export default defineEventHandler(async (event: H3Event) => {
 
   const ua = getRequestHeader(event, 'user-agent')
   const cookies = parseCookies(event)
-  // владелец (метка own=1 после входа по токену) и подлинные поисковые роботы не ограничиваются
-  let human = cookies.own === '1'
+  // владелец (метка own после входа по токену, подписанная при заданном `OWN_MARK_SECRET`) и подлинные поисковые роботы не ограничиваются
+  let human = isOwnMark(cookies.own)
   if (!human && ua && CLAIMED_BOT.test(ua)) human = await isRealBot(ip)
 
   if (pathname === TRAP_PATH && !human) guard.trap(ip)

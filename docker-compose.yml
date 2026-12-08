@@ -80,6 +80,7 @@ services:
       STUDY_WEEKDAY: ${STUDY_WEEKDAY:-}
       STUDY_TIME: ${STUDY_TIME:-}
       OWNER_SESSION_HOURS: ${OWNER_SESSION_HOURS:-168}
+      OWN_MARK_SECRET: ${OWN_MARK_SECRET:-}
       REMINDER_MAIL_TO: ${REMINDER_MAIL_TO:-}
       BACKUP_MAIL_TO: ${BACKUP_MAIL_TO:-}
       BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-}
@@ -117,6 +118,8 @@ services:
     environment:
       # 1: Content-Security-Policy блокирует нарушения; пусто: только отчёт в журнал событий (frontend/src/nitro/plugins/csp.ts)
       CSP_ENFORCE: ${CSP_ENFORCE:-}
+      # секрет подписи метки владельца (cookie `own`): тот же, что у backend; пусто: метка не подписана (backend/src/auth/own-mark.ts)
+      OWN_MARK_SECRET: ${OWN_MARK_SECRET:-}
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
     networks: [app]
