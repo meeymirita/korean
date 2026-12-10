@@ -88,46 +88,13 @@ describe('фото карточек грамматики: список с Дис
   })
 })
 
-describe('окно карточки: кнопки фото', () => {
-  it('владелец видит «Заменить» и «Удалить» у фото, выбранный файл уходит на сервер', async () => {
+describe('окно карточки: без фото', () => {
+  it('в окне только текст: ни фото, ни кнопок управления им, ни выбора файла', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ keys: ['own-pyeong'] })))
     useGrammarModal().open('pyeong', true)
     const w = await mountSuspended(GrammarModal)
     await flushPromises()
-    expect(w.findAll('.gpht button').map(b => b.text())).toEqual(['Заменить', 'Удалить'])
-    expect(w.findAll('.phm button').map(b => b.text())).toEqual(['Заменить', 'Удалить'])
-
-    const input = w.find('input[type=file]')
-    await w.find('.gpht button').trigger('click')
-    Object.defineProperty(input.element, 'files', { value: [new File(['x'], 'a.png', { type: 'image/png' })], configurable: true })
-    await input.trigger('change')
-    await flushPromises()
-    const post = calls().find(c => c[1]?.method === 'POST')
-    expect(post?.[0]).toBe('/api/pic/grammar/own-pyeong/file')
+    for (const sel of ['.gphw', '.gpht', '.gpha', '.phw', 'input[type=file]']) expect(w.find(sel).exists(), sel).toBe(false)
     w.unmount()
-  })
-
-  it('у карточки без фото владелец видит «Загрузить фото», гость не видит ничего', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => json({ keys: [] })))
-    useGrammarModal().open('pyeong', true)
-    const w = await mountSuspended(GrammarModal)
-    await w.find('.gpht .del').trigger('click') // окно подтверждения остаётся без ответа: фото на месте
-    await flushPromises()
-    expect(calls().some(c => c[1]?.method === 'DELETE')).toBe(false)
-    w.unmount()
-
-    useGrammarModal().open('iyo', false)
-    const lesson = await mountSuspended(GrammarModal)
-    expect(lesson.find('.gpht').exists()).toBe(false)
-    expect(lesson.find('.gpha').exists()).toBe(false)
-    lesson.unmount()
-
-    who.owner = false
-    useGrammarModal().open('pyeong', true)
-    const guest = await mountSuspended(GrammarModal)
-    expect(guest.find('.gpht').exists()).toBe(false)
-    expect(guest.find('.phm').exists()).toBe(false)
-    expect(guest.find('input[type=file]').exists()).toBe(true)
-    guest.unmount()
   })
 })

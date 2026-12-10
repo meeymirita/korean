@@ -21,12 +21,12 @@ beforeEach(() => {
 })
 
 describe('страница грамматики: виды', () => {
-  it('по умолчанию плитки, а селект стоит рядом с галочкой «пройдено» и знает четыре вида', async () => {
+  it('по умолчанию плитки, а селект стоит рядом с галочкой «пройдено» и знает пять видов', async () => {
     const w = await mountSuspended(GrammarView)
     await flushPromises()
     const sel = w.find('select.gview')
     expect(sel.exists()).toBe(true)
-    expect(sel.findAll('option').map(o => o.text())).toEqual(['Карточки', 'Книжная полка', 'Колонки, как в Finder', '«Что хочешь сказать?»'])
+    expect(sel.findAll('option').map(o => o.text())).toEqual(['Карточки', 'Списком, по строкам', 'Книжная полка', 'Колонки, как в Finder', '«Что хочешь сказать?»'])
     expect((sel.element as HTMLSelectElement).value).toBe('cards')
     expect(w.find('.gshelf').exists()).toBe(false)
     expect(w.find('.gg').attributes('style') ?? '').not.toContain('display: none')
