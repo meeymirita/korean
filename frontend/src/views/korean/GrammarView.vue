@@ -21,6 +21,7 @@ import { usePersisted } from '@/composables/usePersisted'
 /** Вид страницы: карточки (как было), книжная полка, колонки как в Finder, диалог «Что хочешь сказать?». В адресе `?view=`, плитки остаются в разметке для поисковиков. */
 const VIEWS = [
   { id: 'cards', label: 'Карточки' },
+  { id: 'list', label: 'Списком, по строкам' },
   { id: 'shelf', label: 'Книжная полка' },
   { id: 'columns', label: 'Колонки, как в Finder' },
   { id: 'ask', label: '«Что хочешь сказать?»' },
@@ -32,7 +33,7 @@ const progress = useProgressStore()
 const isOk = (g: { id: string; st: string }) => g.st === 'ok'
 /** Вкладка 0: свои карточки (без номера урока: с Лерой и сам, книга 1A); 3: то же по книге 1B; 4: по книге 2A; 1 и 2: карточки уроков видеокурса */
 const PARTS = [
-  { id: 0, label: 'Мои карточки', sub: 'С Лерой и свои · 1A' },
+  { id: 0, label: '1A + Мои карточки', sub: 'С Лерой и свои' },
   { id: 3, label: '1B', sub: 'Книга 1B · 9–16' },
   { id: 4, label: '2A', sub: 'Книга 2A' },
   { id: 1, label: 'Часть 1', sub: 'Видеокурс · уроки 1–30' },
@@ -140,6 +141,16 @@ onMounted(() => {
     </div>
     <p v-if="!shown.length" class="gempty">Ничего не найдено.</p>
     <GrammarShelf v-if="view === 'shelf'" :cards="shown" :no-book-label="cur === 0 ? 'Мои карточки · Книга 1A' : 'Карточки уроков'" @open="id => open(id, cur === 0 || cur === 3 || cur === 4)" />
+    <ol v-else-if="view === 'list'" class="glist">
+      <li v-for="(g, i) in shown" :key="g.id">
+        <button type="button" class="glr" @click="open(g.id, cur === 0 || cur === 3 || cur === 4)">
+          <span class="gn">{{ i + 1 }}</span>
+          <span class="gk" v-html="F(g.ko)"></span>
+          <span class="gt">{{ g.ru }}</span>
+          <span class="pill" :class="isOk(g) ? 's' : 'n'">{{ isOk(g) ? 'пройдено' : g.ahead ? 'впереди' : 'ещё рано' }}</span>
+        </button>
+      </li>
+    </ol>
     <GrammarColumns v-else-if="view === 'columns'" :cards="shown" @open="id => open(id, cur === 0 || cur === 3 || cur === 4)" />
     <GrammarAsk v-else-if="view === 'ask'" :cards="shown" @open="id => open(id, cur === 0 || cur === 3 || cur === 4)" />
     <div v-show="view === 'cards'" class="gg">
@@ -172,6 +183,12 @@ onMounted(() => {
 .gpart { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .gpart small { color: var(--muted); font-size: 12.5px; }
 .gpart.on { border-color: var(--gold); background: var(--gold-soft); }
+.glist { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.glr { width: 100%; display: flex; align-items: center; gap: 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.glr:hover { border-color: var(--gold); background: var(--gold-soft); }
+.glr .gn { flex: none; min-width: 2ch; color: var(--muted); font-size: 13px; text-align: right; }
+.glr .gk { flex: none; font-weight: 700; }
+.glr .gt { flex: 1; min-width: 0; color: var(--muted); font-size: 14px; }
 .gempty { color: var(--muted); margin: 20px 0 0; }
 .pill.ph { cursor: pointer; color: #fff; background: var(--pink, #d64da9); border-color: transparent; }
 .pill.ph:hover { opacity: .85; }
