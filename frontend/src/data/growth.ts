@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-08",
- "commits": 1399,
+ "generated": "2026-12-10",
+ "commits": 1402,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 131225,
+ "lines": 131232,
  "days": [
   {
    "d": "2026-10-21",
@@ -291,6 +291,13 @@ export const GROWTH: Growth = {
    "cum": 1399,
    "add": 1260,
    "del": 1579
+  },
+  {
+   "d": "2026-12-10",
+   "n": 3,
+   "cum": 1402,
+   "add": 52,
+   "del": 161
   }
  ],
  "marks": [
@@ -754,7 +761,7 @@ export const GROWTH: Growth = {
    "title": "Грамматика: новый вид «списком» и окно карточки без фото",
    "summary": "На странице грамматики появился вид «Списком, по строкам» с нумерацией, вкладка «Мои карточки» стала «1A + Мои карточки», а окно карточки показывает только текст.",
    "items": 2,
-   "cum": 1399
+   "cum": 1402
   }
  ]
 }
