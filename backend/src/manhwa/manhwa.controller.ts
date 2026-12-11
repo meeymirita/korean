@@ -77,9 +77,9 @@ export class ManhwaController {
     })
   }
 
-  /** index.json манхвы: 5 минут в общем кэше (после загрузки обложки обновляется сразу). */
+  /** index.json манхвы: свежим считается 10 минут, дольше (до недели) отдаётся сразу, пока обновляется в фоне; после загрузки обложки обновляется сразу. */
   private readIndex(slug: string): Promise<Index> {
-    return this.cacheSvc.wrap(`manhwa:index:${slug}`, 300, async () => {
+    return this.cacheSvc.wrapStale(`manhwa:index:${slug}`, 600, 7 * DAY / 1000, async () => {
       if (this.disk.configured()) {
         const res = await fetch(await this.disk.link(`${DISK_DIRS.manhwa}/${slug}/index.json`), { signal: AbortSignal.timeout(15_000) })
         if (!res.ok) throw new Error(`index ${res.status}`)
@@ -89,9 +89,9 @@ export class ManhwaController {
     })
   }
 
-  /** Список манхв (папки в korean_manhwa): минута в кэше, новая манхва появляется на полке не позже чем через минуту. */
+  /** Список манхв (папки в korean_manhwa): свежим считается 2 минуты, дольше отдаётся сразу и обновляется в фоне; новая манхва появляется на полке при ближайшем заходе после этого. */
   private slugs(): Promise<string[]> {
-    return this.cacheSvc.wrap('manhwa:slugs', 60, async () => {
+    return this.cacheSvc.wrapStale('manhwa:slugs', 120, 7 * DAY / 1000, async () => {
       const names = this.disk.configured()
         ? (await this.disk.list(DISK_DIRS.manhwa)).filter(i => i.type === 'dir').map(i => i.name)
         : existsSync(MANHWA_DIR)
@@ -208,7 +208,7 @@ export class ManhwaController {
       writeFileSync(path.join(dir, 'index.json'), json)
       if (old && OWN_COVER.test(old)) rmSync(path.join(dir, old), { force: true })
     }
-    await this.cacheSvc.set(`manhwa:index:${slug}`, next, 300)
+    await this.cacheSvc.set(`manhwa:index:${slug}`, { v: next, at: Date.now() }, 7 * DAY / 1000)
     return { cover: this.signRoot(slug, name) }
   }
 

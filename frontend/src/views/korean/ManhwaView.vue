@@ -330,17 +330,42 @@ function closeBook() {
   void router.push({ query: {} })
 }
 
+/**
+ * Полка и главы запоминаются в браузере на 6 часов: при повторном заходе страница рисуется сразу, а свежие данные подтягиваются в фоне и заменяют показанное.
+ * Ссылки на страницы подписаны сервером минимум на сутки вперёд, поэтому 6 часов безопасно.
+ */
+const CACHE_HOURS = 6
+function readCache<T>(name: string): T | null {
+  try {
+    const c = JSON.parse(localStorage.getItem(`manhwa_cache_${name}`) ?? 'null') as { at: number; data: T } | null
+    return c && Date.now() - c.at < CACHE_HOURS * 3600_000 ? c.data : null
+  } catch {
+    return null
+  }
+}
+function writeCache(name: string, data: unknown) {
+  try {
+    const raw = JSON.stringify({ at: Date.now(), data })
+    if (raw.length < 2_000_000) localStorage.setItem(`manhwa_cache_${name}`, raw) // слишком большой список не кладём: хранилище браузера невелико
+  } catch {
+    /* хранилище полно или недоступно: просто без запоминания */
+  }
+}
+
 /** главы открытой манхвы со ссылками на страницы */
 async function loadBook(s: string) {
   chapters.value = []
   if (!s) return
-  chaptersLoading.value = true
+  const cached = readCache<Chapter[]>(`book_${s}`)
+  if (cached?.length) chapters.value = cached
+  chaptersLoading.value = !cached?.length
   try {
     const res = await fetchT(`/api/manhwa/${encodeURIComponent(s)}`, { headers: headers() }, 30_000)
     if (!res.ok) throw new Error(String(res.status))
     const data = (await res.json()) as { chapters: Chapter[] }
+    writeCache(`book_${s}`, data.chapters)
     if (s === slug.value) {
-      chapters.value = data.chapters
+      if (!cached || JSON.stringify(cached) !== JSON.stringify(data.chapters)) chapters.value = data.chapters
       // список глав открыт: запоминаем, сколько глав видели (метка «новые главы» на полке)
       const st = store.value[s]
       if (st && st.seen !== data.chapters.length) {
@@ -352,7 +377,7 @@ async function loadBook(s: string) {
       }
     }
   } catch {
-    if (s === slug.value) failed.value = true
+    if (s === slug.value && !cached?.length) failed.value = true
   } finally {
     chaptersLoading.value = false
   }
@@ -531,19 +556,31 @@ onMounted(async () => {
   } catch {
     /* повреждённая запись */
   }
-  try {
-    const res = await fetchT('/api/manhwa', { headers: headers() }, 30_000)
-    if (!res.ok) throw new Error(String(res.status))
-    books.value = ((await res.json()) as { books: Book[] }).books
-    if (!books.value.length) failed.value = true
-  } catch {
-    failed.value = true
+  const cachedShelf = readCache<Book[]>('shelf')
+  if (cachedShelf?.length) {
+    books.value = cachedShelf
+    loaded.value = true // полка из запомненного: показываем сразу, свежую подтянем ниже
   }
-  loaded.value = true
+  const shelf = (async () => {
+    try {
+      const res = await fetchT('/api/manhwa', { headers: headers() }, 30_000)
+      if (!res.ok) throw new Error(String(res.status))
+      const fresh = ((await res.json()) as { books: Book[] }).books
+      writeCache('shelf', fresh)
+      if (JSON.stringify(fresh) !== JSON.stringify(books.value)) books.value = fresh
+      if (!books.value.length) failed.value = true
+    } catch {
+      if (!books.value.length) failed.value = true
+    }
+    loaded.value = true
+  })()
   window.addEventListener('visibilitychange', onVisible)
   if (slug.value) {
-    await loadBook(slug.value)
+    // главы грузятся рядом с полкой, а не после неё
+    await Promise.all([shelf, loadBook(slug.value)])
     if (chapter.value) await enter()
+  } else {
+    await shelf
   }
   await syncFromServer()
   await syncPrefs()

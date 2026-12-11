@@ -110,6 +110,33 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
     return job
   }
 
+  /**
+   * Как `wrap`, но с «устаревшим» ответом: пока данным меньше `freshSec` секунд, отдаём их; старше (но не старше `staleSec`) отдаём сразу же,
+   * а обновляем в фоне, поэтому посетитель не ждёт медленный источник (Яндекс.Диск). Нет ничего в кэше: вычисляем и ждём, как в `wrap`.
+   * Не удался фоновый пересчёт: остаются прежние данные до `staleSec`. Ключ для `set`/`get` напрямую не годится: внутри лежит `{ v, at }`.
+   */
+  async wrapStale<T>(key: string, freshSec: number, staleSec: number, fn: () => Promise<T>): Promise<T> {
+    const hit = await this.get<{ v: T; at: number }>(key)
+    const refresh = () => {
+      const pending = this.inflight.get(key) as Promise<T> | undefined
+      if (pending) return pending
+      const job = (async () => {
+        try {
+          const v = await fn()
+          await this.set(key, { v, at: Date.now() }, staleSec)
+          return v
+        } finally {
+          this.inflight.delete(key)
+        }
+      })()
+      this.inflight.set(key, job)
+      return job
+    }
+    if (hit === undefined) return refresh()
+    if (Date.now() - hit.at >= freshSec * 1000) void refresh().catch(() => undefined)
+    return hit.v
+  }
+
   /** Номер версии группы ключей: меняется, и старые ключи группы перестают находиться (сами истекут по времени). */
   async version(ns: string): Promise<number> {
     return (await this.get<number>(`ver:${ns}`)) ?? 1

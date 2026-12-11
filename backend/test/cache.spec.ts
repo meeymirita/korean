@@ -24,6 +24,27 @@ const withRedis = (r: ReturnType<typeof fakeRedis>) => {
 describe('кэш данных', () => {
   afterEach(() => vi.useRealTimers())
 
+  it('wrapStale: свежее отдаёт как есть, старое отдаёт сразу и обновляет в фоне, при сбое оставляет прежнее', async () => {
+    vi.useFakeTimers()
+    const c = new CacheService()
+    let n = 0
+    const fn = vi.fn(async () => ++n)
+    expect(await c.wrapStale('k', 60, 3600, fn)).toBe(1)
+    expect(await c.wrapStale('k', 60, 3600, fn)).toBe(1)
+    expect(fn).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(120_000)
+    expect(await c.wrapStale('k', 60, 3600, fn)).toBe(1) // старое, но сразу
+    await vi.advanceTimersByTimeAsync(0)
+    expect(await c.wrapStale('k', 60, 3600, fn)).toBe(2) // фон успел обновить
+    vi.advanceTimersByTime(120_000)
+    const bad = vi.fn(async () => { throw new Error('Диск не отвечает') })
+    expect(await c.wrapStale('k', 60, 3600, bad)).toBe(2)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(await c.wrapStale('k', 60, 3600, bad)).toBe(2) // прежние данные остались
+    vi.advanceTimersByTime(3600_000 * 2)
+    expect(await c.wrapStale('k', 60, 3600, fn)).toBe(3) // старше срока: считаем заново и ждём
+  })
+
   it('запоминает результат, а время жизни его ограничивает', async () => {
     vi.useFakeTimers()
     const c = new CacheService()
