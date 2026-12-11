@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import ImageViewer from '@/components/cabinet/ImageViewer.vue'
 import { dragSort } from '@/lib/dragdrop'
 import { errText } from '@/lib/http'
 import GrammarTagPicker from '@/components/cabinet/GrammarTagPicker.vue'
@@ -8,8 +9,8 @@ import TagInput from '@/components/cabinet/TagInput.vue'
 import TrashPanel from '@/components/cabinet/TrashPanel.vue'
 import { useAllTags } from '@/composables/useAllTags'
 import { useToastStore } from '@/stores/toast'
-import { askConfirm, askTokenDo } from '@/composables/useConfirm'
-import { ALLOWED, MAX_CAPTION, MAX_DESCRIPTION, formatSize, useImagesStore, type ImageItem } from '@/stores/images'
+import { askTokenDo } from '@/composables/useConfirm'
+import { ALLOWED, formatSize, useImagesStore, type ImageItem } from '@/stores/images'
 import { useProgressStore } from '@/stores/progress'
 import { searchPrivateRemote } from '@/data/korean/search'
 
@@ -18,9 +19,8 @@ const progress = useProgressStore()
 const toast = useToastStore()
 const allTags = useAllTags(true)
 const uploadTags = ref<string[]>([])
-/** раскрыт выбор пройденной грамматики: для новых картинок и для открытой */
+/** раскрыт выбор пройденной грамматики для новых картинок */
 const gramNew = ref(false)
-const gramEdit = ref(false)
 const tagFilter = ref('')
 const imageTags = computed(() => [...store.tagCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru')).map(([t]) => t))
 const errors = ref<string[]>([])
@@ -152,58 +152,10 @@ watch([sortKey, grid], () => void nextTick(setupSort), { flush: 'post' })
 
 const when = (t: number) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-/* ---------- просмотр ---------- */
+/* ---------- просмотр: окно `ImageViewer.vue` листает по показанным картинкам ---------- */
 const openId = ref<string | null>(null)
-const current = computed(() => store.items.find(i => i.id === openId.value) ?? null)
-const full = ref('')
-const caption = ref('')
-const description = ref('')
-const saved = ref(false)
-const tags = ref<string[]>([])
-
-async function show(id: string | null) {
-  openId.value = id
-  full.value = ''
-  saved.value = false
-  gramEdit.value = false
-  const it = store.items.find(i => i.id === id)
-  caption.value = it?.caption ?? ''
-  description.value = it?.description ?? ''
-  tags.value = [...(it?.tags ?? [])]
-  if (!it) return
-  try {
-    const url = await store.blobUrl(it.id, 'file')
-    if (openId.value === it.id) full.value = url
-  } catch {
-    errors.value = ['Не получилось открыть картинку.']
-  }
-}
-function step(d: number) {
-  const i = filtered.value.findIndex(x => x.id === openId.value)
-  const next = filtered.value[i + d]
-  if (next) void show(next.id)
-}
-async function saveInfo() {
-  if (!current.value) return
-  try {
-    await store.update(current.value.id, { caption: caption.value, description: description.value, tags: tags.value })
-    saved.value = true
-    toast.ok('Сохранено')
-  } catch (e) {
-    errors.value = [errText(e)]
-  }
-}
-async function remove(it: ImageItem) {
-  const yes = await askConfirm({ title: `Убрать картинку «${it.caption || it.name}» в корзину?`, text: 'Она будет лежать в корзине 30 дней, её можно вернуть. Файл на Диске не удаляется.', ok: 'В корзину', danger: true })
-  if (!yes) return
-  try {
-    await store.remove(it.id)
-    toast.ok('Картинка в корзине')
-    if (openId.value === it.id) openId.value = null
-    if (showTrash.value) void openTrash()
-  } catch (e) {
-    errors.value = [errText(e)]
-  }
+function onRemoved() {
+  if (showTrash.value) void openTrash()
 }
 
 /* ---------- корзина ---------- */
@@ -245,14 +197,6 @@ async function purge(id: string) {
     toast.ok('Картинка удалена навсегда')
   }
 }
-function onKey(e: KeyboardEvent) {
-  if (!openId.value) return
-  if (e.key === 'Escape') openId.value = null
-  else if (e.key === 'ArrowLeft') step(-1)
-  else if (e.key === 'ArrowRight') step(1)
-}
-onMounted(() => document.addEventListener('keydown', onKey))
-onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 </script>
 
 <template>
@@ -306,46 +250,24 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     <ul ref="grid" class="im-grid">
       <li v-for="it in filtered" :key="it.id" class="im-slot">
         <div class="im-card" :class="{ sort: movable }" :data-id="it.id">
-          <button class="im-thumb" :aria-label="`Открыть ${it.caption || it.name}`" @click="show(it.id)">
+          <button class="im-thumb" :aria-label="`Открыть ${it.caption || it.name}`" @click="openId = it.id">
             <img v-if="thumbs[it.id]" :src="thumbs[it.id]" :alt="it.caption || it.name" loading="lazy" draggable="false" />
             <span v-else class="im-wait">…</span>
+            <!-- описание и теги видны только при наведении и только если заполнены: все карточки одного размера -->
+            <span v-if="it.description || it.tags.length" class="im-hover">
+              <span v-if="it.description" class="im-hd">{{ it.description }}</span>
+              <span v-if="it.tags.length" class="im-ht"><i v-for="t in it.tags" :key="t">#{{ t }}</i></span>
+            </span>
           </button>
           <button v-if="movable" type="button" class="im-grip" aria-label="Перетащить картинку" title="Потяни, чтобы поменять порядок">⠿</button>
           <div class="im-meta">
             <b>{{ it.caption || it.name }}</b>
-            <small v-if="it.description" class="im-desc">{{ it.description }}</small>
-            <small v-if="it.tags.length" class="im-tags">{{ it.tags.map(t => '#' + t).join(' ') }}</small>
-            <small>{{ when(it.created) }} · {{ formatSize(it.size) }}</small>
+            <small>{{ when(it.created) }}</small>
           </div>
         </div>
       </li>
     </ul>
 
-    <div v-if="current" class="im-view" @click.self="openId = null">
-      <div class="im-box" role="dialog" aria-modal="true" :aria-label="current.caption || current.name">
-        <button class="im-x" aria-label="Закрыть" @click="openId = null">✕</button>
-        <button class="im-nav prev" aria-label="Предыдущая" :disabled="filtered[0]?.id === current.id" @click="step(-1)">←</button>
-        <button class="im-nav next" aria-label="Следующая" :disabled="filtered.at(-1)?.id === current.id" @click="step(1)">→</button>
-        <div class="im-stage">
-          <img v-if="full" :src="full" :alt="current.caption || current.name" />
-          <span v-else class="im-wait">Загружаю…</span>
-        </div>
-        <form class="im-info" @submit.prevent="saveInfo">
-          <input v-model="caption" :maxlength="MAX_CAPTION" :class="{ at: caption.length >= MAX_CAPTION }" placeholder="Название" aria-label="Название" @input="saved = false" />
-          <small class="cb-count" :class="{ at: caption.length >= MAX_CAPTION }">{{ caption.length }} / {{ MAX_CAPTION }}</small>
-          <textarea v-model="description" :maxlength="MAX_DESCRIPTION" :class="{ at: description.length >= MAX_DESCRIPTION }" rows="2" placeholder="Описание" aria-label="Описание" @input="saved = false"></textarea>
-          <small class="cb-count" :class="{ at: description.length >= MAX_DESCRIPTION }">{{ description.length }} / {{ MAX_DESCRIPTION }}</small>
-          <TagInput v-model="tags" :suggestions="allTags" @update:model-value="saved = false" />
-          <div class="im-gram">
-            <button type="button" class="im-gbtn" :class="{ on: gramEdit }" :aria-expanded="gramEdit" @click="gramEdit = !gramEdit">{{ gramEdit ? 'Скрыть грамматику' : 'Выбрать грамматику' }}</button>
-            <GrammarTagPicker v-if="gramEdit" v-model="tags" @update:model-value="saved = false" />
-          </div>
-          <button type="submit">{{ saved ? '✓ Сохранено' : 'Сохранить' }}</button>
-          <a v-if="full" :href="full" :download="current.name" class="im-dl">Скачать</a>
-          <button type="button" class="plain danger" @click="remove(current)">Удалить</button>
-        </form>
-        <small class="im-file">{{ current.name }} · {{ current.width }}×{{ current.height }} · {{ formatSize(current.size) }} · {{ when(current.created) }}</small>
-      </div>
-    </div>
+    <ImageViewer v-model="openId" :items="filtered" @removed="onRemoved" />
   </div>
 </template>
