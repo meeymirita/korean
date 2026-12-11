@@ -43,6 +43,12 @@ describe('ImageRow', () => {
     expect(w.find('.ir-state').text()).toBe('Не сохранено')
   })
 
+  it('список тегов через запятую, вставленный в поле, разбивается на отдельные теги', async () => {
+    const { w } = setup(item())
+    await w.find('.tg-box input').trigger('paste', { clipboardData: { getData: () => 'этот-тег, конспект,\nсхема' } })
+    expect(w.findAll('.tg-chip').map(c => c.text().replace('✕', '').trim())).toEqual(['#этот-тег', '#конспект', '#схема'])
+  })
+
   it('нажатие на картинку просит открыть окно просмотра', async () => {
     const { w } = setup(item())
     await w.find('.ir-thumb').trigger('click')

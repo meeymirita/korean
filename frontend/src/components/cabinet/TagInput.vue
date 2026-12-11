@@ -38,6 +38,20 @@ const tagSet = computed(() => [...props.modelValue].sort().join('\n'))
 onMounted(() => void nextTick(setupSort))
 watch(tagSet, () => void nextTick(setupSort), { flush: 'post' })
 onBeforeUnmount(() => stopSort())
+/** Вставка списка через запятую или построчно («схема, конспект») сразу добавляет каждый тег отдельным */
+function onPaste(e: ClipboardEvent) {
+  const text = e.clipboardData?.getData('text') ?? ''
+  if (!/[,;\n]/.test(text)) return
+  e.preventDefault()
+  // одним сообщением: props обновятся только после перерисовки, поэтому по одному тегу выходило бы только последнее
+  const next = [...props.modelValue]
+  for (const part of text.split(/[,;\n]/)) {
+    const t = cleanTag(part)
+    if (t && next.length < MAX_TAGS && !next.includes(t)) next.push(t)
+  }
+  draft.value = ''
+  emit('update:modelValue', next)
+}
 const remove = (t: string) => emit('update:modelValue', props.modelValue.filter(x => x !== t))
 function onKey(e: KeyboardEvent) {
   if (e.key === 'Enter' || e.key === ',') {
@@ -58,6 +72,7 @@ function onKey(e: KeyboardEvent) {
         :placeholder="modelValue.length ? '' : label || 'Теги: напишите и нажмите Enter'"
         aria-label="Добавить тег"
         @keydown="onKey"
+        @paste="onPaste"
         @focus="focused = true"
         @blur="focused = false; add(draft)"
       />
