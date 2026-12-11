@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { errText } from '@/lib/http'
+import GrammarTagPicker from '@/components/cabinet/GrammarTagPicker.vue'
 import TagInput from '@/components/cabinet/TagInput.vue'
 import TrashPanel from '@/components/cabinet/TrashPanel.vue'
 import { useAllTags } from '@/composables/useAllTags'
@@ -14,8 +15,11 @@ import { searchPrivateRemote } from '@/data/korean/search'
 const store = useImagesStore()
 const progress = useProgressStore()
 const toast = useToastStore()
-const allTags = useAllTags()
+const allTags = useAllTags(true)
 const uploadTags = ref<string[]>([])
+/** раскрыт выбор пройденной грамматики: для новых картинок и для открытой */
+const gramNew = ref(false)
+const gramEdit = ref(false)
 const tagFilter = ref('')
 const imageTags = computed(() => [...store.tagCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru')).map(([t]) => t))
 const errors = ref<string[]>([])
@@ -129,6 +133,7 @@ async function show(id: string | null) {
   openId.value = id
   full.value = ''
   saved.value = false
+  gramEdit.value = false
   const it = store.items.find(i => i.id === id)
   caption.value = it?.caption ?? ''
   description.value = it?.description ?? ''
@@ -229,6 +234,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     <RouterLink to="/upload" class="im-bulk">Массовая загрузка: много картинок сразу, у каждой свои теги и описание →</RouterLink>
 
     <TagInput v-model="uploadTags" :suggestions="allTags" label="Теги для новых картинок (необязательно)" />
+    <div class="im-gram">
+      <button type="button" class="im-gbtn" :class="{ on: gramNew }" :aria-expanded="gramNew" @click="gramNew = !gramNew">{{ gramNew ? 'Скрыть грамматику' : 'Выбрать грамматику' }}</button>
+      <GrammarTagPicker v-if="gramNew" v-model="uploadTags" />
+    </div>
 
     <div class="im-usage">
       <span>{{ store.items.length }} шт. · занято {{ formatSize(store.used) }} (подробнее в «Настройках»)</span>
@@ -291,6 +300,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
           <textarea v-model="description" :maxlength="MAX_DESCRIPTION" :class="{ at: description.length >= MAX_DESCRIPTION }" rows="2" placeholder="Описание" aria-label="Описание" @input="saved = false"></textarea>
           <small class="cb-count" :class="{ at: description.length >= MAX_DESCRIPTION }">{{ description.length }} / {{ MAX_DESCRIPTION }}</small>
           <TagInput v-model="tags" :suggestions="allTags" @update:model-value="saved = false" />
+          <div class="im-gram">
+            <button type="button" class="im-gbtn" :class="{ on: gramEdit }" :aria-expanded="gramEdit" @click="gramEdit = !gramEdit">{{ gramEdit ? 'Скрыть грамматику' : 'Выбрать грамматику' }}</button>
+            <GrammarTagPicker v-if="gramEdit" v-model="tags" @update:model-value="saved = false" />
+          </div>
           <button type="submit">{{ saved ? '✓ Сохранено' : 'Сохранить' }}</button>
           <a v-if="full" :href="full" :download="current.name" class="im-dl">Скачать</a>
           <button type="button" class="plain danger" @click="remove(current)">Удалить</button>

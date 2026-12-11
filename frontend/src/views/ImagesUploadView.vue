@@ -12,9 +12,7 @@ import TagInput from '@/components/cabinet/TagInput.vue'
 import { askConfirm } from '@/composables/useConfirm'
 import { useAllTags } from '@/composables/useAllTags'
 import { errText } from '@/lib/http'
-import { dragSort } from '@/lib/dragdrop'
-import { passedGrammarTags } from '@/lib/grammarTags'
-import { moveId } from '@/lib/grammarView'
+import { dragSort, moveId } from '@/lib/dragdrop'
 import { cleanTags } from '@/lib/tags'
 import { ALLOWED, MAX_DESCRIPTION, UploadLimitError, formatSize, useImagesStore } from '@/stores/images'
 import { useProgressStore } from '@/stores/progress'
@@ -27,10 +25,8 @@ const BACK = '/korean/words?view=images'
 const progress = useProgressStore()
 const store = useImagesStore()
 const toast = useToastStore()
-const allTags = useAllTags()
 /** Подсказки тегов при вводе: сначала пройденная грамматика, потом теги заметок, картинок и календаря */
-const grammarTagList = passedGrammarTags().map(t => t.tag)
-const suggest = computed(() => [...new Set([...grammarTagList, ...allTags.value])])
+const suggest = useAllTags(true)
 
 interface Row {
   key: number
