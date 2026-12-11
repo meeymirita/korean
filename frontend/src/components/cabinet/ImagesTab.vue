@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import ImageRow from '@/components/cabinet/ImageRow.vue'
 import ImageViewer from '@/components/cabinet/ImageViewer.vue'
 import { dragSort } from '@/lib/dragdrop'
 import { errText } from '@/lib/http'
@@ -26,6 +27,16 @@ function toggleUpload() {
   uploadOpen.value = !uploadOpen.value
   try { localStorage.setItem(UPLOAD_HIDDEN_KEY, uploadOpen.value ? '' : '1') } catch { /* без запоминания */ }
 }
+/** вид библиотеки: плитки или список (в списке название, описание и теги каждой картинки сразу видны и правятся на месте); выбор помнится */
+const VIEW_KEY = 'images_view'
+const view = ref<'grid' | 'list'>('grid')
+function setView(v: 'grid' | 'list') {
+  view.value = v
+  try { localStorage.setItem(VIEW_KEY, v) } catch { /* без запоминания */ }
+}
+/** в списке строки тяжёлые (поля, теги), поэтому показываем по частям */
+const LIST_STEP = 30
+const listLimit = ref(LIST_STEP)
 /** раскрыт выбор пройденной грамматики для новых картинок */
 const gramNew = ref(false)
 const tagFilter = ref('')
@@ -49,7 +60,10 @@ async function showThumb(it: ImageItem) {
 watch(() => store.items, items => items.forEach(showThumb), { deep: true, immediate: true })
 
 onMounted(async () => {
-  try { uploadOpen.value = localStorage.getItem(UPLOAD_HIDDEN_KEY) !== '1' } catch { /* без запоминания */ }
+  try {
+    uploadOpen.value = localStorage.getItem(UPLOAD_HIDDEN_KEY) !== '1'
+    view.value = localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'
+  } catch { /* без запоминания */ }
   try {
     await store.load()
   } catch (e) {
@@ -110,6 +124,8 @@ const filtered = computed(() => {
   const remote = new Set(q ? remoteImageIds.value ?? [] : [])
   return store.items.filter(it => it.created >= a && it.created < b && (!tagFilter.value || it.tags.includes(tagFilter.value)) && (!q || remote.has(it.id) || `${it.caption} ${it.description} ${it.name} ${it.tags.join(' ')}`.toLowerCase().includes(q)))
 })
+const listed = computed(() => filtered.value.slice(0, listLimit.value))
+watch(filtered, (now, was) => { if (now.length !== was.length) listLimit.value = LIST_STEP })
 const filtering = computed(() => !!(query.value.trim() || from.value || to.value || tagFilter.value))
 function resetFilter() {
   query.value = from.value = to.value = tagFilter.value = ''
@@ -143,7 +159,7 @@ async function saveOrder() {
 function setupSort() {
   stopSort()
   stopSort = () => {}
-  if (!grid.value || !movable.value) return
+  if (!grid.value || !movable.value || view.value !== 'grid') return
   stopSort = dragSort({
     items: grid.value.querySelectorAll('.im-card'),
     slot: t => t.parentElement!,
@@ -246,6 +262,10 @@ async function purge(id: string) {
       <label>по <input v-model="to" type="date" :min="from || undefined" aria-label="Дата до" /></label>
       <button v-if="filtering" type="button" class="plain" @click="resetFilter">Сбросить</button>
       <span class="im-found">{{ filtering ? `Найдено: ${filtered.length} из ${store.items.length}` : '' }}</span>
+      <span class="im-views" role="group" aria-label="Вид библиотеки">
+        <button type="button" :class="{ on: view === 'grid' }" :aria-pressed="view === 'grid'" title="Плитки" @click="setView('grid')">▦ Плитки</button>
+        <button type="button" :class="{ on: view === 'list' }" :aria-pressed="view === 'list'" title="Список: названия, описания и теги подряд" @click="setView('list')">☰ Список</button>
+      </span>
     </div>
 
     <div v-if="imageTags.length" class="tg-filter">
@@ -260,8 +280,14 @@ async function purge(id: string) {
     <p v-else-if="store.loaded && !store.items.length" class="cb-empty">Картинок пока нет. Загрузите первую.</p>
     <p v-else-if="store.items.length && !filtered.length" class="cb-empty">Ничего не найдено. Попробуйте другое слово или уберите фильтр.</p>
 
-    <p v-if="movable" class="im-sorthint">Картинки можно двигать: тяни за картинку (на телефоне за значок ⠿), порядок сохранится.</p>
-    <ul ref="grid" class="im-grid">
+    <p v-if="movable && view === 'grid'" class="im-sorthint">Картинки можно двигать: тяни за картинку (на телефоне за значок ⠿), порядок сохранится.</p>
+    <ul v-if="view === 'list'" class="ir-list">
+      <ImageRow v-for="it in listed" :key="it.id" :item="it" :thumb="thumbs[it.id]" :suggestions="allTags" @open="openId = $event" />
+      <li v-if="filtered.length > listed.length" class="ir-more">
+        <button type="button" @click="listLimit += LIST_STEP">Показать ещё {{ Math.min(LIST_STEP, filtered.length - listed.length) }} (осталось {{ filtered.length - listed.length }})</button>
+      </li>
+    </ul>
+    <ul v-else ref="grid" class="im-grid">
       <li v-for="it in filtered" :key="it.id" class="im-slot">
         <div class="im-card" :class="{ sort: movable }" :data-id="it.id">
           <button class="im-thumb" :aria-label="`Открыть ${it.caption || it.name}`" @click="openId = it.id">
