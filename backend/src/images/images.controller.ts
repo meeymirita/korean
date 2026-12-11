@@ -46,7 +46,7 @@ export class ImagesController {
 
   @ApiOperation({ summary: 'Файл картинки' })
   @Get(':id/file')
-  @Header('Cache-Control', 'private, max-age=3600')
+  @Header('Cache-Control', 'private, max-age=31536000, immutable')
   @Header('X-Content-Type-Options', 'nosniff')
   async file(@Param('id') id: string) {
     const f = await this.images.open(id, 'file')
@@ -55,7 +55,7 @@ export class ImagesController {
 
   @ApiOperation({ summary: 'Миниатюра картинки' })
   @Get(':id/thumb')
-  @Header('Cache-Control', 'private, max-age=3600')
+  @Header('Cache-Control', 'private, max-age=31536000, immutable')
   @Header('X-Content-Type-Options', 'nosniff')
   async thumb(@Param('id') id: string) {
     const f = await this.images.open(id, 'thumb')

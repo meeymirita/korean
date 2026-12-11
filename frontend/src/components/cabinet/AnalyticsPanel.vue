@@ -8,6 +8,7 @@ import { mistakeCatOf, MISTAKE_CAT_NAMES, percent, type ReportGroup } from '@/da
 import { achievedAt } from '@/lib/achievedDates'
 import { vocabForecast } from '@/lib/forecast'
 import { errText, fetchT } from '@/lib/http'
+import { swrRead, swrWrite } from '@/lib/swr'
 import { useProgressStore } from '@/stores/progress'
 
 const props = defineProps<{ groups: ReportGroup[]; days: number }>()
@@ -28,12 +29,14 @@ interface WeekSide { ok: number; bad: number; seconds: number }
 const weeks = ref<{ cur: WeekSide; prev: WeekSide } | null>(null)
 const weeksFailed = ref('')
 onMounted(async () => {
+  weeks.value = swrRead<{ cur: WeekSide; prev: WeekSide }>('report_weeks', 1) // сразу прежнее, свежее придёт следом
   try {
     const res = await fetchT('/api/report/weeks', { headers: { Authorization: `Bearer ${progress.bearer}` } })
     if (!res.ok) throw new Error(`ошибка сервера ${res.status}`)
     weeks.value = (await res.json()) as { cur: WeekSide; prev: WeekSide }
+    swrWrite('report_weeks', weeks.value)
   } catch (e) {
-    weeksFailed.value = errText(e)
+    if (!weeks.value) weeksFailed.value = errText(e)
   }
 })
 const weekText = computed(() => {
@@ -59,12 +62,15 @@ const forecast = computed(() => vocabForecast(progress.data.words, D.length))
 const clock = ref<{ hours: { ok: number; bad: number }[] } | null>(null)
 const clockFailed = ref('')
 async function loadClock() {
+  const key = `report_clock_${props.days || 90}`
+  clock.value ??= swrRead<{ hours: { ok: number; bad: number }[] }>(key, 1)
   try {
     const res = await fetchT(`/api/report/clock?days=${props.days || 90}`, { headers: { Authorization: `Bearer ${progress.bearer}` } })
     if (!res.ok) throw new Error(`ошибка сервера ${res.status}`)
     clock.value = (await res.json()) as { hours: { ok: number; bad: number }[] }
+    swrWrite(key, clock.value)
   } catch (e) {
-    clockFailed.value = errText(e)
+    if (!clock.value) clockFailed.value = errText(e)
   }
 }
 onMounted(loadClock)
@@ -91,12 +97,15 @@ interface DiaryItem { t: number; w: string | null; ok: boolean; source: string; 
 const diary = ref<DiaryItem[] | null>(null)
 const diaryFailed = ref('')
 async function loadDiary() {
+  const key = `report_diary_${props.days || 90}`
+  diary.value ??= swrRead<DiaryItem[]>(key, 1)
   try {
     const res = await fetchT(`/api/report/answers?only=bad&days=${props.days || 90}`, { headers: { Authorization: `Bearer ${progress.bearer}` } })
     if (!res.ok) throw new Error(`ошибка сервера ${res.status}`)
     diary.value = ((await res.json()) as { items: DiaryItem[] }).items
+    swrWrite(key, diary.value)
   } catch (e) {
-    diaryFailed.value = errText(e)
+    if (!diary.value) diaryFailed.value = errText(e)
   }
 }
 onMounted(loadDiary)

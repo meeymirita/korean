@@ -64,6 +64,15 @@ async function ask(scope: 'read' | 'write', method: string, handler: (...a: neve
   }
 }
 
+describe('кэш файлов картинок', () => {
+  it('файл и миниатюра по id не меняются: браузер держит их год', () => {
+    for (const h of [ImagesController.prototype.file, ImagesController.prototype.thumb]) {
+      const headers = Reflect.getMetadata('__headers__', h) as { name: string; value: string }[]
+      expect(headers.find(x => x.name === 'Cache-Control')?.value).toBe('private, max-age=31536000, immutable')
+    }
+  })
+})
+
 describe('токен «Входящих» и картинки библиотеки', () => {
   const list = LibraryPicsController.prototype.list
   const update = LibraryPicsController.prototype.update

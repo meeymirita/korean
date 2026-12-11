@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import { fetchT } from '@/lib/http'
+import { swrRead, swrWrite } from '@/lib/swr'
 import { useProgressStore } from '@/stores/progress'
 import { useToastStore } from '@/stores/toast'
 import UiSearch from '@/components/ui/UiSearch.vue'
@@ -330,27 +331,9 @@ function closeBook() {
   void router.push({ query: {} })
 }
 
-/**
- * Полка и главы запоминаются в браузере на 6 часов: при повторном заходе страница рисуется сразу, а свежие данные подтягиваются в фоне и заменяют показанное.
- * Ссылки на страницы подписаны сервером минимум на сутки вперёд, поэтому 6 часов безопасно.
- */
-const CACHE_HOURS = 6
-function readCache<T>(name: string): T | null {
-  try {
-    const c = JSON.parse(localStorage.getItem(`manhwa_cache_${name}`) ?? 'null') as { at: number; data: T } | null
-    return c && Date.now() - c.at < CACHE_HOURS * 3600_000 ? c.data : null
-  } catch {
-    return null
-  }
-}
-function writeCache(name: string, data: unknown) {
-  try {
-    const raw = JSON.stringify({ at: Date.now(), data })
-    if (raw.length < 2_000_000) localStorage.setItem(`manhwa_cache_${name}`, raw) // слишком большой список не кладём: хранилище браузера невелико
-  } catch {
-    /* хранилище полно или недоступно: просто без запоминания */
-  }
-}
+/** Полка и главы запоминаются в браузере на 6 часов (`lib/swr.ts`): повторный заход рисует их сразу, свежее заменяет. Ссылки на страницы подписаны минимум на сутки. */
+const readCache = swrRead
+const writeCache = swrWrite
 
 /** главы открытой манхвы со ссылками на страницы */
 async function loadBook(s: string) {

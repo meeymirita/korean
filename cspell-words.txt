@@ -80,6 +80,7 @@ eunneun
 EXIF
 exlist
 facebookexternalhit
+Forgejo
 gachi
 Grammatika
 librarypics

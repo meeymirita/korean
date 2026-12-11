@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-11",
- "commits": 1429,
+ "generated": "2026-12-12",
+ "commits": 1430,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 133685,
+ "lines": 133696,
  "days": [
   {
    "d": "2026-10-21",
@@ -305,6 +305,13 @@ export const GROWTH: Growth = {
    "cum": 1429,
    "add": 6195,
    "del": 1157
+  },
+  {
+   "d": "2026-12-12",
+   "n": 1,
+   "cum": 1430,
+   "add": 118,
+   "del": 26
   }
  ],
  "marks": [
@@ -774,7 +781,7 @@ export const GROWTH: Growth = {
    "d": "2026-12-11",
    "title": "Картинки в библиотеке можно двигать, порядок сохраняется",
    "summary": "В библиотеке «Картинки» свою раскладку можно задать перетаскиванием: порядок хранится на сервере и виден после обновления страницы.",
-   "items": 23,
+   "items": 24,
    "cum": 1429
   }
  ]

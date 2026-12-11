@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { useProgressStore } from '@/stores/progress'
 import { LONG_TIMEOUT, errText, fetchT } from '@/lib/http'
+import { swrRead, swrWrite } from '@/lib/swr'
 import { cleanTag, cleanTags } from '@/lib/tags'
 import { moveId } from '@/lib/moveId'
 
@@ -77,15 +78,23 @@ export const useImagesStore = defineStore('images', () => {
     return null
   }
 
-  async function load() {
-    const res = await fetchT('/api/images', { headers: headers() })
-    if (!res.ok) throw new Error(uploadError(res.status))
-    const d = (await res.json()) as { items: ImageItem[]; used: number; limit: number; maxFile: number }
+  type Listing = { items: ImageItem[]; used: number; limit: number; maxFile: number }
+  function apply(d: Listing) {
     items.value = d.items.map(i => ({ ...i, tags: i.tags ?? [] }))
     used.value = d.used
     limit.value = d.limit
     maxFile.value = d.maxFile
     loaded.value = true
+  }
+  /** Список рисуется сразу из запомненного (если есть), ответ сервера приходит следом и заменяет его. */
+  async function load() {
+    const cached = loaded.value ? null : swrRead<Listing>('images_list', 12)
+    if (cached) apply(cached)
+    const res = await fetchT('/api/images', { headers: headers() })
+    if (!res.ok) throw new Error(uploadError(res.status))
+    const d = (await res.json()) as Listing
+    apply(d)
+    swrWrite('images_list', d)
   }
 
   /** kind: «Картинки» (gallery), вложение заметки (note) или обложка кабинета (cover): у каждого назначения свой список. */

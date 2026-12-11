@@ -38,7 +38,7 @@ export class InboxPicsController {
   @Get(':id/file')
   @Owner()
   @InboxRead()
-  @Header('Cache-Control', 'private, max-age=3600')
+  @Header('Cache-Control', 'private, max-age=31536000, immutable')
   @Header('X-Content-Type-Options', 'nosniff')
   async file(@Param('id') id: string) {
     const f = await this.images.open(id, 'file', 'grammar')
@@ -49,7 +49,7 @@ export class InboxPicsController {
   @Get(':id/thumb')
   @Owner()
   @InboxRead()
-  @Header('Cache-Control', 'private, max-age=3600')
+  @Header('Cache-Control', 'private, max-age=31536000, immutable')
   @Header('X-Content-Type-Options', 'nosniff')
   async thumb(@Param('id') id: string) {
     const f = await this.images.open(id, 'thumb', 'grammar')

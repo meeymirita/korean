@@ -131,6 +131,7 @@
 
 - Установка: `npm ci && npm --prefix frontend ci && npm --prefix backend ci && npm --prefix backend run db:generate` (Prisma Client; тестам нужны PostgreSQL, Redis, Meilisearch и `pg_dump` 17+: как поднять, в `docs/docker.md`, последний раздел).
 - Из корня: `npm run dev` (сайт, порт 3000, `/api` → `API_PORT`), `npm run server:dev` (API, порт 3001), `npm run build`, `npm run type-check`, `npm test`, `npm run sync` (обновить всё производное из данных) и `npm run sync:check`, `npm run check` (проверки кода перед пушем).
+- **Боевой сервер (замер 2026-12-12, `docs/hosting.md`): 3,8 ГБ памяти (занято 1,4 ГБ, подкачка 751 МБ из 2 ГБ: впритык), диск 58 ГБ, занято 71%; Redis-кэш 256 МБ, кэш манхвы 2000 МБ. Заново не спрашивай, тяжёлое на него не ставь.**
 - Хостинг: Docker Compose (`docker-compose.yml`): сайт `127.0.0.1:3000`, API `127.0.0.1:3001`, PostgreSQL, Redis, Meilisearch, Prometheus, Grafana; боевой Caddy сервера остаётся прежним и ходит на эти порты. Обновление: `bash scripts/deploy.sh` (копия базы, сборка, откат сам). Перенос данных, копии, мониторинг: `docs/docker.md`; Caddy, защита, диагностика: `docs/hosting.md`.
 
 ## Маршруты
