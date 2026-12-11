@@ -35,6 +35,16 @@ function setView(v: 'grid' | 'list') {
   view.value = v
   try { localStorage.setItem(VIEW_KEY, v) } catch { /* без запоминания */ }
 }
+/** сколько плиток в ряд (2–7); 0 = само по ширине окна; выбор помнится */
+const COLS_KEY = 'images_cols'
+const COLS_MIN = 2
+const COLS_MAX = 7
+const cols = ref(0)
+function setCols(raw: string) {
+  const n = Math.round(Number(raw))
+  cols.value = raw.trim() && Number.isFinite(n) ? Math.min(COLS_MAX, Math.max(COLS_MIN, n)) : 0
+  try { localStorage.setItem(COLS_KEY, String(cols.value)) } catch { /* без запоминания */ }
+}
 /** открыт список всех тегов картинок (кнопка «Теги» над строками списка) */
 const tagsOpen = ref(false)
 /** подсказки при вводе тегов: сначала самые частые у картинок, потом остальное (пройденная грамматика, теги заметок) */
@@ -64,6 +74,8 @@ onMounted(async () => {
   try {
     uploadOpen.value = localStorage.getItem(UPLOAD_HIDDEN_KEY) !== '1'
     view.value = localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'
+    const c = Number(localStorage.getItem(COLS_KEY))
+    cols.value = c >= COLS_MIN && c <= COLS_MAX ? c : 0
     shownCount.value = pageSize.value
   } catch { /* без запоминания */ }
   try {
@@ -130,12 +142,12 @@ const filtered = computed(() => {
  * Показываем по частям, чтобы страница не тормозила: 21 плитка (три ряда) или 10 строк списка; дальше подгружается само,
  * когда доходишь до конца (`IntersectionObserver` на метке под списком). Миниатюры тоже грузятся только у показанных.
  */
-const pageSize = computed(() => (view.value === 'list' ? 10 : 21))
+const pageSize = computed(() => (view.value === 'list' ? 10 : cols.value ? Math.ceil(21 / cols.value) * cols.value : 21))
 const shownCount = ref(21)
 const shown = computed(() => filtered.value.slice(0, shownCount.value))
 const hasMore = computed(() => shownCount.value < filtered.value.length)
 /** сменился поиск, фильтр или вид: начинаем с первой порции (удаление и перестановка картинок счётчик не сбрасывают) */
-watch([query, from, to, tagFilter, view], () => { shownCount.value = pageSize.value })
+watch([query, from, to, tagFilter, view, cols], () => { shownCount.value = pageSize.value })
 watch(shown, items => items.forEach(showThumb), { immediate: true })
 const sentinel = ref<HTMLElement | null>(null)
 let io: IntersectionObserver | undefined
@@ -306,7 +318,12 @@ async function purge(id: string) {
     <p v-else-if="store.loaded && !store.items.length" class="cb-empty">Картинок пока нет. Загрузите первую.</p>
     <p v-else-if="store.items.length && !filtered.length" class="cb-empty">Ничего не найдено. Попробуйте другое слово или уберите фильтр.</p>
 
-    <p v-if="movable && view === 'grid'" class="im-sorthint">Картинки можно двигать: тяни за картинку (на телефоне за значок ⠿), порядок сохранится.</p>
+    <p v-if="view === 'grid' && store.items.length" class="im-sorthint">
+      <template v-if="movable">Картинки можно двигать: тяни за картинку (на телефоне за значок ⠿), порядок сохранится. </template>
+      <label class="im-cols">Показывать по
+        <input type="number" :min="COLS_MIN" :max="COLS_MAX" step="1" inputmode="numeric" placeholder="авто" :value="cols || ''" aria-label="Сколько картинок в ряд, от 2 до 7" @change="setCols(($event.target as HTMLInputElement).value)">
+        в ряд</label>
+    </p>
     <div v-if="view === 'list' && store.items.length" class="ir-bar">
       <button type="button" class="ir-tagbtn" :class="{ on: tagsOpen }" :aria-expanded="tagsOpen" @click="tagsOpen = !tagsOpen">Теги{{ imageTags.length ? ` (${imageTags.length})` : '' }}</button>
       <span class="ir-bar-note">Все теги картинок в окне: переименовать или убрать у всех сразу</span>
@@ -315,7 +332,7 @@ async function purge(id: string) {
     <ul v-if="view === 'list'" class="ir-list">
       <ImageRow v-for="it in shown" :key="it.id" :item="it" :thumb="thumbs[it.id]" :suggestions="suggestTags" @open="openId = $event" />
     </ul>
-    <ul v-else ref="grid" class="im-grid">
+    <ul v-else ref="grid" class="im-grid" :class="{ fixed: cols }" :style="cols ? { '--im-cols': cols } : undefined">
       <li v-for="it in shown" :key="it.id" class="im-slot">
         <div class="im-card" :class="{ sort: movable }" :data-id="it.id">
           <button class="im-thumb" :aria-label="`Открыть ${it.caption || it.name}`" @click="openId = it.id">

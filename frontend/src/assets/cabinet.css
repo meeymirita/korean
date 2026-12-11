@@ -237,6 +237,10 @@
 .study .im-grip { position: absolute; top: 8px; left: 8px; width: 34px; height: 34px; padding: 0; font-size: 19px; line-height: 1; color: var(--ink); background: rgba(255, 255, 255, .92); border: 0; border-radius: 50%; box-shadow: 0 4px 12px rgba(32, 38, 92, .25); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 @media (pointer: fine) { .study .im-grip { display: none; } }
 .study .im-sorthint { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.study .im-cols { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.study .im-cols input { width: 46px; padding: 1px 4px; font: inherit; color: inherit; text-align: center; background: transparent; border: 0; border-bottom: 1px dashed var(--line); border-radius: 0; }
+.study .im-cols input:focus { outline: none; color: var(--ink, inherit); border-bottom-color: var(--gold); }
+.study .im-grid.fixed { grid-template-columns: repeat(var(--im-cols), minmax(0, 1fr)); gap: 10px; }
 .study .im-thumb { position: relative; display: block; overflow: hidden; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; background: var(--bg); cursor: zoom-in; }
 .study .im-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .study .im-wait { display: grid; place-items: center; height: 100%; color: var(--muted); }
