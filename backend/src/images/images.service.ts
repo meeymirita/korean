@@ -39,6 +39,8 @@ export interface ImageRow {
   height: number
   created: number
   status: string
+  /** свой порядок (меньше = выше), null: по дате */
+  pos?: number | null
 }
 
 const ID = /^[a-f0-9]{16}$/
@@ -110,9 +112,26 @@ export class ImagesService {
   /** Занятое место считается по всем картинкам, а в списке только выбранного назначения (по умолчанию «Картинки»). */
   async list(kind: unknown = 'gallery') {
     const k: Kind = KINDS.includes(kind as Kind) ? (kind as Kind) : 'gallery'
-    const rows = await (await this.db.orm()).image.findMany({ where: { kind: k, deletedAt: null }, orderBy: [{ created: 'desc' }, { id: 'desc' }] })
+    const rows = await (await this.db.orm()).image.findMany({ where: { kind: k, deletedAt: null }, orderBy: [{ pos: { sort: 'asc', nulls: 'last' } }, { created: 'desc' }, { id: 'desc' }] })
     const items = rows.map(({ deletedAt: _d, ...r }) => ({ ...r, size: Number(r.size), created: Number(r.created), tags: readTags(r.tags) }))
     return { items, used: await this.usedBytes(), limit: MAX_IMAGES_TOTAL, maxFile: MAX_IMAGE }
+  }
+
+  /**
+   * Свой порядок «Картинок»: `ids` это все видимые картинки сверху вниз. Чужие, убранные в корзину и неизвестные id пропускаются;
+   * картинки, которых нет в списке, уходят после перечисленных (порядок по дате).
+   */
+  async reorder(ids: unknown) {
+    if (!Array.isArray(ids) || ids.length > 5000 || !ids.every(x => typeof x === 'string' && ID.test(x))) throw new BadRequestException({ error: 'bad ids' })
+    const list = [...new Set(ids as string[])]
+    await this.db.tx(async () => {
+      const orm = await this.db.orm()
+      for (const [i, id] of list.entries()) await orm.image.updateMany({ where: { id, kind: 'gallery', deletedAt: null }, data: { pos: i } })
+      // остальные «Картинки» (и убранные в корзину: после восстановления они встанут в конец) уходят после перечисленных
+      await orm.image.updateMany({ where: { kind: 'gallery', id: { notIn: list } }, data: { pos: null } })
+      await orm.image.updateMany({ where: { kind: 'gallery', deletedAt: { not: null } }, data: { pos: null } })
+    })
+    return { ok: true, count: list.length }
   }
 
   /** Корзина «Картинок»: убранные картинки, свежие сверху; `deletedAt` в мс, `days` срок хранения. Файлы лежат на месте. */
@@ -168,6 +187,11 @@ export class ImagesService {
     await writeFile(this.file(row), file.buffer)
     await writeFile(this.thumb(id), thumb)
     this.disk.mirror(this.file(row))
+    // новая картинка «Картинок» встаёт выше всех, если порядок уже задан (иначе она ушла бы вниз, после упорядоченных)
+    if (row.kind === 'gallery') {
+      const top = await (await this.db.orm()).image.aggregate({ where: { kind: 'gallery', deletedAt: null }, _min: { pos: true } })
+      row.pos = top._min.pos === null ? null : top._min.pos - 1
+    }
     await (await this.db.orm()).image.create({ data: { ...row, tags: JSON.stringify(row.tags), size: BigInt(row.size), created: BigInt(row.created) } })
     await this.events.log('image_added', `${name}, ${Math.round(file.size / 1024)} КБ`)
     this.search.schedulePrivateReindex()

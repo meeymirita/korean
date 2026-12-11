@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Query, Req, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Req, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common'
 import type { Request } from 'express'
 import { FileInterceptor } from '@nestjs/platform-express'
 import { createReadStream } from 'node:fs'
@@ -28,6 +28,13 @@ export class ImagesController {
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: MAX_IMAGE, files: 1, fields: 5, fieldSize: 4096, parts: 7, headerPairs: 30 } }))
   add(@UploadedFile() file: Express.Multer.File | undefined, @Body() body: { caption?: unknown; description?: unknown; kind?: unknown; tags?: unknown }) {
     return this.images.add(file, body?.caption, body?.description, body?.kind, body?.tags)
+  }
+
+  /** Свой порядок «Картинок»: `{ ids: [...] }` сверху вниз. Объявлен до `:id`, чтобы `order` не принимался за id. */
+  @ApiOperation({ summary: 'Сохранить порядок картинок' })
+  @Put('order')
+  order(@Body() body: { ids?: unknown }) {
+    return this.images.reorder(body?.ids)
   }
 
   /** Корзина «Картинок» (30 дней). */

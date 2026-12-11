@@ -158,6 +158,33 @@ describe('сервер: картинки', () => {
     assert.equal((await s.call('DELETE', `/api/images/${id}`, OWNER)).status, 404)
   })
 
+  test('свой порядок: перестановка сохраняется, новая картинка встаёт выше, корзина и чужие id не мешают', async () => {
+    const t = await start()
+    const up = async name => (await (await t.upload(OWNER, PNG, `${name}.png`)).json()).id
+    const [a, b, c] = [await up('a'), await up('b'), await up('c')]
+    const order = async () => (await (await t.call('GET', '/api/images', OWNER)).json()).items.map(i => i.id)
+    assert.deepEqual(await order(), [c, b, a], 'пока порядка нет: новые сверху')
+    assert.equal((await t.call('PUT', '/api/images/order', OWNER, { ids: [a, c, b] })).status, 200)
+    assert.deepEqual(await order(), [a, c, b])
+    const d = await up('d')
+    assert.deepEqual(await order(), [d, a, c, b], 'новая встаёт выше всех')
+    // корзина и неизвестные id пропускаются, не названные уходят в конец
+    await t.call('DELETE', `/api/images/${c}`, OWNER)
+    assert.equal((await t.call('PUT', '/api/images/order', OWNER, { ids: [b, 'ffffffffffffffff', d, c] })).status, 200)
+    assert.deepEqual(await order(), [b, d, a])
+    await t.call('POST', `/api/images/${c}/restore`, OWNER)
+    assert.deepEqual(await order(), [b, d, c, a], 'не названные в списке идут после упорядоченных, между собой по дате')
+    // плохие данные и доступ
+    for (const bad of [undefined, 'a', [1], ['не-id'], Array(5001).fill(a)]) assert.equal((await t.call('PUT', '/api/images/order', OWNER, { ids: bad })).status, 400, JSON.stringify(bad)?.slice(0, 20))
+    assert.equal((await t.call('PUT', '/api/images/order', null, { ids: [a] })).status, 401)
+    const g = await (await t.call('POST', '/api/guests', OWNER, { hours: 1 })).json()
+    assert.equal((await t.call('PUT', '/api/images/order', g.token, { ids: [a] })).status, 403)
+    // картинки заметок порядок не меняет
+    const note = await (await t.upload(OWNER, PNG, 'n.png', '', { kind: 'note' })).json()
+    assert.equal((await t.call('PUT', '/api/images/order', OWNER, { ids: [note.id, a] })).status, 200)
+    assert.deepEqual((await (await t.call('GET', '/api/images?kind=note', OWNER)).json()).items.map(i => i.id), [note.id])
+  })
+
   test('общий лимит: сверх квоты — 413', async () => {
     const t = await start({ env: { IMAGES_QUOTA_MB: '0.0001' } }) // около 105 байт
     assert.equal((await t.upload(OWNER, PNG)).status, 201)

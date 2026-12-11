@@ -75,7 +75,7 @@ function onKey(e: KeyboardEvent) {
 .study .tg-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; font-size: 13px; font-weight: 600; color: var(--gold); background: var(--gold-soft); border-radius: 99px; }
 .study .tg-slot { display: inline-flex; }
 .study .tg-chip.sort { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-.study .tg-chip.dragging { cursor: grabbing; box-shadow: 0 8px 18px rgba(60, 50, 140, .3); }
+.study .tg-chip.dragging { z-index: 20; cursor: grabbing; box-shadow: 0 8px 18px rgba(60, 50, 140, .3); }
 .study .tg-chip button { width: 18px; height: 18px; padding: 0; font-size: 10px; color: inherit; background: transparent; border: 0; border-radius: 50%; cursor: pointer; }
 .study .tg-chip button:hover { background: rgba(0, 0, 0, .08); }
 .study .tg-hints { position: absolute; z-index: 5; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; padding: 8px; background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .25); }

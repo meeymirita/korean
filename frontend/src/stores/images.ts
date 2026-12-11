@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useProgressStore } from '@/stores/progress'
 import { LONG_TIMEOUT, errText, fetchT } from '@/lib/http'
 import { cleanTags } from '@/lib/tags'
+import { moveId } from '@/lib/moveId'
 
 /** Картинка из корзины: deletedAt в мс. */
 export interface TrashedImage extends ImageItem {
@@ -122,6 +123,19 @@ export const useImagesStore = defineStore('images', () => {
     }
   }
 
+  /** Переставляет картинку в списке (на месте, без запроса): сервер узнаёт порядок потом, в `saveOrder`. */
+  function move(id: string, overId: string, after: boolean) {
+    const ids = moveId(items.value.map(i => i.id), id, overId, after)
+    const byId = new Map(items.value.map(i => [i.id, i]))
+    items.value = ids.map(i => byId.get(i)!)
+  }
+
+  /** Отправляет на сервер нынешний порядок «Картинок» (все картинки сверху вниз). */
+  async function saveOrder() {
+    const res = await fetchT('/api/images/order', { method: 'PUT', headers: headers(true), body: JSON.stringify({ ids: items.value.map(i => i.id) }) })
+    if (!res.ok) throw new Error(`ошибка сервера ${res.status}`)
+  }
+
   /** Картинка уходит в корзину на 30 дней: файлы остаются на сервере, место не освобождается до окончательного удаления. */
   async function remove(id: string) {
     const res = await fetchT(`/api/images/${id}`, { method: 'DELETE', headers: headers() })
@@ -191,5 +205,5 @@ export const useImagesStore = defineStore('images', () => {
     blobs.clear()
   }
 
-  return { items, tagCounts, used, limit, maxFile, loaded, trash, trashLoaded, check, load, upload, update, remove, loadTrash, restore, purge, blobUrl, release }
+  return { items, tagCounts, used, limit, maxFile, loaded, trash, trashLoaded, check, load, upload, update, move, saveOrder, remove, loadTrash, restore, purge, blobUrl, release }
 })

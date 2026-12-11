@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import { dragSort } from '@/lib/dragdrop'
 import { errText } from '@/lib/http'
 import GrammarTagPicker from '@/components/cabinet/GrammarTagPicker.vue'
 import TagInput from '@/components/cabinet/TagInput.vue'
@@ -116,7 +117,38 @@ watch(query, value => {
     if (request === searchRequest && reply) remoteImageIds.value = reply.hits.map(hit => hit.id.slice('image:'.length))
   }, 180)
 })
-onBeforeUnmount(() => { store.release(); clearTimeout(searchTimer); searchRequest++ })
+onBeforeUnmount(() => { stopSort(); store.release(); clearTimeout(searchTimer); searchRequest++ })
+
+/* ---------- свой порядок: картинки двигаются, порядок сохраняется на сервере ---------- */
+const grid = ref<HTMLElement | null>(null)
+let stopSort = () => {}
+/** Двигать можно, пока видны все картинки: при поиске и фильтре «место» в общем порядке неясно */
+const movable = computed(() => !filtering.value && store.items.length > 1)
+async function saveOrder() {
+  try {
+    await store.saveOrder()
+  } catch (e) {
+    toast.error(`Порядок не сохранился: ${errText(e)}`)
+    await store.load()
+  }
+}
+function setupSort() {
+  stopSort()
+  stopSort = () => {}
+  if (!grid.value || !movable.value) return
+  stopSort = dragSort({
+    items: grid.value.querySelectorAll('.im-card'),
+    slot: t => t.parentElement!,
+    idOf: t => t.dataset.id!,
+    // мышью тянется сама картинка, пальцем и пером значок ⠿ (иначе картинка мешала бы прокручивать страницу)
+    handle: window.matchMedia('(pointer: fine)').matches ? '.im-thumb' : '.im-grip',
+    onMove: (id, overId, after) => store.move(id, overId, after),
+    onEnd: () => void saveOrder(),
+  })
+}
+/** Набор показанных картинок и «можно ли двигать» (не порядок: иначе каждая перестановка пересоздавала бы перетаскивание под рукой) */
+const sortKey = computed(() => `${movable.value}|${filtered.value.map(i => i.id).sort().join()}`)
+watch([sortKey, grid], () => void nextTick(setupSort), { flush: 'post' })
 
 const when = (t: number) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
@@ -270,17 +302,21 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     <p v-else-if="store.loaded && !store.items.length" class="cb-empty">Картинок пока нет. Загрузите первую.</p>
     <p v-else-if="store.items.length && !filtered.length" class="cb-empty">Ничего не найдено. Попробуйте другое слово или уберите фильтр.</p>
 
-    <ul class="im-grid">
-      <li v-for="it in filtered" :key="it.id" class="im-card">
-        <button class="im-thumb" :aria-label="`Открыть ${it.caption || it.name}`" @click="show(it.id)">
-          <img v-if="thumbs[it.id]" :src="thumbs[it.id]" :alt="it.caption || it.name" loading="lazy" />
-          <span v-else class="im-wait">…</span>
-        </button>
-        <div class="im-meta">
-          <b>{{ it.caption || it.name }}</b>
-          <small v-if="it.description" class="im-desc">{{ it.description }}</small>
-          <small v-if="it.tags.length" class="im-tags">{{ it.tags.map(t => '#' + t).join(' ') }}</small>
-          <small>{{ when(it.created) }} · {{ formatSize(it.size) }}</small>
+    <p v-if="movable" class="im-sorthint">Картинки можно двигать: тяни за картинку (на телефоне за значок ⠿), порядок сохранится.</p>
+    <ul ref="grid" class="im-grid">
+      <li v-for="it in filtered" :key="it.id" class="im-slot">
+        <div class="im-card" :class="{ sort: movable }" :data-id="it.id">
+          <button class="im-thumb" :aria-label="`Открыть ${it.caption || it.name}`" @click="show(it.id)">
+            <img v-if="thumbs[it.id]" :src="thumbs[it.id]" :alt="it.caption || it.name" loading="lazy" draggable="false" />
+            <span v-else class="im-wait">…</span>
+          </button>
+          <button v-if="movable" type="button" class="im-grip" aria-label="Перетащить картинку" title="Потяни, чтобы поменять порядок">⠿</button>
+          <div class="im-meta">
+            <b>{{ it.caption || it.name }}</b>
+            <small v-if="it.description" class="im-desc">{{ it.description }}</small>
+            <small v-if="it.tags.length" class="im-tags">{{ it.tags.map(t => '#' + t).join(' ') }}</small>
+            <small>{{ when(it.created) }} · {{ formatSize(it.size) }}</small>
+          </div>
         </div>
       </li>
     </ul>

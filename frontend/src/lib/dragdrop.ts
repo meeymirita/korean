@@ -188,14 +188,8 @@ export function dragEdge(o: EdgeDragOptions): () => void {
   }
 }
 
-/** Переставить `id` до или после `overId`. */
-export function moveId(ids: string[], id: string, overId: string, after: boolean): string[] {
-  const a = ids.filter(x => x !== id)
-  const i = a.indexOf(overId)
-  if (i < 0) return ids
-  a.splice(after ? i + 1 : i, 0, id)
-  return a
-}
+/** Переставить `id` до или после `overId` (живёт в `moveId.ts`: легко подключается без gsap). */
+export { moveId } from '@/lib/moveId'
 
 export interface DragSortOptions {
   /** Плитки (корешки), которые можно переставлять. */
@@ -230,7 +224,8 @@ export function dragSort(o: DragSortOptions): () => void {
     const tiles = Array.from(o.items).filter((t): t is HTMLElement => t instanceof HTMLElement)
     const config = {
       type: 'x,y' as const,
-      zIndexBoost: true,
+      // без подъёма z-index на нажатие: Draggable ставит его уже при нажатии, и после обычного клика плитка оставалась бы выше окон (просмотр картинки); на время перетаскивания плитку поднимает класс `dragging` у вызывающего
+      zIndexBoost: false,
       minimumMovement: 6,
       onDragStart(this: DraggableItem) {
         ;(this.target as HTMLElement).classList.add(dragClass)

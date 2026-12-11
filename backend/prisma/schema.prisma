@@ -136,6 +136,8 @@ model Image {
   status      String @default("")
   /// когда убрана в корзину (мс); null: картинка живая
   deletedAt   BigInt? @map("deleted_at")
+  /// свой порядок в «Картинках» (меньше = выше); null: порядок по дате (после тех, у кого порядок задан)
+  pos         Int?
   @@map("images")
 }
 
