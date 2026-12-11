@@ -10,7 +10,8 @@ const draft = ref('')
 const focused = ref(false)
 const cleaned = computed(() => cleanTag(draft.value))
 /** Подсказки: уже существующие теги, которые подходят под набранное и ещё не выбраны. */
-const hints = computed(() => props.suggestions.filter(t => !props.modelValue.includes(t) && t.includes(cleaned.value)).slice(0, 8))
+/** Пока ничего не набрано, показываем больше самых частых тегов (подсказки идут от частых к редким). */
+const hints = computed(() => props.suggestions.filter(t => !props.modelValue.includes(t) && t.includes(cleaned.value)).slice(0, cleaned.value ? 8 : 14))
 const full = computed(() => props.modelValue.length >= MAX_TAGS)
 
 function add(raw: string) {
@@ -62,6 +63,7 @@ function onKey(e: KeyboardEvent) {
       />
     </div>
     <div v-if="focused && (hints.length || (cleaned && !suggestions.includes(cleaned)))" class="tg-hints">
+      <span v-if="!cleaned && hints.length" class="tg-pop">Частые теги:</span>
       <button v-for="t in hints" :key="t" type="button" @mousedown.prevent="add(t)">#{{ t }}</button>
       <button v-if="cleaned && !suggestions.includes(cleaned) && !modelValue.includes(cleaned)" type="button" class="new" @mousedown.prevent="add(cleaned)">＋ создать #{{ cleaned }}</button>
     </div>
@@ -80,6 +82,7 @@ function onKey(e: KeyboardEvent) {
 .study .tg-chip button:hover { background: rgba(0, 0, 0, .08); }
 .study .tg-hints { position: absolute; z-index: 5; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; padding: 8px; background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .25); }
 .study .tg-hints button { padding: 4px 10px; font: inherit; font-size: 13px; color: var(--gold); background: var(--gold-soft); border: 0; border-radius: 99px; cursor: pointer; }
+.study .tg-hints .tg-pop { flex: 1 0 100%; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--muted); }
 .study .tg-hints .new { color: #fff; background: var(--gold); }
 .study .tg-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
 .study .tg-tag { padding: 2px 9px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--gold); background: var(--gold-soft); border: 0; border-radius: 99px; cursor: pointer; }

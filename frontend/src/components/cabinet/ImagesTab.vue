@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import ImageRow from '@/components/cabinet/ImageRow.vue'
+import ImageTagManager from '@/components/cabinet/ImageTagManager.vue'
 import ImageViewer from '@/components/cabinet/ImageViewer.vue'
 import { dragSort } from '@/lib/dragdrop'
 import { errText } from '@/lib/http'
@@ -34,6 +35,10 @@ function setView(v: 'grid' | 'list') {
   view.value = v
   try { localStorage.setItem(VIEW_KEY, v) } catch { /* без запоминания */ }
 }
+/** открыт список всех тегов картинок (кнопка «Теги» над строками списка) */
+const tagsOpen = ref(false)
+/** подсказки при вводе тегов: сначала самые частые у картинок, потом остальное (пройденная грамматика, теги заметок) */
+const suggestTags = computed(() => [...new Set([...imageTags.value, ...allTags.value])])
 /** в списке строки тяжёлые (поля, теги), поэтому показываем по частям */
 const LIST_STEP = 30
 const listLimit = ref(LIST_STEP)
@@ -281,8 +286,13 @@ async function purge(id: string) {
     <p v-else-if="store.items.length && !filtered.length" class="cb-empty">Ничего не найдено. Попробуйте другое слово или уберите фильтр.</p>
 
     <p v-if="movable && view === 'grid'" class="im-sorthint">Картинки можно двигать: тяни за картинку (на телефоне за значок ⠿), порядок сохранится.</p>
+    <div v-if="view === 'list' && store.items.length" class="ir-bar">
+      <button type="button" class="ir-tagbtn" :class="{ on: tagsOpen }" :aria-expanded="tagsOpen" @click="tagsOpen = !tagsOpen">Теги{{ imageTags.length ? ` (${imageTags.length})` : '' }}</button>
+      <span class="ir-bar-note">Все теги картинок: переименовать, убрать у всех сразу, показать только с этим тегом</span>
+    </div>
+    <ImageTagManager v-if="view === 'list' && tagsOpen" :active="tagFilter" @show="tagFilter = tagFilter === $event ? '' : $event" @close="tagsOpen = false" />
     <ul v-if="view === 'list'" class="ir-list">
-      <ImageRow v-for="it in listed" :key="it.id" :item="it" :thumb="thumbs[it.id]" :suggestions="allTags" @open="openId = $event" />
+      <ImageRow v-for="it in listed" :key="it.id" :item="it" :thumb="thumbs[it.id]" :suggestions="suggestTags" @open="openId = $event" />
       <li v-if="filtered.length > listed.length" class="ir-more">
         <button type="button" @click="listLimit += LIST_STEP">Показать ещё {{ Math.min(LIST_STEP, filtered.length - listed.length) }} (осталось {{ filtered.length - listed.length }})</button>
       </li>

@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { useProgressStore } from '@/stores/progress'
 import { LONG_TIMEOUT, errText, fetchT } from '@/lib/http'
-import { cleanTags } from '@/lib/tags'
+import { cleanTag, cleanTags } from '@/lib/tags'
 import { moveId } from '@/lib/moveId'
 
 /** Картинка из корзины: deletedAt в мс. */
@@ -123,6 +123,25 @@ export const useImagesStore = defineStore('images', () => {
     }
   }
 
+  /**
+   * Меняет тег у всех картинок, где он есть: `to` = новое имя (если такой тег уже есть у картинки, они сливаются), `null` = убрать тег.
+   * Сервер правит по одной картинке, поэтому идём по четыре за раз; `onStep` получает «сделано из всего». Возвращает, у скольких картинок тег изменился.
+   */
+  async function retag(from: string, to: string | null, onStep?: (done: number, total: number) => void): Promise<number> {
+    const target = to === null ? '' : cleanTag(to)
+    if (to !== null && !target) throw new Error('пустое имя тега')
+    const todo = items.value.filter(it => it.tags.includes(from))
+    let done = 0
+    for (let i = 0; i < todo.length; i += 4) {
+      await Promise.all(todo.slice(i, i + 4).map(async it => {
+        const tags = it.tags.flatMap(t => (t === from ? (target ? [target] : []) : [t]))
+        await update(it.id, { tags })
+        onStep?.(++done, todo.length)
+      }))
+    }
+    return todo.length
+  }
+
   /** Переставляет картинку в списке (на месте, без запроса): сервер узнаёт порядок потом, в `saveOrder`. */
   function move(id: string, overId: string, after: boolean) {
     const ids = moveId(items.value.map(i => i.id), id, overId, after)
@@ -205,5 +224,5 @@ export const useImagesStore = defineStore('images', () => {
     blobs.clear()
   }
 
-  return { items, tagCounts, used, limit, maxFile, loaded, trash, trashLoaded, check, load, upload, update, move, saveOrder, remove, loadTrash, restore, purge, blobUrl, release }
+  return { items, tagCounts, used, limit, maxFile, loaded, trash, trashLoaded, check, load, upload, update, retag, move, saveOrder, remove, loadTrash, restore, purge, blobUrl, release }
 })

@@ -598,3 +598,29 @@
   .study .ir { grid-template-columns: 120px minmax(0, 1fr); }
   .study .ir-tags { grid-column: 1 / -1; }
 }
+
+/* картинки: кнопка «Теги» и общий список тегов в виде «Список» (ImageTagManager.vue) */
+.study .ir-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; }
+.study .ir-tagbtn { padding: 10px 20px; font: inherit; font-size: 14.5px; font-weight: 700; color: var(--gold); background: var(--gold-soft); border: 1px solid transparent; border-radius: 12px; cursor: pointer; }
+.study .ir-tagbtn.on, .study .ir-tagbtn:hover { color: #fff; background: var(--gold); }
+.study .ir-bar-note { font-size: 13px; color: var(--muted); }
+.study .itm { margin-top: 12px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.study .itm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
+.study .itm-head small { color: var(--muted); }
+.study .itm-find { flex: 1 1 180px; min-width: 0; max-width: 280px; margin-left: auto; padding: 8px 12px; font: inherit; font-size: 14px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 10px; outline: none; }
+.study .itm-close { width: 30px; height: 30px; padding: 0; font-size: 13px; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
+.study .itm-list { display: flex; flex-direction: column; max-height: 360px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.study .itm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 7px 8px; border-top: 1px solid var(--line); }
+.study .itm-row:first-child { border-top: 0; }
+.study .itm-row.on { background: var(--gold-soft); border-radius: 8px; }
+.study .itm-name { min-width: 150px; font-weight: 700; color: var(--gold); overflow-wrap: anywhere; }
+.study .itm-n { font-size: 13px; color: var(--muted); }
+.study .itm-acts { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.study .itm-step { margin-left: auto; font-size: 13px; color: var(--muted); }
+.study .itm-edit { flex: 1 1 200px; min-width: 0; padding: 7px 12px; font: inherit; font-size: 14px; color: var(--ink); background: #fff; border: 1px solid var(--gold); border-radius: 10px; outline: none; }
+.study .itm-b { padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 99px; cursor: pointer; }
+.study .itm-b:hover:not(:disabled) { border-color: var(--gold); }
+.study .itm-b:disabled { opacity: .5; cursor: default; }
+.study .itm-b.main { color: #fff; background: var(--gold); border-color: var(--gold); }
+.study .itm-b.danger { color: #b44634; }
+.study .itm-empty { margin: 4px 0; color: var(--muted); }
