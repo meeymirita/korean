@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
- * Все теги картинок библиотеки одним списком (кнопка «Теги» над списком в `ImagesTab.vue`): сколько картинок у каждого, переименовать
+ * Окно «Теги картинок»: все теги библиотеки одним списком (кнопка «Теги» над списком в `ImagesTab.vue`): сколько картинок у каждого, переименовать
  * (если такой тег уже есть, они сольются), убрать у всех картинок, показать только картинки с этим тегом. Нужно, когда тег поставлен не тот и сразу многим.
  */
-import { computed, ref } from 'vue'
-import { askConfirm } from '@/composables/useConfirm'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { askConfirm, confirmState } from '@/composables/useConfirm'
 import { errText } from '@/lib/http'
 import { MAX_TAG_LEN, cleanTag } from '@/lib/tags'
 import { useImagesStore } from '@/stores/images'
@@ -21,6 +21,13 @@ const editing = ref('')
 const draft = ref('')
 const busy = ref('')
 const step = ref('')
+
+/** Esc закрывает окно (если поверх него не открыто окно подтверждения) */
+function onKey(e: KeyboardEvent) {
+  if (e.key === 'Escape' && !confirmState.open && !editing.value) emit('close')
+}
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 const rows = computed(() => {
   const q = cleanTag(find.value)
@@ -69,7 +76,10 @@ async function drop(tag: string) {
 </script>
 
 <template>
-  <section class="itm" aria-label="Все теги картинок">
+  <Teleport to="body">
+    <div class="study itm-root">
+      <div class="itm-view" @click.self="emit('close')">
+        <section class="itm" role="dialog" aria-modal="true" aria-label="Все теги картинок">
     <header class="itm-head">
       <b>Теги картинок</b>
       <small>{{ store.tagCounts.size }} шт., сверху самые частые</small>
@@ -96,5 +106,8 @@ async function drop(tag: string) {
         </template>
       </li>
     </ul>
-  </section>
+        </section>
+      </div>
+    </div>
+  </Teleport>
 </template>

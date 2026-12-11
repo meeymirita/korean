@@ -39,9 +39,6 @@ function setView(v: 'grid' | 'list') {
 const tagsOpen = ref(false)
 /** подсказки при вводе тегов: сначала самые частые у картинок, потом остальное (пройденная грамматика, теги заметок) */
 const suggestTags = computed(() => [...new Set([...imageTags.value, ...allTags.value])])
-/** в списке строки тяжёлые (поля, теги), поэтому показываем по частям */
-const LIST_STEP = 30
-const listLimit = ref(LIST_STEP)
 /** раскрыт выбор пройденной грамматики для новых картинок */
 const gramNew = ref(false)
 const tagFilter = ref('')
@@ -62,12 +59,12 @@ async function showThumb(it: ImageItem) {
     /* миниатюра не загрузилась: останется заглушка */
   }
 }
-watch(() => store.items, items => items.forEach(showThumb), { deep: true, immediate: true })
 
 onMounted(async () => {
   try {
     uploadOpen.value = localStorage.getItem(UPLOAD_HIDDEN_KEY) !== '1'
     view.value = localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'
+    shownCount.value = pageSize.value
   } catch { /* без запоминания */ }
   try {
     await store.load()
@@ -129,8 +126,32 @@ const filtered = computed(() => {
   const remote = new Set(q ? remoteImageIds.value ?? [] : [])
   return store.items.filter(it => it.created >= a && it.created < b && (!tagFilter.value || it.tags.includes(tagFilter.value)) && (!q || remote.has(it.id) || `${it.caption} ${it.description} ${it.name} ${it.tags.join(' ')}`.toLowerCase().includes(q)))
 })
-const listed = computed(() => filtered.value.slice(0, listLimit.value))
-watch(filtered, (now, was) => { if (now.length !== was.length) listLimit.value = LIST_STEP })
+/**
+ * Показываем по частям, чтобы страница не тормозила: 21 плитка (три ряда) или 10 строк списка; дальше подгружается само,
+ * когда доходишь до конца (`IntersectionObserver` на метке под списком). Миниатюры тоже грузятся только у показанных.
+ */
+const pageSize = computed(() => (view.value === 'list' ? 10 : 21))
+const shownCount = ref(21)
+const shown = computed(() => filtered.value.slice(0, shownCount.value))
+const hasMore = computed(() => shownCount.value < filtered.value.length)
+/** сменился поиск, фильтр или вид: начинаем с первой порции (удаление и перестановка картинок счётчик не сбрасывают) */
+watch([query, from, to, tagFilter, view], () => { shownCount.value = pageSize.value })
+watch(shown, items => items.forEach(showThumb), { immediate: true })
+const sentinel = ref<HTMLElement | null>(null)
+let io: IntersectionObserver | undefined
+function observeEnd() {
+  io?.disconnect()
+  if (sentinel.value) io?.observe(sentinel.value)
+}
+onMounted(() => {
+  if (typeof IntersectionObserver === 'undefined') return
+  io = new IntersectionObserver(entries => {
+    if (entries.some(e => e.isIntersecting) && hasMore.value) shownCount.value += pageSize.value
+  }, { rootMargin: '300px 0px' })
+  observeEnd()
+})
+// после каждой порции метку наблюдаем заново: если конец списка всё ещё на виду, загрузится следующая порция
+watch([sentinel, shownCount], () => void nextTick(observeEnd), { flush: 'post' })
 const filtering = computed(() => !!(query.value.trim() || from.value || to.value || tagFilter.value))
 function resetFilter() {
   query.value = from.value = to.value = tagFilter.value = ''
@@ -146,7 +167,7 @@ watch(query, value => {
     if (request === searchRequest && reply) remoteImageIds.value = reply.hits.map(hit => hit.id.slice('image:'.length))
   }, 180)
 })
-onBeforeUnmount(() => { stopSort(); store.release(); clearTimeout(searchTimer); searchRequest++ })
+onBeforeUnmount(() => { stopSort(); io?.disconnect(); store.release(); clearTimeout(searchTimer); searchRequest++ })
 
 /* ---------- свой порядок: картинки двигаются, порядок сохраняется на сервере ---------- */
 const grid = ref<HTMLElement | null>(null)
@@ -176,7 +197,7 @@ function setupSort() {
   })
 }
 /** Набор показанных картинок и «можно ли двигать» (не порядок: иначе каждая перестановка пересоздавала бы перетаскивание под рукой) */
-const sortKey = computed(() => `${movable.value}|${filtered.value.map(i => i.id).sort().join()}`)
+const sortKey = computed(() => `${movable.value}|${shown.value.map(i => i.id).sort().join()}`)
 watch([sortKey, grid], () => void nextTick(setupSort), { flush: 'post' })
 
 const when = (t: number) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -288,17 +309,14 @@ async function purge(id: string) {
     <p v-if="movable && view === 'grid'" class="im-sorthint">Картинки можно двигать: тяни за картинку (на телефоне за значок ⠿), порядок сохранится.</p>
     <div v-if="view === 'list' && store.items.length" class="ir-bar">
       <button type="button" class="ir-tagbtn" :class="{ on: tagsOpen }" :aria-expanded="tagsOpen" @click="tagsOpen = !tagsOpen">Теги{{ imageTags.length ? ` (${imageTags.length})` : '' }}</button>
-      <span class="ir-bar-note">Все теги картинок: переименовать, убрать у всех сразу, показать только с этим тегом</span>
+      <span class="ir-bar-note">Все теги картинок в окне: переименовать, убрать у всех сразу, показать только с этим тегом</span>
     </div>
     <ImageTagManager v-if="view === 'list' && tagsOpen" :active="tagFilter" @show="tagFilter = tagFilter === $event ? '' : $event" @close="tagsOpen = false" />
     <ul v-if="view === 'list'" class="ir-list">
-      <ImageRow v-for="it in listed" :key="it.id" :item="it" :thumb="thumbs[it.id]" :suggestions="suggestTags" @open="openId = $event" />
-      <li v-if="filtered.length > listed.length" class="ir-more">
-        <button type="button" @click="listLimit += LIST_STEP">Показать ещё {{ Math.min(LIST_STEP, filtered.length - listed.length) }} (осталось {{ filtered.length - listed.length }})</button>
-      </li>
+      <ImageRow v-for="it in shown" :key="it.id" :item="it" :thumb="thumbs[it.id]" :suggestions="suggestTags" @open="openId = $event" />
     </ul>
     <ul v-else ref="grid" class="im-grid">
-      <li v-for="it in filtered" :key="it.id" class="im-slot">
+      <li v-for="it in shown" :key="it.id" class="im-slot">
         <div class="im-card" :class="{ sort: movable }" :data-id="it.id">
           <button class="im-thumb" :aria-label="`Открыть ${it.caption || it.name}`" @click="openId = it.id">
             <img v-if="thumbs[it.id]" :src="thumbs[it.id]" :alt="it.caption || it.name" loading="lazy" draggable="false" />
@@ -317,6 +335,9 @@ async function purge(id: string) {
         </div>
       </li>
     </ul>
+
+    <p v-if="hasMore" ref="sentinel" class="im-more">Показано {{ shown.length }} из {{ filtered.length }}, дальше подгружается само…</p>
+    <p v-else-if="filtered.length > pageSize" class="im-more">Показаны все: {{ filtered.length }}</p>
 
     <ImageViewer v-model="openId" :items="filtered" @removed="onRemoved" />
   </div>

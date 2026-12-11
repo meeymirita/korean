@@ -48,7 +48,7 @@ describe('useImagesStore.retag', () => {
 describe('ImageTagManager', () => {
   it('показывает теги с числом картинок, частые сверху, и ищет по названию', async () => {
     setup()
-    const w = mount(ImageTagManager, { props: { active: '' } })
+    const w = mount(ImageTagManager, { props: { active: '' }, global: { stubs: { Teleport: true } } })
     expect(w.findAll('.itm-name').map(n => n.text())).toEqual(['#ошибка', '#схема', '#ошибка-2'])
     expect(w.findAll('.itm-n')[0]!.text()).toBe('2 картинки')
     await w.find('.itm-find').setValue('сх')
@@ -57,7 +57,7 @@ describe('ImageTagManager', () => {
 
   it('«Показать» просит отфильтровать по тегу', async () => {
     setup()
-    const w = mount(ImageTagManager, { props: { active: '' } })
+    const w = mount(ImageTagManager, { props: { active: '' }, global: { stubs: { Teleport: true } } })
     await w.findAll('.itm-row')[1]!.findAll('button')[0]!.trigger('click')
     await flushPromises()
     expect(w.emitted('show')![0]).toEqual(['схема'])
