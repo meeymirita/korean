@@ -6,6 +6,7 @@ import SectionHead from '@/components/korean/SectionHead.vue'
 import GrammarShelf from '@/components/korean/GrammarShelf.vue'
 import GrammarColumns from '@/components/korean/GrammarColumns.vue'
 import GrammarAsk from '@/components/korean/GrammarAsk.vue'
+import GrammarTabsEditor from '@/components/korean/GrammarTabsEditor.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import { useQueryParam } from '@/composables/useQueryParam'
 import PhotoViewer from '@/components/korean/PhotoViewer.vue'
@@ -16,6 +17,7 @@ import { bookKey } from '@/lib/grammarView'
 import { F } from '@/data/korean/render'
 import { COURSE } from '@/data/korean/course'
 import { useProgressStore } from '@/stores/progress'
+import { useSiteImagesStore } from '@/stores/siteImages'
 import { usePersisted } from '@/composables/usePersisted'
 
 /** Вид страницы: карточки (как было), книжная полка, колонки как в Finder, диалог «Что хочешь сказать?». В адресе `?view=`, плитки остаются в разметке для поисковиков. */
@@ -29,6 +31,7 @@ const VIEWS = [
 const view = useQueryParam<(typeof VIEWS)[number]['id']>('view', 'cards', VIEWS.map(v => v.id))
 const sec = usePersisted('grammar_sec', '', v => typeof v === 'string')
 const progress = useProgressStore()
+const siteImages = useSiteImagesStore()
 /** «пройдено» одно для всего сайта: `st: 'ok'` в данных (`grammar.ts`) */
 const isOk = (g: { id: string; st: string }) => g.st === 'ok'
 /** Вкладка 0: свои карточки (без номера урока: с Лерой и сам, книга 1A); 3: то же по книге 1B; 4: по книге 2A; 1 и 2: карточки уроков видеокурса */
@@ -41,7 +44,26 @@ const PARTS = [
 ] as const
 /** Свои вкладки (0, 3 и 4) видны только по токену; части 1 и 2 открыты всем */
 const isOwnTab = (n: number) => n === 0 || n === 3 || n === 4
-const parts = computed(() => PARTS.filter(p => !isOwnTab(p.id) || progress.unlocked))
+const availableParts = computed(() => PARTS.filter(p => !isOwnTab(p.id) || progress.unlocked))
+/** Вкладки, которые владелец скрыл в режиме редактирования (кнопка «Вкладки»). Хранится в этом браузере; читается после оживления страницы, чтобы разметка с сервера совпала. */
+const HIDDEN_KEY = 'grammar_hidden_tabs'
+const hiddenTabs = ref<number[]>([])
+const tabsOpen = ref(false)
+onMounted(() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]')
+    if (Array.isArray(v)) hiddenTabs.value = v.filter((n): n is number => typeof n === 'number')
+  } catch { /* хранилища нет: показываем все вкладки */ }
+})
+function setHiddenTabs(ids: number[]) {
+  hiddenTabs.value = ids
+  try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(ids)) } catch { /* без запоминания */ }
+}
+/** Видимые вкладки: скрытые убраны, но хотя бы одна всегда остаётся */
+const parts = computed(() => {
+  const vis = availableParts.value.filter(p => !hiddenTabs.value.includes(p.id))
+  return vis.length ? vis : availableParts.value
+})
 /** Карточка из книги 1B («1B 9-1 ②»): лежит во вкладке «1B», а не среди «Моих карточек» */
 const isBook1B = (g: { bk?: string }) => !!g.bk?.startsWith('1B ')
 /** Карточка из книги 2A («2A 1-1 ①»): своя вкладка «2A» */
@@ -56,7 +78,10 @@ const SEC_ICON: Record<string, string> = {
 }
 const part = usePersisted<0 | 1 | 2 | 3 | 4>('grammar_tab', 0, v => v === 0 || v === 1 || v === 2 || v === 3 || v === 4)
 /** Открытая вкладка: без токена «Мои карточки» недоступны, показываем часть 1 */
-const cur = computed<0 | 1 | 2 | 3 | 4>(() => (isOwnTab(part.value) && !progress.unlocked ? 1 : part.value))
+const cur = computed<0 | 1 | 2 | 3 | 4>(() => {
+  const want = isOwnTab(part.value) && !progress.unlocked ? 1 : part.value
+  return parts.value.some(p => p.id === want) ? want : parts.value[0]!.id
+})
 /** Пройденные карточки части 1 показываются и во «Мои карточки» (там без видео, только фото) */
 /** Урочные карточки, у которых есть своя карточка владельца на ту же тему: во «Мои карточки» они не дублируются (past и past_i → past_my: их содержание собрано в ней, решение владельца 2026-11-10) */
 const OWN_TWIN = new Set(['past', 'past_i'])
@@ -134,6 +159,7 @@ onMounted(() => {
       <button v-for="p in parts" :key="p.id" role="tab" :aria-selected="cur === p.id" class="gpart" :class="{ on: cur === p.id }" @click="part = p.id">
         <b>{{ p.label }}</b><small>{{ p.sub }} · {{ partCount(p.id) }} карточек</small>
       </button>
+      <button v-if="siteImages.editMode" type="button" class="gparts-edit" title="Выбрать, какие вкладки показывать" @click="tabsOpen = true">⚙︎ Вкладки</button>
       <label class="gdone gparts-done" title="Показывать только пройденные карточки"><input v-model="onlyDone" type="checkbox" /> пройдено</label>
       <UiSelect v-model="view" size="sm" class="gview" aria-label="Вид страницы" title="Вид страницы">
         <option v-for="v in VIEWS" :key="v.id" :value="v.id">{{ v.label }}</option>
@@ -169,6 +195,7 @@ onMounted(() => {
       </button>
     </div>
     <PhotoViewer :src="photo" @close="photo = null" />
+    <GrammarTabsEditor :open="tabsOpen" :items="availableParts" :hidden="hiddenTabs" @update:hidden="setHiddenTabs" @close="tabsOpen = false" />
   </div>
 </template>
 
@@ -180,6 +207,8 @@ onMounted(() => {
 .gcourse a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .gparts { display: flex; gap: 8px; margin: 14px 0 0; flex-wrap: wrap; align-items: center; }
 .gview { min-width: 0; width: 210px; }
+.gparts-edit { padding: 6px 12px; font: inherit; font-size: 13px; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 99px; cursor: pointer; }
+.gparts-edit:hover { border-color: var(--gold); }
 .gpart { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .gpart small { color: var(--muted); font-size: 12.5px; }
 .gpart.on { border-color: var(--gold); background: var(--gold-soft); }

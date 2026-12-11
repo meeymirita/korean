@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-10",
- "commits": 1402,
+ "generated": "2026-12-11",
+ "commits": 1404,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 131232,
+ "lines": 131277,
  "days": [
   {
    "d": "2026-10-21",
@@ -294,10 +294,17 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-10",
-   "n": 3,
-   "cum": 1402,
-   "add": 52,
-   "del": 161
+   "n": 4,
+   "cum": 1403,
+   "add": 63,
+   "del": 165
+  },
+  {
+   "d": "2026-12-11",
+   "n": 1,
+   "cum": 1404,
+   "add": 1,
+   "del": 1
   }
  ],
  "marks": [
@@ -761,7 +768,14 @@ export const GROWTH: Growth = {
    "title": "Грамматика: новый вид «списком» и окно карточки без фото",
    "summary": "На странице грамматики появился вид «Списком, по строкам» с нумерацией, вкладка «Мои карточки» стала «1A + Мои карточки», а окно карточки показывает только текст.",
    "items": 2,
-   "cum": 1402
+   "cum": 1403
+  },
+  {
+   "d": "2026-12-11",
+   "title": "Грамматика: вкладки можно скрыть",
+   "summary": "В режиме редактирования на странице грамматики появилась кнопка «Вкладки»: в окне отмечаешь, какие вкладки показывать, например убрать «Часть 1» и «Часть 2».",
+   "items": 2,
+   "cum": 1404
   }
  ]
 }
