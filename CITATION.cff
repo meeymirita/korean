@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "Если используете эту платформу или её данные, сошлитесь на неё так."
+title: "우리말: платформа для изучения корейского языка"
+type: software
+abstract: >-
+  Личная платформа для изучения корейского с нуля: словарь, грамматика с карточками,
+  игры и тренажёры, интервальное повторение, заметки и прогресс. Nuxt 4, NestJS,
+  PostgreSQL, Docker Compose.
+authors:
+  - alias: "meeymirita"
+    name: "meeymirita"
+repository-code: "https://github.com/meeymirita/korean"
+url: "https://korean.meeymirita.ru"
+date-released: "2026-12-11"
+keywords:
+  - корейский язык
+  - изучение языков
+  - Nuxt
+  - NestJS
+language: rus

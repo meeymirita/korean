@@ -101,4 +101,4 @@ docs/       документация по темам
 | [`docs/home-and-theme.md`](docs/home-and-theme.md) | главная, «О платформе», тема, общие окна, SEO |
 | [`docs/ideas.md`](docs/ideas.md) | идеи улучшений и нового функционала |
 
-Правила для разработки и договорённости с владельцем: [`CLAUDE.md`](CLAUDE.md).
+Правила для разработки и договорённости с владельцем: [`CLAUDE.md`](CLAUDE.md). Как вести проект: [`CONTRIBUTING.md`](CONTRIBUTING.md); что и когда появилось: [`CHANGELOG.md`](CHANGELOG.md) (собирается из истории сайта); как сослаться: [`CITATION.cff`](CITATION.cff).
