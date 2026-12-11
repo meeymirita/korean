@@ -106,7 +106,7 @@ export default defineNuxtConfig({
     }],
   },
   sitemap: {
-    // постоянные страницы из seo.ts (без noindex) + слова большого словаря из API (/api/dict/sitemap, около 45 тысяч адресов)
+    // постоянные страницы из seo.ts (без noindex) + слова для изучающих, подборки, указатели и русские страницы из API (/api/dict/sitemap, около 10,4 тысячи адресов; все слова вернёт SITEMAP_ALL=1)
     // lastmod постоянных страниц: дата последней записи «Истории» (она меняется, только когда на сайте что-то заметно поменялось)
     urls: pub.map(loc => ({ loc, lastmod: HISTORY[0]?.date })),
     sources: ['/api/dict/sitemap'],
