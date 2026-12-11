@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Окно «Теги картинок»: все теги библиотеки одним списком (кнопка «Теги» над списком в `ImagesTab.vue`): сколько картинок у каждого, переименовать
- * (если такой тег уже есть, они сольются), убрать у всех картинок, показать только картинки с этим тегом. Нужно, когда тег поставлен не тот и сразу многим.
+ * (если такой тег уже есть, они сольются), убрать у всех картинок. Нужно, когда тег поставлен не тот и сразу многим.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { askConfirm, confirmState } from '@/composables/useConfirm'
@@ -10,8 +10,7 @@ import { MAX_TAG_LEN, cleanTag } from '@/lib/tags'
 import { useImagesStore } from '@/stores/images'
 import { useToastStore } from '@/stores/toast'
 
-defineProps<{ active: string }>()
-const emit = defineEmits<{ show: [tag: string]; close: [] }>()
+const emit = defineEmits<{ close: [] }>()
 
 const store = useImagesStore()
 const toast = useToastStore()
@@ -88,7 +87,7 @@ async function drop(tag: string) {
     </header>
     <p v-if="!rows.length" class="itm-empty">{{ store.tagCounts.size ? 'Такого тега нет.' : 'Тегов у картинок пока нет.' }}</p>
     <ul v-else class="itm-list">
-      <li v-for="[tag, n] in rows" :key="tag" class="itm-row" :class="{ on: active === tag }">
+      <li v-for="[tag, n] in rows" :key="tag" class="itm-row">
         <template v-if="editing === tag">
           <input v-model="draft" class="itm-edit" :maxlength="MAX_TAG_LEN + 1" :aria-label="`Новое имя для ${tag}`" autofocus @keydown.enter.prevent="rename(tag)" @keydown.esc="editing = ''" />
           <button type="button" class="itm-b main" :disabled="!!busy" @click="rename(tag)">Сохранить</button>
@@ -99,7 +98,6 @@ async function drop(tag: string) {
           <span class="itm-n">{{ images(n) }}</span>
           <span v-if="busy === tag" class="itm-step">Сохраняю… {{ step }}</span>
           <span v-else class="itm-acts">
-            <button type="button" class="itm-b" :disabled="!!busy" @click="emit('show', tag)">{{ active === tag ? 'Показаны' : 'Показать' }}</button>
             <button type="button" class="itm-b" :disabled="!!busy" @click="startEdit(tag)">Переименовать</button>
             <button type="button" class="itm-b danger" :disabled="!!busy" @click="drop(tag)">Убрать у всех</button>
           </span>

@@ -309,9 +309,9 @@ async function purge(id: string) {
     <p v-if="movable && view === 'grid'" class="im-sorthint">Картинки можно двигать: тяни за картинку (на телефоне за значок ⠿), порядок сохранится.</p>
     <div v-if="view === 'list' && store.items.length" class="ir-bar">
       <button type="button" class="ir-tagbtn" :class="{ on: tagsOpen }" :aria-expanded="tagsOpen" @click="tagsOpen = !tagsOpen">Теги{{ imageTags.length ? ` (${imageTags.length})` : '' }}</button>
-      <span class="ir-bar-note">Все теги картинок в окне: переименовать, убрать у всех сразу, показать только с этим тегом</span>
+      <span class="ir-bar-note">Все теги картинок в окне: переименовать или убрать у всех сразу</span>
     </div>
-    <ImageTagManager v-if="view === 'list' && tagsOpen" :active="tagFilter" @show="tagFilter = tagFilter === $event ? '' : $event" @close="tagsOpen = false" />
+    <ImageTagManager v-if="view === 'list' && tagsOpen" @close="tagsOpen = false" />
     <ul v-if="view === 'list'" class="ir-list">
       <ImageRow v-for="it in shown" :key="it.id" :item="it" :thumb="thumbs[it.id]" :suggestions="suggestTags" @open="openId = $event" />
     </ul>
