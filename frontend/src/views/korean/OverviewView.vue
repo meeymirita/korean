@@ -65,9 +65,12 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <p class="back-row">
-      <RouterLink v-if="backTo" class="back-link" :to="backTo">← Назад</RouterLink>
-    </p>
+    <div class="back-row">
+      <RouterLink v-if="backTo" class="back-link" :to="backTo">
+        <b>←</b>
+        <span><em>Назад</em><small>к прошлой странице</small></span>
+      </RouterLink>
+    </div>
 
     <template v-if="result">
       <div v-if="!result.total" class="empty">
@@ -91,8 +94,12 @@ onBeforeUnmount(() => {
 .streak { font-size: 13px; padding: 8px 12px; border-radius: 16px; background: var(--surface); white-space: nowrap; }
 .streak b { font-size: 18px; }
 .ov .chip { text-decoration: none; color: inherit; }
-/* строка «← Назад» над блоками: место держится и без ссылки, чтобы блоки не прыгали при загрузке */
-.back-row { min-height: 34px; margin: 14px 4px 10px; }
-.back-link { display: inline-block; padding: 6px 14px; font-size: 13.5px; font-weight: 600; color: var(--muted); text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: 99px; }
-.back-link:hover { color: #fff; background: var(--gold); border-color: transparent; }
+/* строка «← Назад» над блоками: место держится и без ссылки, чтобы блоки не прыгали при загрузке; плашка-карточка с тенью (вариант 10, выбор владельца) */
+.back-row { min-height: 46px; margin: 14px 4px 10px; }
+.back-link { display: inline-flex; align-items: center; gap: 8px; padding: 6px 18px 6px 8px; font-size: 13.5px; font-weight: 600; color: #20265c; text-decoration: none; background: #fff; border-radius: 16px; box-shadow: 0 8px 22px rgba(111, 105, 190, .18); transition: box-shadow .15s, transform .15s; }
+.back-link b { display: grid; place-items: center; width: 34px; height: 34px; font-weight: 700; color: #8f7cf0; background: #f1eaff; border-radius: 11px; }
+.back-link span { display: grid; line-height: 1.2; }
+.back-link em { font-style: normal; font-weight: 700; }
+.back-link small { font-size: 11.5px; font-weight: 500; color: #6c70a8; }
+.back-link:hover { box-shadow: 0 10px 26px rgba(111, 105, 190, .3); transform: translateX(-2px); }
 </style>
