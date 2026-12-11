@@ -19,6 +19,13 @@ const progress = useProgressStore()
 const toast = useToastStore()
 const allTags = useAllTags(true)
 const uploadTags = ref<string[]>([])
+/** блок загрузки (зона, теги, грамматика) можно спрятать, чтобы он не занимал место: выбор помнится */
+const UPLOAD_HIDDEN_KEY = 'images_upload_hidden'
+const uploadOpen = ref(true)
+function toggleUpload() {
+  uploadOpen.value = !uploadOpen.value
+  try { localStorage.setItem(UPLOAD_HIDDEN_KEY, uploadOpen.value ? '' : '1') } catch { /* без запоминания */ }
+}
 /** раскрыт выбор пройденной грамматики для новых картинок */
 const gramNew = ref(false)
 const tagFilter = ref('')
@@ -42,6 +49,7 @@ async function showThumb(it: ImageItem) {
 watch(() => store.items, items => items.forEach(showThumb), { deep: true, immediate: true })
 
 onMounted(async () => {
+  try { uploadOpen.value = localStorage.getItem(UPLOAD_HIDDEN_KEY) !== '1' } catch { /* без запоминания */ }
   try {
     await store.load()
   } catch (e) {
@@ -201,24 +209,33 @@ async function purge(id: string) {
 
 <template>
   <div class="cb-body im">
-    <label class="im-drop" :class="{ on: dragging }" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="onDrop">
-      <input type="file" multiple :accept="ALLOWED.join(',')" :disabled="busy" @change="onPick" />
-      <b>{{ busy ? status : 'Перетащите картинки сюда или нажмите, чтобы выбрать' }}</b>
-      <small>JPEG, PNG, GIF, WebP · до {{ formatSize(store.maxFile) }} каждая</small>
-    </label>
-
-    <RouterLink to="/upload" class="im-bulk">Массовая загрузка: много картинок сразу, у каждой свои теги и описание →</RouterLink>
-
-    <TagInput v-model="uploadTags" :suggestions="allTags" label="Теги для новых картинок (необязательно)" />
-    <div class="im-gram">
-      <button type="button" class="im-gbtn" :class="{ on: gramNew }" :aria-expanded="gramNew" @click="gramNew = !gramNew">{{ gramNew ? 'Скрыть грамматику' : 'Выбрать грамматику' }}</button>
-      <GrammarTagPicker v-if="gramNew" v-model="uploadTags" />
-    </div>
-
     <div class="im-usage">
+      <slot name="back" />
+      <button type="button" class="im-uptoggle" :aria-expanded="uploadOpen" aria-controls="im-up" @click="toggleUpload">{{ uploadOpen ? 'Скрыть загрузку' : 'Загрузить картинки' }}</button>
       <span>{{ store.items.length }} шт. · занято {{ formatSize(store.used) }} (подробнее в «Настройках»)</span>
       <span v-if="!busy && status" class="im-ok">{{ status }}</span>
+      <span class="nt-bin im-bin">
+        <button type="button" :class="{ on: showTrash }" :aria-expanded="showTrash" @click="toggleTrash">Корзина{{ store.trashLoaded ? ` (${store.trash.length})` : '' }}</button>
+      </span>
     </div>
+    <div id="im-up" class="im-up" :class="{ shut: !uploadOpen }" :inert="!uploadOpen">
+      <div class="im-up-in">
+        <label class="im-drop" :class="{ on: dragging }" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="onDrop">
+          <input type="file" multiple :accept="ALLOWED.join(',')" :disabled="busy" @change="onPick" />
+          <b>{{ busy ? status : 'Перетащите картинки сюда или нажмите, чтобы выбрать' }}</b>
+          <small>JPEG, PNG, GIF, WebP · до {{ formatSize(store.maxFile) }} каждая</small>
+        </label>
+
+        <RouterLink to="/upload" class="im-bulk">Массовая загрузка: много картинок сразу, у каждой свои теги и описание →</RouterLink>
+
+        <TagInput v-model="uploadTags" :suggestions="allTags" label="Теги для новых картинок (необязательно)" />
+        <div class="im-gram">
+          <button type="button" class="im-gbtn" :class="{ on: gramNew }" :aria-expanded="gramNew" @click="gramNew = !gramNew">{{ gramNew ? 'Скрыть грамматику' : 'Выбрать грамматику' }}</button>
+          <GrammarTagPicker v-if="gramNew" v-model="uploadTags" />
+        </div>
+      </div>
+    </div>
+
     <ul v-if="errors.length" class="im-err">
       <li v-for="e in errors" :key="e">{{ e }}</li>
     </ul>
@@ -235,9 +252,6 @@ async function purge(id: string) {
       <button v-for="t in imageTags" :key="t" type="button" class="tg-tag" :class="{ on: tagFilter === t }" @click="tagFilter = tagFilter === t ? '' : t">#{{ t }}</button>
     </div>
 
-    <div class="nt-bin">
-      <button type="button" :class="{ on: showTrash }" :aria-expanded="showTrash" @click="toggleTrash">Корзина{{ store.trashLoaded ? ` (${store.trash.length})` : '' }}</button>
-    </div>
     <TrashPanel v-if="showTrash" noun="Картинки" :items="store.trash.map(i => ({ id: i.id, title: i.caption || i.name, sub: formatSize(i.size), deletedAt: i.deletedAt }))" :loading="trashLoading" :error="trashError" @restore="restore" @purge="purge">
       <template #thumb="{ item }"><img v-if="thumbs[item.id]" class="tr-thumb" :src="thumbs[item.id]" alt="" /><span v-else class="tr-thumb"></span></template>
     </TrashPanel>

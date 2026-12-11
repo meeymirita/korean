@@ -148,15 +148,21 @@ onMounted(() => {
       <a :href="COURSE.telegram" target="_blank" rel="noopener">Telegram</a> ·
       <a :href="COURSE.instagram" target="_blank" rel="noopener">Instagram</a>
     </p>
-    <div class="gsearch">
-      <div v-if="!imgShown" class="sb">
+    <div v-if="!imgShown" class="gsearch">
+      <div class="sb">
         <input data-page-search v-model="q" type="text" autocomplete="off" placeholder="Найти правило: 은/는, прошедшее, урок 12…" />
         <button v-if="q" title="Очистить" aria-label="Очистить" @click="q = ''">✕</button>
       </div>
-      <button v-if="canImages" type="button" class="gparts-pics" :aria-pressed="imgShown" title="Библиотека картинок: загрузка, теги, описания" @click="imgOn = !imgOn">{{ imgShown ? '← К карточкам' : 'Картинки' }}</button>
-      <label v-if="progress.unlocked && !imgShown" class="gdone"><input v-model="onlyAhead" type="checkbox" /> что впереди</label>
+      <button v-if="canImages" type="button" class="gparts-pics" :aria-pressed="imgShown" title="Библиотека картинок: загрузка, теги, описания" @click="imgOn = true">Картинки</button>
+      <label v-if="progress.unlocked" class="gdone"><input v-model="onlyAhead" type="checkbox" /> что впереди</label>
     </div>
-    <section v-if="imgShown" class="gparts-lib" aria-label="Картинки"><ImagesTab /></section>
+    <section v-if="imgShown" class="gparts-lib" aria-label="Картинки">
+      <ImagesTab>
+        <template #back>
+          <button type="button" class="im-back" @click="imgOn = false">← К карточкам</button>
+        </template>
+      </ImagesTab>
+    </section>
     <template v-else>
     <p v-if="cur === 3" class="gcourse">
       Книга 서울대 한국어+ 1B (единицы 9–16): всё, что Лера ещё даст по ней. Пока это заглушки «впереди»: когда тема будет разобрана, карточка заполнится по материалам Леры. Галочка «пройдено» справа скрывает ещё не пройденное: сними её, чтобы увидеть всю книгу.

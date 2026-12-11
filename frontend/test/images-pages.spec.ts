@@ -33,7 +33,14 @@ describe('картинки на «Грамматике» и «Словах»', (
     await flushPromises()
     expect(w.find('.gparts-lib').exists()).toBe(true)
     expect(w.find('.gg').exists()).toBe(false)
-    await w.find('.gparts-pics').trigger('click')
+    // «← К карточкам» стоит в одном ряду с кнопкой загрузки и счётчиком картинок
+    expect(w.find('.gparts-pics').exists()).toBe(false)
+    // библиотека подгружается лениво
+    await vi.waitFor(() => expect(w.find('.im-usage .im-back').exists()).toBe(true))
+    const back = w.find('.im-usage .im-back')
+    expect(back.text()).toBe('← К карточкам')
+    expect(w.find('.im-usage .im-uptoggle').exists()).toBe(true)
+    await back.trigger('click')
     await flushPromises()
     expect(w.find('.gparts-lib').exists()).toBe(false)
     expect(w.find('.gg').exists()).toBe(true)
@@ -56,6 +63,19 @@ describe('картинки на «Грамматике» и «Словах»', (
     const direct = await mountSuspended(WordsView, { route: '/korean/words?view=images' })
     await flushPromises()
     expect(direct.find('section.api-page[aria-label="Картинки"]').exists()).toBe(true)
+  })
+
+  it('«Слова»: блок загрузки в библиотеке прячется кнопкой и выбор помнится', async () => {
+    const w = await mountSuspended(WordsView, { route: '/korean/words?view=images' })
+    await flushPromises()
+    expect(w.find('.im-up').classes()).not.toContain('shut')
+    await w.find('.im-uptoggle').trigger('click')
+    expect(w.find('.im-up').classes()).toContain('shut')
+    expect(w.find('.im-uptoggle').text()).toBe('Загрузить картинки')
+    expect(localStorage.getItem('images_upload_hidden')).toBe('1')
+    const again = await mountSuspended(WordsView, { route: '/korean/words?view=images' })
+    await flushPromises()
+    expect(again.find('.im-up').classes()).toContain('shut')
   })
 
   it('«Слова»: гостю кнопки «Картинки» нет', async () => {

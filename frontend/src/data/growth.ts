@@ -5,12 +5,12 @@ export interface Growth { generated: string; commits: number; first: { d: string
 
 export const GROWTH: Growth = {
  "generated": "2026-12-11",
- "commits": 1412,
+ "commits": 1413,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 131933,
+ "lines": 132336,
  "days": [
   {
    "d": "2026-10-21",
@@ -301,10 +301,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-11",
-   "n": 9,
-   "cum": 1412,
-   "add": 1087,
-   "del": 304
+   "n": 10,
+   "cum": 1413,
+   "add": 1475,
+   "del": 436
   }
  ],
  "marks": [
@@ -774,8 +774,8 @@ export const GROWTH: Growth = {
    "d": "2026-12-11",
    "title": "Картинки в библиотеке можно двигать, порядок сохраняется",
    "summary": "В библиотеке «Картинки» свою раскладку можно задать перетаскиванием: порядок хранится на сервере и виден после обновления страницы.",
-   "items": 4,
-   "cum": 1412
+   "items": 6,
+   "cum": 1413
   }
  ]
 }

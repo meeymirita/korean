@@ -114,10 +114,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
       <InboxPanel v-if="progress.unlocked" />
     </section>
     <section v-else-if="imgOn && canImages" class="api-page" aria-label="Картинки">
-      <div class="api-actions">
-        <button type="button" class="nw-add inbox-btn" @click="imgOn = false">← К словарю</button>
-      </div>
-      <ImagesTab />
+      <ImagesTab>
+        <template #back>
+          <button type="button" class="im-back" @click="imgOn = false">← К словарю</button>
+        </template>
+      </ImagesTab>
     </section>
     <SyllableSheet v-else-if="sylOn" @back="sylOn = false" />
     <template v-else>
