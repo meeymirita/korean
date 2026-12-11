@@ -177,6 +177,12 @@ const openDay = useQueryParam('day', '', week.value.map(c => c.key))
 <style scoped>
 .dash { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(285px, 1fr); gap: 18px; margin-top: 8px; }
 .dcol { display: grid; align-content: start; gap: 16px; min-width: 0; }
+/* левая колонка короче правой: лишняя высота делится поровну между «Сейчас изучаем» и «Слова на сегодня», чтобы обе колонки заканчивались на одной линии с «Всё получится» (пустого места снизу нет) */
+.dcol:first-child { display: flex; flex-direction: column; }
+.dcol:first-child > .hero, .dcol:first-child > .wpanel { flex: 1 1 auto; }
+.dcol:first-child > .wpanel { display: flex; flex-direction: column; }
+.dcol:first-child > .wpanel > .words { flex: 1; }
+.dcol:first-child > .wpanel .word { height: 100%; }
 .panel { background: var(--surface); border: 1px solid rgba(255, 255, 255, .95); border-radius: 21px; padding: 19px;
   box-shadow: var(--shadow); min-width: 0; }
 .sh { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 15px; }
