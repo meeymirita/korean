@@ -76,4 +76,23 @@ describe('ImageViewer', () => {
     expect(w.find('.iv-zoom').exists()).toBe(false)
     expect(w.find('.iv-view').exists()).toBe(true)
   })
+
+  it('крупно: ползунок справа меняет размер, щипок (Ctrl+колесо) тоже, обычное колесо и два пальца только двигают', async () => {
+    const { w } = setup('a', [item('a')])
+    await flushPromises()
+    await w.find('.iv-stage img').trigger('click')
+    const pct = () => (w.find('.iv-slide input').element as HTMLInputElement).value
+    const before = pct()
+    await w.find('.iv-slide input').setValue('400')
+    expect(pct()).not.toBe(before)
+    expect(w.find('.iv-slide input').attributes('max')).toBe('800')
+    await w.find('.iv-zoom').trigger('wheel', { deltaY: 100 })
+    const afterPlain = pct()
+    expect(afterPlain).toBe(pct())
+    await w.find('.iv-zoom').trigger('wheel', { deltaY: -100, ctrlKey: true })
+    await flushPromises()
+    expect(pct()).not.toBe(afterPlain)
+    await w.find('.iv-slide button[aria-label="Уменьшить"]').trigger('click')
+    expect(w.find('.iv-zoom').exists()).toBe(true)
+  })
 })

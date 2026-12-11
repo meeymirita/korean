@@ -2,14 +2,16 @@
 /**
  * Окно просмотра картинки из библиотеки (`ImagesTab.vue`): картинка слева целиком, справа название, описание, теги и действия.
  * Изменения сохраняются сами (уход из поля, переход к другой картинке, закрытие). Нажатие на картинку открывает её крупно:
- * колесо, кнопки «−», «+» и клавиши `+`, `−`, `0` меняют размер, «По размеру экрана» возвращает вписанный вид.
+ * ползунок справа, кнопки «−», «+», щипок на тачпаде (Ctrl + колесо) и клавиши `+`, `−`, `0` меняют размер, «По размеру экрана» возвращает вписанный вид.
+ * Увеличенную картинку двигают: тянуть мышью, пальцем или нажатием на тачпаде (`dragPointer`) либо двумя пальцами по тачпаду (обычная прокрутка).
  * Листает по списку `items` (в библиотеке это показанные сейчас картинки, с учётом поиска и фильтров).
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import GrammarTagPicker from '@/components/cabinet/GrammarTagPicker.vue'
 import TagInput from '@/components/cabinet/TagInput.vue'
 import { askConfirm } from '@/composables/useConfirm'
 import { useAllTags } from '@/composables/useAllTags'
+import { dragPointer } from '@/lib/dragdrop'
 import { errText } from '@/lib/http'
 import { MAX_CAPTION, MAX_DESCRIPTION, formatSize, useImagesStore, type ImageItem } from '@/stores/images'
 import { useToastStore } from '@/stores/toast'
@@ -62,11 +64,47 @@ function openZoom() {
   vp.value = { w: window.innerWidth, h: window.innerHeight }
   zoom.value = true
 }
-const zoomBy = (k: number) => { scale.value = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale.value * k)) }
-function onZoomWheel(e: WheelEvent) {
-  zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15)
+const zoomEl = ref<HTMLElement | null>(null)
+/** картинка больше окна: её можно двигать */
+const zoomBig = computed(() => {
+  const { w, h } = nat.value
+  return !!w && scale.value > 1.001 && (zoomW.value > vp.value.w - 40 || zoomW.value * (h / w) > vp.value.h - 40)
+})
+/** меняет масштаб, оставляя на месте ту точку картинки, что сейчас в середине окна (доля от размера прокручиваемого поля) */
+async function setScale(v: number) {
+  const el = zoomEl.value
+  const fx = el ? (el.scrollLeft + el.clientWidth / 2) / (el.scrollWidth || 1) : 0.5
+  const fy = el ? (el.scrollTop + el.clientHeight / 2) / (el.scrollHeight || 1) : 0.5
+  scale.value = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v))
+  await nextTick()
+  if (el) {
+    el.scrollLeft = fx * el.scrollWidth - el.clientWidth / 2
+    el.scrollTop = fy * el.scrollHeight - el.clientHeight / 2
+  }
 }
+const zoomBy = (k: number) => void setScale(scale.value * k)
+/** щипок на тачпаде приходит как колесо с Ctrl: меняем размер картинки; обычное колесо и два пальца двигают её (прокрутка) */
+function onZoomWheel(e: WheelEvent) {
+  if (!e.ctrlKey) return
+  e.preventDefault()
+  zoomBy(Math.exp(-e.deltaY * 0.01))
+}
+/** тянуть картинку: нажали, повели: окно прокручивается следом; после протяжки нажатие на фон не закрывает картинку */
+let stopDrag = () => {}
+let dragged = false
+let from = { x: 0, y: 0, l: 0, t: 0 }
+watch(zoomEl, el => {
+  stopDrag()
+  if (!el) return
+  stopDrag = dragPointer({
+    trigger: el,
+    onPress: (x, y) => { from = { x, y, l: el.scrollLeft, t: el.scrollTop }; dragged = false },
+    onMove: (x, y) => { el.scrollLeft = from.l - (x - from.x); el.scrollTop = from.t - (y - from.y) },
+    onEnd: (_x, _y, _vx, _vy, moved) => { dragged = moved },
+  })
+})
 function onZoomClick(e: MouseEvent) {
+  if (dragged) { dragged = false; return }
   if ((e.target as HTMLElement).tagName !== 'IMG') zoom.value = false
 }
 
@@ -156,12 +194,15 @@ function onKey(e: KeyboardEvent) {
     // в увеличении: + и − меняют размер, 0 возвращает по размеру экрана
     if (e.key === '+' || e.key === '=') zoomBy(1.25)
     else if (e.key === '-') zoomBy(1 / 1.25)
-    else if (e.key === '0') scale.value = 1
+    else if (e.key === '0') void setScale(1)
   } else if (!typing && e.key === 'ArrowLeft') step(-1)
   else if (!typing && e.key === 'ArrowRight') step(1)
 }
 onMounted(() => document.addEventListener('keydown', onKey, true))
-onBeforeUnmount(() => document.removeEventListener('keydown', onKey, true))
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKey, true)
+  stopDrag()
+})
 </script>
 
 <template>
@@ -204,7 +245,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey, true))
           </aside>
         </div>
       </div>
-      <div v-if="current && zoom && full" class="iv-zoom" role="dialog" aria-modal="true" aria-label="Картинка крупно" @wheel.prevent="onZoomWheel" @click="onZoomClick">
+      <div v-if="current && zoom && full" ref="zoomEl" class="iv-zoom" :class="{ big: zoomBig }" role="dialog" aria-modal="true" aria-label="Картинка крупно" @wheel="onZoomWheel" @click="onZoomClick">
         <div class="iv-zoom-in">
           <img :src="full" :alt="current.caption || current.name" draggable="false" :style="{ width: zoomW + 'px' }" />
         </div>
@@ -213,7 +254,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey, true))
           <button type="button" aria-label="Уменьшить" :disabled="scale <= MIN_SCALE" @click="zoomBy(1 / 1.25)">−</button>
           <span>{{ zoomPct }}%</span>
           <button type="button" aria-label="Увеличить" :disabled="scale >= MAX_SCALE" @click="zoomBy(1.25)">+</button>
-          <button type="button" class="fit" :disabled="scale === 1" @click="scale = 1">По размеру экрана</button>
+          <button type="button" class="fit" :disabled="scale === 1" @click="setScale(1)">По размеру экрана</button>
+        </div>
+        <div class="iv-slide" role="group" aria-label="Размер картинки" @click.stop>
+          <button type="button" aria-label="Увеличить" :disabled="scale >= MAX_SCALE" @click="zoomBy(1.25)">+</button>
+          <span class="iv-rail"><input type="range" :min="Math.round(MIN_SCALE * 100)" :max="MAX_SCALE * 100" step="5" :value="Math.round(scale * 100)" aria-label="Размер картинки" @input="setScale(Number(($event.target as HTMLInputElement).value) / 100)" /></span>
+          <button type="button" aria-label="Уменьшить" :disabled="scale <= MIN_SCALE" @click="zoomBy(1 / 1.25)">−</button>
         </div>
       </div>
       </div>
@@ -229,7 +275,16 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey, true))
 /* картинка закреплена внутри рамки: высокая не выходит за окно, широкая не вылезает вбок */
 .iv-stage > img { position: absolute; inset: 14px; width: calc(100% - 28px); height: calc(100% - 28px); object-fit: contain; border-radius: 10px; cursor: zoom-in; }
 .study.iv-root { display: contents; min-height: 0; }
-.iv-zoom { position: fixed; inset: 0; z-index: 310; overflow: auto; background: rgba(12, 14, 40, .92); cursor: zoom-out; }
+.iv-zoom { position: fixed; inset: 0; z-index: 310; overflow: auto; overscroll-behavior: contain; touch-action: none; background: rgba(12, 14, 40, .92); cursor: zoom-out; }
+.iv-zoom.big { cursor: grab; }
+.iv-zoom.big:active { cursor: grabbing; }
+.iv-zoom-in > img { user-select: none; }
+/* ползунок размера справа: сверху «+», снизу «−» */
+.iv-slide { position: fixed; top: 50%; right: 18px; z-index: 2; display: grid; justify-items: center; gap: 8px; padding: 10px 6px; transform: translateY(-50%); background: rgba(255, 255, 255, .92); border-radius: 99px; box-shadow: 0 8px 24px rgba(12, 14, 40, .4); }
+.iv-root .iv-slide button { width: 30px; height: 30px; padding: 0; font: inherit; font-size: 18px; line-height: 1; color: #20265c; background: #f1eaff; border: 0; border-radius: 50%; cursor: pointer; }
+.iv-root .iv-slide button:disabled { opacity: .4; cursor: default; }
+.iv-rail { display: block; width: 28px; height: 170px; }
+.iv-rail input { width: 170px; height: 28px; margin: 0; transform-origin: 0 0; transform: translate(0, 170px) rotate(-90deg); accent-color: #8f7cf0; cursor: pointer; }
 .iv-zoom-in { display: flex; box-sizing: border-box; min-width: 100%; min-height: 100%; padding: 20px; }
 .iv-zoom-in > img { flex: none; max-width: none; height: auto; margin: auto; border-radius: 8px; cursor: default; }
 .iv-root .iv-zoom > .iv-x { position: fixed; }
