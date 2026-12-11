@@ -4,7 +4,6 @@ import { useShortcutsStore } from '@/stores/shortcuts'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Avatar from '@/components/Avatar.vue'
-import ImagesTab from '@/components/cabinet/ImagesTab.vue'
 import NotesTab from '@/components/cabinet/NotesTab.vue'
 import NotificationsTab from '@/components/cabinet/NotificationsTab.vue'
 import TelegramTab from '@/components/cabinet/TelegramTab.vue'
@@ -66,12 +65,13 @@ const route = useRoute()
 const router = useRouter()
 const shortcuts = useShortcutsStore()
 const q = route.query.tab
-// отчёт вынесен на свою страницу: старый адрес ?tab=report ведёт туда
+// отчёт вынесен на свою страницу: старый адрес ?tab=report ведёт туда; картинки переехали на «Слова» (и есть на «Грамматике»)
 if (route.query.tab === 'report') void router.replace('/korean/report')
+if (route.query.tab === 'images') void router.replace('/korean/words?view=images')
 /** Нажатие на вкладку; «Отчёт» открывает отдельную страницу. */
 const openTab = (id: CabinetTab) => (id === 'report' ? void router.push('/korean/report') : (tab.value = id))
-const OWNER_ONLY = ['images', 'report', 'notifications', 'telegram', 'services']
-const TABS = ['repeat', 'week', 'notes', 'images', 'notifications', 'telegram', 'settings', 'services']
+const OWNER_ONLY = ['report', 'notifications', 'telegram', 'services']
+const TABS = ['repeat', 'week', 'notes', 'notifications', 'telegram', 'settings', 'services']
 const tab = ref<CabinetTab>(typeof q === 'string' && TABS.includes(q) && !(OWNER_ONLY.includes(q) && progress.isGuest) ? (q as CabinetTab) : 'overview')
 /** Вкладка записывается в адрес (?tab=…), поэтому после обновления страницы остаёмся на ней. */
 watch(tab, t => {
@@ -84,6 +84,7 @@ watch(
   raw => {
     const v = raw
     if (v === 'report') return void router.replace('/korean/report')
+    if (v === 'images') return void router.replace('/korean/words?view=images')
     const next = (typeof v === 'string' && TABS.includes(v) && !(OWNER_ONLY.includes(v) && progress.isGuest) ? v : 'overview') as CabinetTab
     if (next !== tab.value) tab.value = next
   },
@@ -95,8 +96,8 @@ const tabs = computed<[CabinetTab, string][]>(() => [
   ['week', 'Неделя'],
   ...(progress.isGuest ? [] : ([['report', 'Отчёт']] as [CabinetTab, string][])),
   ['notes', 'Заметки'],
-  // картинки, уведомления и база только у владельца: гость их не видит (сервер тоже отвечает ему 403)
-  ...(progress.isGuest ? [] : ([['images', 'Картинки'], ['notifications', 'Уведомления'], ['telegram', 'Telegram']] as [CabinetTab, string][])),
+  // уведомления и Telegram только у владельца: гость их не видит (сервер тоже отвечает ему 403)
+  ...(progress.isGuest ? [] : ([['notifications', 'Уведомления'], ['telegram', 'Telegram']] as [CabinetTab, string][])),
   ['settings', 'Настройки'],
   ...(progress.isGuest ? [] : ([['services', 'Сервисы']] as [CabinetTab, string][])),
 ])
@@ -139,7 +140,6 @@ const tabs = computed<[CabinetTab, string][]>(() => [
     <RepeatTab v-else-if="tab === 'repeat'" />
     <WeekTab v-else-if="tab === 'week'" />
     <NotesTab v-else-if="tab === 'notes'" />
-    <ImagesTab v-else-if="tab === 'images'" />
     <NotificationsTab v-else-if="tab === 'notifications'" />
     <TelegramTab v-else-if="tab === 'telegram'" />
     <section v-else-if="tab === 'services'" class="cb-services">

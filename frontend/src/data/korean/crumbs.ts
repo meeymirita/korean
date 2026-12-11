@@ -15,7 +15,6 @@ export const CABINET_TABS: Record<string, string> = {
   week: 'Неделя',
   report: 'Отчёт',
   notes: 'Заметки',
-  images: 'Картинки',
   notifications: 'Уведомления',
   telegram: 'Telegram',
   settings: 'Настройки',

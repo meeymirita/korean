@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import Cat from '@/components/Cat.vue'
 import Icon from '@/components/Icon.vue'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import MarkStar from '@/components/korean/MarkStar.vue'
@@ -15,6 +15,9 @@ import { useWordWindows } from '@/composables/useWordWindows'
 import { EXTRA } from '@/data/korean/study'
 import { TENSES, TENSE_NAMES, TENSE_ORDER } from '@/data/korean/tenses'
 import InboxPanel from '@/components/korean/InboxPanel.vue'
+
+/** Библиотека картинок (бывшая вкладка кабинета «Картинки»): грузится, только когда её открыли */
+const ImagesTab = defineAsyncComponent(() => import('@/components/cabinet/ImagesTab.vue'))
 
 const progress = useProgressStore()
 /** Слова со звёздочкой: фильтр «★ Важное» показывает только их прямо в списке. */
@@ -33,6 +36,10 @@ const API_NAME = 'API'
 const apiOn = usePersisted('words_inbox', false, v => typeof v === 'boolean')
 /** Лист «Корневые слоги» вместо таблицы (кнопка среди тем), с печатной версией */
 const sylOn = usePersisted('words_syl', false, v => typeof v === 'boolean')
+/** «Картинки» вместо таблицы: библиотека картинок и ссылка на массовую загрузку, только владелец; `?view=images` открывает её сразу */
+const imgOn = usePersisted('words_images', false, v => typeof v === 'boolean')
+if (useRoute().query.view === 'images') imgOn.value = true
+const canImages = computed(() => progress.unlocked && !progress.isGuest)
 /** Слово или предложение открывается окном по центру; слово внутри окна открывает соседнее окно (`WordWindows.vue`) */
 const windows = useWordWindows()
 const showWord = (d: Word) => windows.open(d.n)
@@ -93,7 +100,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 <template>
   <div class="wrap words-page">
     <SectionHead id="words" :sub="progress.unlocked ? '' : `словарь корейского · ${D.length} слов`" :big="D.length" />
-    <p v-if="!apiOn" class="wd-foot">
+    <p v-if="!apiOn && !(imgOn && canImages)" class="wd-foot">
       <RouterLink to="/dict">Большой словарь: 52 тысячи слов →</RouterLink>
       <button type="button" class="wd-api inbox-btn" :aria-pressed="apiOn" title="JSON-адреса и входящие слова и материалы" @click="apiOn = true">{{ API_NAME }}</button>
     </p>
@@ -105,6 +112,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         <a class="words-json" href="/api/public/sentences" target="_blank" rel="noopener" title="Все предложения с переводами одним файлом, только чтение">предложения в JSON ↗</a>
       </div>
       <InboxPanel v-if="progress.unlocked" />
+    </section>
+    <section v-else-if="imgOn && canImages" class="api-page" aria-label="Картинки">
+      <div class="api-actions">
+        <button type="button" class="nw-add inbox-btn" @click="imgOn = false">← К словарю</button>
+      </div>
+      <ImagesTab />
     </section>
     <SyllableSheet v-else-if="sylOn" @back="sylOn = false" />
     <template v-else>
@@ -145,6 +158,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     <h2 v-if="!qs.length && !fav && !picked" class="wd-topics-h">
       <RouterLink to="/korean/review" class="wd-topics-toggle" title="Повторение: выбери группу слов и повторяй только её"><span class="wd-topics-arrow" aria-hidden="true">▸</span>Закрепление по темам</RouterLink>
       <button type="button" class="wd-topics-toggle wd-syl-btn" title="Слоги-корни со словами из словаря, с печатной версией (PDF)" @click="sylOn = true"><Icon name="book" /> Корневые слоги</button>
+      <button v-if="canImages" type="button" class="wd-topics-toggle wd-syl-btn" title="Библиотека картинок: загрузка, теги, описания" @click="imgOn = true"><Icon name="picture" /> Картинки</button>
     </h2>
     <div v-if="rows.length" class="tb" :class="{ 'tn-on': HAS_TENSES }">
       <div class="row h"><span>№</span><span>Корейский</span><template v-if="HAS_TENSES"><span>Настоящее</span><span>Прошедшее</span><span>Будущее</span></template><span>Чтение</span><span>Перевод</span><span>Предложение</span></div>

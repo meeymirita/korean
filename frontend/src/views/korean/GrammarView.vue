@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Icon from '@/components/Icon.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import GrammarShelf from '@/components/korean/GrammarShelf.vue'
@@ -19,6 +19,9 @@ import { COURSE } from '@/data/korean/course'
 import { useProgressStore } from '@/stores/progress'
 import { useSiteImagesStore } from '@/stores/siteImages'
 import { usePersisted } from '@/composables/usePersisted'
+
+/** Библиотека картинок (бывшая вкладка кабинета «Картинки»): грузится, только когда её открыли */
+const ImagesTab = defineAsyncComponent(() => import('@/components/cabinet/ImagesTab.vue'))
 
 /** Вид страницы: карточки (как было), книжная полка, колонки как в Finder, диалог «Что хочешь сказать?». В адресе `?view=`, плитки остаются в разметке для поисковиков. */
 const VIEWS = [
@@ -87,6 +90,12 @@ const cur = computed<0 | 1 | 2 | 3 | 4>(() => {
 const OWN_TWIN = new Set(['past', 'past_i'])
 const inTab = (g: (typeof G)[number], n: number) => viewTab(g) === n || (n === 0 && viewTab(g) === 1 && g.st === 'ok' && !OWN_TWIN.has(g.id))
 const q = ref('')
+/** «Картинки» вместо карточек: библиотека картинок, только владелец; `?view=images` открывает её сразу */
+const imgOn = usePersisted('grammar_images', false, v => typeof v === 'boolean')
+if (useRoute().query.view === 'images') imgOn.value = true
+const canImages = computed(() => progress.unlocked && !progress.isGuest)
+/** Библиотека открыта (и доступна): карточки и вкладки скрыты */
+const imgShown = computed(() => imgOn.value && canImages.value)
 /** Галочка «пройдено» справа от вкладок: по умолчанию включена, то есть показываются только пройденные карточки (решение владельца 2026-11-20). */
 const onlyDone = usePersisted('grammar_passed', true, v => typeof v === 'boolean')
 /** Только то, что впереди: карточки-заглушки (`ahead`) тем, которые ещё не проходили. */
@@ -128,11 +137,11 @@ onMounted(() => {
 <template>
   <div class="wrap grammar-page">
     <SectionHead id="grammar" :big="RULES_COUNT" />
-    <div class="chips">
+    <div v-if="!imgShown" class="chips">
       <button class="chip" :class="{ on: !sec }" @click="sec = ''"><Icon name="grammar" /> Все</button>
       <button v-for="s in SECS" :key="s" class="chip" :class="{ on: sec === s }" @click="sec = s"><Icon :name="SEC_ICON[s] ?? 'star'" /> {{ s }}</button>
     </div>
-    <p class="gcourse">
+    <p v-if="!imgShown" class="gcourse">
       Видеоуроки части 1 (уроки 1–30) и части 2 принадлежат каналу
       <a :href="COURSE.channel" target="_blank" rel="noopener">{{ COURSE.teacher }} · {{ COURSE.name }}</a>:
       корейский с носителем языка, к каждому уроку есть материалы, их можно скачать бесплатно.
@@ -140,12 +149,15 @@ onMounted(() => {
       <a :href="COURSE.instagram" target="_blank" rel="noopener">Instagram</a>
     </p>
     <div class="gsearch">
-      <div class="sb">
+      <div v-if="!imgShown" class="sb">
         <input data-page-search v-model="q" type="text" autocomplete="off" placeholder="Найти правило: 은/는, прошедшее, урок 12…" />
         <button v-if="q" title="Очистить" aria-label="Очистить" @click="q = ''">✕</button>
       </div>
-      <label v-if="progress.unlocked" class="gdone"><input v-model="onlyAhead" type="checkbox" /> что впереди</label>
+      <button v-if="canImages" type="button" class="gparts-pics" :aria-pressed="imgShown" title="Библиотека картинок: загрузка, теги, описания" @click="imgOn = !imgOn">{{ imgShown ? '← К карточкам' : 'Картинки' }}</button>
+      <label v-if="progress.unlocked && !imgShown" class="gdone"><input v-model="onlyAhead" type="checkbox" /> что впереди</label>
     </div>
+    <section v-if="imgShown" class="gparts-lib" aria-label="Картинки"><ImagesTab /></section>
+    <template v-else>
     <p v-if="cur === 3" class="gcourse">
       Книга 서울대 한국어+ 1B (единицы 9–16): всё, что Лера ещё даст по ней. Пока это заглушки «впереди»: когда тема будет разобрана, карточка заполнится по материалам Леры. Галочка «пройдено» справа скрывает ещё не пройденное: сними её, чтобы увидеть всю книгу.
     </p>
@@ -194,6 +206,7 @@ onMounted(() => {
         </div>
       </button>
     </div>
+    </template>
     <PhotoViewer :src="photo" @close="photo = null" />
     <GrammarTabsEditor :open="tabsOpen" :items="availableParts" :hidden="hiddenTabs" @update:hidden="setHiddenTabs" @close="tabsOpen = false" />
   </div>
@@ -209,6 +222,9 @@ onMounted(() => {
 .gview { min-width: 0; width: 210px; }
 .gparts-edit { padding: 6px 12px; font: inherit; font-size: 13px; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 99px; cursor: pointer; }
 .gparts-edit:hover { border-color: var(--gold); }
+.gparts-pics { padding: 8px 16px; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: rgba(255, 255, 255, .75); border: 1px solid var(--line); border-radius: 99px; cursor: pointer; }
+.gparts-pics:hover { border-color: var(--gold); }
+.gparts-pics[aria-pressed="true"] { color: var(--ink); border-color: var(--gold); background: var(--gold-soft); }
 .gpart { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .gpart small { color: var(--muted); font-size: 12.5px; }
 .gpart.on { border-color: var(--gold); background: var(--gold-soft); }

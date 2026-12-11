@@ -16,7 +16,7 @@ import { SearchClient } from '../search/search.client.js'
 import { YaDiskService } from '../yadisk/yadisk.service.js'
 import { TRASH_DAYS } from '../trash/trash.js'
 
-/** Назначение картинки: «Картинки» в кабинете (gallery), вложение заметки (note), обложка кабинета (cover), картинка из «Входящих» → «Грамматика» (grammar). Списки у каждого свои. */
+/** Назначение картинки: «Картинки» на страницах «Слова» и «Грамматика» (gallery), вложение заметки (note), обложка кабинета (cover), картинка из «Входящих» → «Грамматика» (grammar). Списки у каждого свои. */
 export const KINDS = ['gallery', 'note', 'cover', 'grammar'] as const
 /** Статус картинки «Грамматика»: new (прислана, не разобрана) и added (уже внесена на сайт). */
 export const GRAMMAR_STATUSES = ['new', 'added'] as const

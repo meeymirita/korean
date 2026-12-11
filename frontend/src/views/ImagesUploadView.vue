@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Массовая загрузка картинок (/upload): перетащить сразу много файлов, у каждого теги и описание, потом «Загрузить» одной кнопкой.
- * Картинки попадают в «Кабинет → Картинки» (kind gallery). Ссылка сюда — во вкладке «Картинки». Дизайн по макету владельца (сакура), в две колонки:
+ * Картинки попадают в библиотеку «Картинки» (kind gallery; страницы «Слова» и «Грамматика», кнопка «Картинки»). Ссылка сюда — внутри библиотеки. Дизайн по макету владельца (сакура), в две колонки:
  * слева загрузка и действия с выбранными, справа список файлов.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -18,7 +18,7 @@ import { useToastStore } from '@/stores/toast'
 
 /** Сколько файлов можно положить в список за раз. */
 const MAX_FILES = 100
-const BACK = '/korean/cabinet?tab=images'
+const BACK = '/korean/words?view=images'
 
 const progress = useProgressStore()
 const store = useImagesStore()
@@ -163,7 +163,7 @@ async function uploadAll() {
   busy.value = false
   status.value = ''
   const failed = rows.value.filter(r => r.state === 'error').length
-  if (done) toast.ok(`Загружено картинок: ${done}. Они в «Кабинете» на вкладке «Картинки»`)
+  if (done) toast.ok(`Загружено картинок: ${done}. Они в библиотеке «Картинки» (страница «Слова»)`)
   if (failed) toast.error(`Не загрузилось: ${failed}. Причина написана у файла, можно нажать «Загрузить» ещё раз`)
 }
 

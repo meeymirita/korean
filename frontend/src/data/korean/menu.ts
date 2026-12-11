@@ -109,7 +109,6 @@ const CABINET_TABS: MenuKid[] = [
   tab('cabinet', 'repeat', 'Повторить', 'arrows', 'слова, которые пора повторить', '/korean/cabinet?tab=repeat'),
   tab('cabinet', 'week', 'Неделя', 'calendar', 'цели и итоги недели', '/korean/cabinet?tab=week'),
   tab('cabinet', 'notes', 'Заметки', 'notebook', 'твои заметки и картинки к ним', '/korean/cabinet?tab=notes'),
-  tab('cabinet', 'images', 'Картинки', 'picture', 'картинки для страниц сайта', '/korean/cabinet?tab=images', true),
   tab('cabinet', 'notifications', 'Уведомления', 'bell', 'письма и напоминания', '/korean/cabinet?tab=notifications', true),
   tab('cabinet', 'telegram', 'Telegram', 'mail', 'уведомления в группу', '/korean/cabinet?tab=telegram', true),
   tab('cabinet', 'settings', 'Настройки', 'wrench', 'профиль, цель, копии и сброс', '/korean/cabinet?tab=settings'),
