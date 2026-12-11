@@ -188,6 +188,15 @@ export function dragEdge(o: EdgeDragOptions): () => void {
   }
 }
 
+/** Переставить `id` до или после `overId`. */
+export function moveId(ids: string[], id: string, overId: string, after: boolean): string[] {
+  const a = ids.filter(x => x !== id)
+  const i = a.indexOf(overId)
+  if (i < 0) return ids
+  a.splice(after ? i + 1 : i, 0, id)
+  return a
+}
+
 export interface DragSortOptions {
   /** Плитки (корешки), которые можно переставлять. */
   items: ArrayLike<Element>
@@ -233,7 +242,8 @@ export function dragSort(o: DragSortOptions): () => void {
         const y = this.pointerY - window.scrollY
         const own = slotOf(tile).getBoundingClientRect()
         // пока рука над своим местом, порядок не меняем
-        if (x > own.left && x < own.right && y > own.top - 30 && y < own.bottom) return
+        // допуск над своим местом: до 30 px, но не больше половины высоты (теги в две строки высотой 25 px иначе не переставить на строку выше)
+        if (x > own.left && x < own.right && y > own.top - Math.min(30, own.height / 2) && y < own.bottom) return
         let best: HTMLElement | null = null
         let bestDist = 120
         let after = false

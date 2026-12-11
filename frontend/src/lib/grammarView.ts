@@ -60,14 +60,8 @@ export function orderBy(cards: Gram[], saved: string[] | undefined): Gram[] {
   return cards.map((g, i) => [g, pos.has(g.id) ? pos.get(g.id)! : 1e6 + i] as const).sort((x, y) => x[1] - y[1]).map(x => x[0])
 }
 
-/** Переставить `id` до или после `overId`. */
-export function moveId(ids: string[], id: string, overId: string, after: boolean): string[] {
-  const a = ids.filter(x => x !== id)
-  const i = a.indexOf(overId)
-  if (i < 0) return ids
-  a.splice(after ? i + 1 : i, 0, id)
-  return a
-}
+/** Переставить `id` до или после `overId` (живёт в `dragdrop.ts`, здесь для полки и тестов). */
+export { moveId } from '@/lib/dragdrop'
 
 /** «Что ты хочешь сказать?»: раздел словами задачи. */
 export const INTENT: Record<string, string> = {
