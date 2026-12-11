@@ -2,7 +2,7 @@
 import Cat from '@/components/Cat.vue'
 import Icon from '@/components/Icon.vue'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import DashboardHome from '@/components/korean/DashboardHome.vue'
 import SearchResults from '@/components/SearchResults.vue'
 import { useSiteSearch } from '@/composables/useSiteSearch'
@@ -11,7 +11,8 @@ import { lastVisited } from '@/composables/useLastVisited'
 
 const progress = useProgressStore()
 
-const q = ref(String(useRoute().query.q ?? ''))
+const route = useRoute()
+const q = ref(String(route.query.q ?? ''))
 const input = ref<HTMLInputElement>()
 const site = useSiteSearch(q)
 const { result, run, stop } = site
@@ -22,7 +23,12 @@ function onKey(e: KeyboardEvent) {
     input.value?.focus()
   }
 }
+/** Страница, с которой пришли (история переходов внутри сайта); при открытии в новой вкладке её нет. Читается после загрузки: на сервере истории нет. */
+const router = useRouter()
+const backTo = ref('')
 onMounted(() => {
+  const b = (router.options.history.state as { back?: unknown }).back
+  if (typeof b === 'string' && b.startsWith('/') && b !== route.fullPath) backTo.value = b
   document.addEventListener('keydown', onKey)
   input.value?.focus()
   watch(q, run, { immediate: true })
@@ -59,6 +65,10 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
+    <p class="back-row">
+      <RouterLink v-if="backTo" class="back-link" :to="backTo">← Назад</RouterLink>
+    </p>
+
     <template v-if="result">
       <div v-if="!result.total" class="empty">
         <Cat name="think" />
@@ -81,4 +91,8 @@ onBeforeUnmount(() => {
 .streak { font-size: 13px; padding: 8px 12px; border-radius: 16px; background: var(--surface); white-space: nowrap; }
 .streak b { font-size: 18px; }
 .ov .chip { text-decoration: none; color: inherit; }
+/* строка «← Назад» над блоками: место держится и без ссылки, чтобы блоки не прыгали при загрузке */
+.back-row { min-height: 34px; margin: 14px 4px 10px; }
+.back-link { display: inline-block; padding: 6px 14px; font-size: 13.5px; font-weight: 600; color: var(--muted); text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: 99px; }
+.back-link:hover { color: #fff; background: var(--gold); border-color: transparent; }
 </style>
