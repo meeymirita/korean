@@ -114,7 +114,8 @@ function setupSort() {
     items: grid.value.querySelectorAll('.up-item'),
     slot: t => t.parentElement!,
     idOf: t => t.dataset.key!,
-    handle: '.up-grip',
+    // мышью тянется сама картинка, пальцем только значок ⠿ (иначе картинка мешала бы прокручивать страницу)
+    handle: window.matchMedia('(pointer: fine)').matches ? '.up-pic' : '.up-grip',
     onMove: (id, overId, after) => {
       if (busy.value) return
       const keys = moveId(rows.value.map(r => String(r.key)), id, overId, after)
@@ -250,7 +251,7 @@ onBeforeRouteLeave(async () => {
       </section>
 
       <p v-if="!rows.length" class="up-empty">Выбранные картинки появятся здесь: у каждой можно поставить теги и описание.</p>
-      <p v-if="rows.length > 1" class="up-hint">Карточки можно двигать за значок ⠿ на картинке: загрузка пойдёт в этом порядке.</p>
+      <p v-if="rows.length > 1" class="up-hint">Карточки можно двигать за картинку (на телефоне за значок ⠿): загрузка пойдёт в этом порядке.</p>
       <ul v-if="rows.length" ref="grid" class="up-grid">
         <li v-for="r in rows" :key="r.key" class="up-slot">
         <div class="up-item" :data-key="r.key" :class="{ busy: r.state === 'busy', bad: r.state === 'error', off: !r.picked }">
@@ -340,6 +341,7 @@ onBeforeRouteLeave(async () => {
 .up-item.busy { opacity: .55; }
 .up-item.bad { border-color: var(--bad); }
 .up-pic { position: relative; }
+@media (pointer: fine) { .up-item .up-pic { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; } }
 .up-thumb { display: block; width: 100%; height: 190px; object-fit: cover; border-radius: 14px; background: #f1eaff; }
 .up-check { position: absolute; top: 10px; left: 10px; width: 22px; height: 22px; accent-color: var(--accent); cursor: pointer; }
 .up .up-grip { position: absolute; left: 10px; bottom: 10px; width: 36px; height: 36px; padding: 0; font-size: 20px; line-height: 1; color: var(--ink); background: rgba(255, 255, 255, .92); border: 0; border-radius: 50%; box-shadow: 0 4px 12px rgba(32, 38, 92, .25); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
