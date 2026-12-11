@@ -33,6 +33,10 @@ tar -xzf korean.tar.gz
 Включить (от root): `sudo bash scripts/install-backup-timer.sh --now` (сначала можно `--print`: покажет службу и таймер, ничего не ставя; таймер в 03:30, `systemctl status korean-backup.timer`).
 Копия не удалась или не делалась больше 36 часов: сервер сам пришлёт сообщение в Telegram (тема «Тревоги», `docs/telegram.md`; письмом, если Telegram не отвечает; проверка раз в час, одно сообщение на случай). Вне сервера копии лежат на Яндекс.Диске (`docs/disk-and-telegram.md`).
 
+## Копия кода на GitLab
+
+Код хранится ещё и на `gitlab.com/meeymirita/korean` (с 2026-12-11, проект на GitLab.com). Основной остаётся GitHub: CI и выкладка идут от него. На рабочем компьютере у `origin` два адреса для пуша (`git remote -v`), поэтому один `git push` уходит в оба; в GitLab пуш идёт по SSH ключом `~/.ssh/id_gitlab`, он добавлен в проект как Deploy key с записью, а в репозитории указан `core.sshCommand` (это настройки клона в `.git/config`, в git их нет). В новом клоне: `git remote set-url --add --push origin <GitHub>` и `... <GitLab>`, потом `git config core.sshCommand "ssh -i ~/.ssh/id_gitlab -o IdentitiesOnly=yes"`. Если GitLab недоступен, пуш в GitHub всё равно проходит, а git сообщает об ошибке только по GitLab.
+
 ## Что показывает кабинет
 | Сообщение | Что делать |
 |---|---|
