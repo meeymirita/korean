@@ -201,6 +201,8 @@ export interface DragSortOptions {
   onEnd?: () => void
   /** Класс плитки, пока её тянут (по умолчанию `dragging`). */
   dragClass?: string
+  /** Селектор «ручки» внутри плитки: тянуть можно только за неё (остальная плитка с полями и кнопками работает как обычно). Нет ручки в плитке: плитка не тянется. Ручке нужен `touch-action: none`. */
+  handle?: string
 }
 
 /**
@@ -217,7 +219,7 @@ export function dragSort(o: DragSortOptions): () => void {
   load().then(Draggable => {
     if (dead) return
     const tiles = Array.from(o.items).filter((t): t is HTMLElement => t instanceof HTMLElement)
-    items = Draggable.create(tiles, {
+    const config = {
       type: 'x,y' as const,
       zIndexBoost: true,
       minimumMovement: 6,
@@ -271,7 +273,13 @@ export function dragSort(o: DragSortOptions): () => void {
         gsap.to(tile, { x: 0, y: 0, duration: 0.28, ease: 'back.out(1.6)', clearProps: 'transform' })
         o.onEnd?.()
       },
-    })
+    }
+    items = o.handle
+      ? tiles.flatMap(t => {
+          const trigger = t.querySelector(o.handle!)
+          return trigger ? Draggable.create(t, { ...config, trigger }) : []
+        })
+      : Draggable.create(tiles, config)
   }).catch(() => {})
   return () => {
     dead = true

@@ -4,7 +4,7 @@
  * Картинки попадают в библиотеку «Картинки» (kind gallery; страницы «Слова» и «Грамматика», кнопка «Картинки»). Ссылка сюда — внутри библиотеки.
  * Одна колонка (с 2026-12-11): сверху загрузка, потом действия с выбранными и сетка карточек; теги можно нажимать из пройденной грамматики (`GrammarTagPicker`).
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, onBeforeRouteLeave } from 'vue-router'
 import AuthGate from '@/components/AuthGate.vue'
 import GrammarTagPicker from '@/components/cabinet/GrammarTagPicker.vue'
@@ -12,7 +12,9 @@ import TagInput from '@/components/cabinet/TagInput.vue'
 import { askConfirm } from '@/composables/useConfirm'
 import { useAllTags } from '@/composables/useAllTags'
 import { errText } from '@/lib/http'
+import { dragSort } from '@/lib/dragdrop'
 import { passedGrammarTags } from '@/lib/grammarTags'
+import { moveId } from '@/lib/grammarView'
 import { cleanTags } from '@/lib/tags'
 import { ALLOWED, MAX_DESCRIPTION, UploadLimitError, formatSize, useImagesStore } from '@/stores/images'
 import { useProgressStore } from '@/stores/progress'
@@ -104,7 +106,34 @@ async function clearAll() {
   rows.value.forEach(r => URL.revokeObjectURL(r.url))
   rows.value = []
 }
-onBeforeUnmount(() => rows.value.forEach(r => URL.revokeObjectURL(r.url)))
+
+/* ---------- порядок карточек: тянуть за ⠿, загрузка идёт в этом порядке ---------- */
+const grid = ref<HTMLElement | null>(null)
+let stopSort = () => {}
+function setupSort() {
+  stopSort()
+  stopSort = () => {}
+  if (!grid.value) return
+  stopSort = dragSort({
+    items: grid.value.querySelectorAll('.up-item'),
+    slot: t => t.parentElement!,
+    idOf: t => t.dataset.key!,
+    handle: '.up-grip',
+    onMove: (id, overId, after) => {
+      if (busy.value) return
+      const keys = moveId(rows.value.map(r => String(r.key)), id, overId, after)
+      const byKey = new Map(rows.value.map(r => [String(r.key), r]))
+      rows.value = keys.map(k => byKey.get(k)!)
+    },
+  })
+}
+/** Набор карточек (не их порядок: иначе каждая перестановка пересоздавала бы перетаскивание под рукой) */
+const rowSet = computed(() => rows.value.map(r => r.key).sort((a, b) => a - b).join())
+watch([rowSet, grid], () => void nextTick(setupSort), { flush: 'post' })
+onBeforeUnmount(() => {
+  stopSort()
+  rows.value.forEach(r => URL.revokeObjectURL(r.url))
+})
 
 /* ---------- выбранные: теги, описание, удаление пачкой ---------- */
 const picked = computed(() => rows.value.filter(r => r.picked))
@@ -225,10 +254,13 @@ onBeforeRouteLeave(async () => {
       </section>
 
       <p v-if="!rows.length" class="up-empty">Выбранные картинки появятся здесь: у каждой можно поставить теги и описание.</p>
-      <ul v-else class="up-grid">
-        <li v-for="r in rows" :key="r.key" class="up-item" :class="{ busy: r.state === 'busy', bad: r.state === 'error', off: !r.picked }">
+      <p v-if="rows.length > 1" class="up-hint">Карточки можно двигать за значок ⠿ на картинке: загрузка пойдёт в этом порядке.</p>
+      <ul v-if="rows.length" ref="grid" class="up-grid">
+        <li v-for="r in rows" :key="r.key" class="up-slot">
+        <div class="up-item" :data-key="r.key" :class="{ busy: r.state === 'busy', bad: r.state === 'error', off: !r.picked }">
           <div class="up-pic">
             <img :src="r.url" :alt="r.file.name" class="up-thumb" />
+            <button v-if="rows.length > 1" type="button" class="up-grip" :disabled="busy" aria-label="Перетащить картинку" title="Потяни, чтобы поменять порядок">⠿</button>
             <input v-model="r.picked" type="checkbox" class="up-check" :disabled="busy" :aria-label="`Выбрать ${r.file.name}`" />
             <button type="button" class="up-x" :aria-label="`Убрать ${r.file.name}`" :disabled="r.state === 'busy'" @click="drop(r)">✕</button>
           </div>
@@ -242,6 +274,7 @@ onBeforeRouteLeave(async () => {
           <button type="button" class="up-gbtn" :class="{ on: r.open }" :aria-expanded="r.open" @click="r.open = !r.open">{{ r.open ? 'Скрыть грамматику' : 'Выбрать грамматику' }}</button>
           <GrammarTagPicker v-if="r.open" v-model="r.tags" />
           <input v-model="r.description" class="up-input" :maxlength="MAX_DESCRIPTION" placeholder="Описание (необязательно)" :aria-label="`Описание ${r.file.name}`" :disabled="r.state === 'busy'" />
+        </div>
         </li>
       </ul>
 
@@ -305,13 +338,17 @@ onBeforeRouteLeave(async () => {
 .up .tg-chip button { color: #fff; }
 
 .up-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
-.up-item { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: rgba(255, 255, 255, .85); border: 1px solid #fff; border-radius: 20px; box-shadow: var(--shadow); transition: opacity .2s; }
+.up-slot { display: flex; }
+.up-item { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px; background: rgba(255, 255, 255, .85); border: 1px solid #fff; border-radius: 20px; box-shadow: var(--shadow); transition: opacity .2s; }
 .up-item.off { opacity: .6; }
 .up-item.busy { opacity: .55; }
 .up-item.bad { border-color: var(--bad); }
 .up-pic { position: relative; }
 .up-thumb { display: block; width: 100%; height: 190px; object-fit: cover; border-radius: 14px; background: #f1eaff; }
 .up-check { position: absolute; top: 10px; left: 10px; width: 22px; height: 22px; accent-color: var(--accent); cursor: pointer; }
+.up .up-grip { position: absolute; left: 10px; bottom: 10px; width: 36px; height: 36px; padding: 0; font-size: 20px; line-height: 1; color: var(--ink); background: rgba(255, 255, 255, .92); border: 0; border-radius: 50%; box-shadow: 0 4px 12px rgba(32, 38, 92, .25); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.up .up-grip:disabled { opacity: .4; cursor: default; }
+.up-item.dragging { z-index: 20; cursor: grabbing; transition: none; box-shadow: 0 24px 40px rgba(60, 50, 140, .35); }
 .up-all input { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; }
 .up .up-x { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; padding: 0; font-size: 14px; color: var(--ink); background: rgba(255, 255, 255, .9); border: 0; border-radius: 50%; cursor: pointer; }
 .up .up-x:hover:not(:disabled) { background: #fff; color: var(--bad); }

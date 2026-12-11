@@ -5,12 +5,12 @@ export interface Growth { generated: string; commits: number; first: { d: string
 
 export const GROWTH: Growth = {
  "generated": "2026-12-11",
- "commits": 1406,
+ "commits": 1407,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 131502,
+ "lines": 131721,
  "days": [
   {
    "d": "2026-10-21",
@@ -301,10 +301,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-11",
-   "n": 3,
-   "cum": 1406,
-   "add": 318,
-   "del": 44
+   "n": 4,
+   "cum": 1407,
+   "add": 633,
+   "del": 209
   }
  ],
  "marks": [
@@ -775,7 +775,7 @@ export const GROWTH: Growth = {
    "title": "Загрузка картинок: новый вид и теги из пройденной грамматики",
    "summary": "Страница массовой загрузки картинок переделана: одна колонка, спокойный фон и карточки с крупными превью. Теги можно ставить нажатием из пройденной грамматики.",
    "items": 2,
-   "cum": 1406
+   "cum": 1407
   }
  ]
 }
