@@ -2,10 +2,11 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 /** Просмотр фото на весь экран. Слой 300 (выше окна грамматики 50); Esc закрывает только фото, а не окно под ним. */
-defineProps<{ src: string | null; alt?: string }>()
+const props = defineProps<{ src: string | null; alt?: string }>()
 const emit = defineEmits<{ close: [] }>()
 function onKey(e: KeyboardEvent) {
-  if (e.key !== 'Escape') return
+  // пока фото закрыто, Esc принадлежит окнам под ним (иначе просмотрщик, всегда стоящий на странице, съедал бы его)
+  if (e.key !== 'Escape' || !props.src) return
   e.stopImmediatePropagation()
   emit('close')
 }

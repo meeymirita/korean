@@ -30,11 +30,11 @@ korean_video/                  44 видеоурока: lesson-01.mp4 … lesson
 korean_vlog/                   видео влогов по папкам авторов: `<автор>/<номер видео на ютубе>.mp4` (jaerim, dora, ria, choisusu, sony), обложки `covers/<номер>.jpg` (`docs/data.md`, «Влог»)
 korean_manhwa/                 манхва: по папке на каждую (`<манхва>/index.json`, `<манхва>/<глава>/001.jpg …`, `cover.jpg` главы, своя обложка), `docs/manhwa.md`
 korean_music/                  музыкальный плеер: `<id>.<расширение>` песни и `<id>.jpg` обложки (`docs/music.md`)
-korean_grammar/                картинки карточек грамматики: lesson-1…10.webp и own-<id>.webp (владелец загружает и удаляет их прямо в открытой карточке)
+korean_grammar/                (с 2026-12-11 не используется: фото Юны к карточкам грамматики убраны из сайта; файлы на Диске остались, их можно удалить руками)
 korean_kgu/                    страницы учебника Korean Grammar in Use: `1.webp … 384.webp` (номер страницы книги), владелец кладёт папкой; сервер отдаёт их сам, только владельцу (`docs/data.md`, «Учебник»)
 проверка связи.txt             создаётся кнопкой «Проверить отправку»
 ```
-Запасная копия `korean_grammar` лежит у владельца на компьютере (`~/Desktop/korean_grammar`), видео в `~/Movies/Korean-videos/`.
+Запасная копия видео лежит у владельца на компьютере в `~/Movies/Korean-videos/`.
 
 Как открыть архив: `docs/backup.md` (команды `openssl enc -d …` и `tar`). Части для почты склеиваются `cat`, на Диск архив идёт целиком.
 
@@ -57,13 +57,8 @@ handle_path /video/* {
 ```
 Старая папка `/var/sites/korean-video` больше не нужна (можно удалить). Откат раздачи: вернуть в блок `root * /var/sites/korean-video`, `header Cache-Control "public, max-age=86400"`, `file_server`.
 
-**Картинки грамматики.** У карточки одно фото: файл `own-<id>.webp` (своя карточка) или `lesson-N.webp` (пройденный урок части 1) в папке `korean_grammar`; имя считает `photoKey` в `frontend/src/data/korean/grammarPhotos.ts`, урочная карточка может брать картинку своей (`TWIN`: `past` → `own-past_my`). Сайт открывает `/api/pic/grammar/<имя>.webp` (`backend/src/pic/pic.controller.ts`, тот же приём: 302 на Диск). В репозитории картинок нет.
-**Управление фото в открытой карточке (2026-11-12, только владелец, `GrammarModal.vue` + `composables/useGrammarPhotos.ts`).** При наведении на фото справа или на метку «Фото» в шапке появляются «Заменить» и «Удалить» (на планшете и телефоне кнопки на фото видны всегда); у карточки без фото стоит «＋ Загрузить фото» и метка «＋ Фото». Кнопки есть там, где фото показано: у своих карточек и у пройденных уроков части 1, открытых из «Мои карточки». Сервер:
-- `GET /api/pic/grammar` (открыт всем): `{ keys }`, имена файлов папки без расширения; сервер помнит список минуту. Сайт спрашивает его один раз за заход; до ответа и при сбое Диска работает список `PHOTO_KEYS` из кода, поэтому новое фото появляется без пуша;
-- `POST /api/pic/grammar/<имя>/file` (владелец): PNG, JPG, webp или GIF до 12 МБ; сервер поворачивает по EXIF, уменьшает до ширины 1280, сохраняет webp (качество 82) прямо на Диск поверх прежнего файла и сбрасывает ссылку из памяти (`forgetLink`);
-- `DELETE /api/pic/grammar/<имя>` (владелец, на сайте через `askConfirm`): файл уходит в **корзину Диска**, оттуда его можно вернуть.
-После загрузки сайт сам открывает фото с `?fresh=<время>`. У других посетителей заменённое фото сменится в течение 10–20 минут. Руками по-прежнему можно: положить в `korean_grammar` файл с нужным именем (webp, ширина около 1200).
-**Картинка не показывается после замены файла:** сервер помнит ссылку Диска 20 минут, браузер перенаправление 10 минут, а ссылка на заменённый файл уже мертва. Окно грамматики при ошибке загрузки один раз просит `?fresh=<время>`: сервер берёт новую ссылку (не чаще раза в 30 секунд на файл) и отвечает `no-store`. В CSP сайта для `img-src` и `media-src` разрешены `*.yandex.ru` и `*.yandex.net`, иначе включённая CSP заблокирует картинки и видео. Картинку «하고» заменили так: PNG → webp через `sharp` (`resize width 1280`, `quality 82`) → в `korean_grammar/own-hago.webp`.
+**Картинки грамматики (убраны 2026-12-11).** Фото Юны к карточкам грамматики (`korean_grammar`, `/api/pic/grammar`, загрузка и замена в открытой карточке) удалены полностью по решению владельца: нет ни сервера (`backend/src/pic`), ни управления, ни списка в коде. Вместо них на плашке «Фото» карточки открываются картинки библиотеки с тегом этой грамматики (`docs/progress.md`). Папка `korean_grammar` на Диске осталась нетронутой.
+**Картинка не показывается после замены файла (видео):** сервер помнит ссылку Диска 20 минут, браузер перенаправление 10 минут, а ссылка на заменённый файл уже мертва. В CSP сайта для `img-src` и `media-src` разрешены `*.yandex.ru` и `*.yandex.net`, иначе включённая CSP заблокирует картинки и видео.
 
 **Уведомления в Telegram:** см. `docs/telegram.md`.
 
@@ -80,7 +75,7 @@ handle_path /video/* {
 | Симптом | Что смотреть |
 |---|---|
 | в кабинете «Диск ✗» или в Telegram «Копия не легла на Яндекс.Диск» | `YADISK_TOKEN` (проверка: `curl -s -H "Authorization: OAuth $Y" https://cloud-api.yandex.net/v1/disk`, `$Y` из `.env`), место на Диске (112 ГБ), `docker compose logs backend --tail 50 \| grep -i диск` |
-| `/api/video/…` или `/api/pic/grammar/…` отвечает 404 | нет файла или папка названа не так (`korean_video`, `korean_grammar`, в корне, без вложенной папки), не выложен свежий деплой |
+| `/api/video/…` отвечает 404 | нет файла или папка названа не так (`korean_video`, в корне, без вложенной папки), не выложен свежий деплой |
 | `/video/…` 404 или не играет | блок `handle_path /video/*` в Caddyfile, `caddy validate`, `systemctl reload caddy`; откат на `Caddyfile.bak2` |
 | после деплоя «500 … dynamically imported module» | старая вкладка; обновить страницу, плагин `chunk-reload` делает это сам |
 | после деплоя пришлось вводить токен | так задумано: сеансы вне срока не живут, а новая сборка перезапускает вход |
@@ -101,6 +96,5 @@ curl -s -H "Authorization: OAuth $Y" https://cloud-api.yandex.net/v1/disk | grep
 | видео, картинки грамматики (раздача, список, загрузка и удаление владельцем) | `backend/src/video/`, `backend/src/pic/` |
 | сеансы входа | `backend/src/auth/` (`auth.service.ts`, `auth.guard.ts`, `session.controller.ts`, `twofa.service.ts`) |
 | блоки кабинета | `frontend/src/components/cabinet/` (`BackupBlock`, `TwoFaBlock`, `ReminderBlock`, `DigestBlock`, `LessonBlock`), окно входа `frontend/src/components/AuthGate.vue` |
-| имена картинок грамматики, список с Диска и кнопки владельца | `frontend/src/data/korean/grammarPhotos.ts`, `frontend/src/composables/useGrammarPhotos.ts`, `frontend/src/components/korean/GrammarModal.vue` |
 | загрузка видео с компьютера | `scripts/upload-videos.mjs` (токен из окружения или `.env`) |
-| тесты | `backend/test/yadisk.service.spec.ts`, `pic.controller.spec.ts`, `frontend/test/grammar-photos.spec.ts`, `tests/owner-session.test.mjs` (Telegram: `docs/telegram.md`) |
+| тесты | `backend/test/yadisk.service.spec.ts`, `tests/owner-session.test.mjs` (Telegram: `docs/telegram.md`) |

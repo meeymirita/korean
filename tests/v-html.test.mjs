@@ -11,7 +11,10 @@ const walk = d => readdirSync(d).flatMap(f => (statSync(join(d, f)).isDirectory(
 
 /** Выражения без esc/hl/F: каждое проверено руками, причина записана. Новое место сюда попадает только с объяснением. */
 const STATIC = {
-  'components/korean/GrammarModal.vue': { 'blocksHtml(current.b)': 'блоки карточки грамматики из data/korean/grammar.ts (blocksHtml только оборачивает их в <details>)' },
+  'components/korean/GrammarModal.vue': {
+    'parts.head': 'блоки карточки грамматики из data/korean/grammar.ts до блока «Глубже» (splitDeep только делит карточку на две части)',
+    'parts.deep': 'блок «Глубже» той же карточки (splitDeep оборачивает его в <details>)',
+  },
   'components/korean/RuleWindowCard.vue': { html: 'блоки карточки грамматики из data/korean/grammar.ts (blocksHtml), как в GrammarModal' },
   'components/korean/GrammarColumns.vue': { 'blocksHtml(card.b)': 'блоки карточки грамматики из data/korean/grammar.ts, как в GrammarModal' },
   'components/korean/GrammarShelf.vue': { 'pgBox(under.l)': 'страница книги из блоков карточки (data/korean/grammar.ts), названия через esc/F', 'pgBox(under.r)': 'то же, правая страница' },

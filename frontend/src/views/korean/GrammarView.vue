@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Icon from '@/components/Icon.vue'
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import GrammarShelf from '@/components/korean/GrammarShelf.vue'
@@ -9,19 +9,20 @@ import GrammarAsk from '@/components/korean/GrammarAsk.vue'
 import GrammarTabsEditor from '@/components/korean/GrammarTabsEditor.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import { useQueryParam } from '@/composables/useQueryParam'
-import PhotoViewer from '@/components/korean/PhotoViewer.vue'
-import { useGrammarPhotos } from '@/composables/useGrammarPhotos'
 import { useGrammarModal } from '@/composables/useGrammarModal'
 import { G, RULES_COUNT, SECS, tabOf } from '@/data/korean/grammar'
-import { bookKey } from '@/lib/grammarView'
+import { bookKey, plain as plainName } from '@/lib/grammarView'
 import { F } from '@/data/korean/render'
 import { COURSE } from '@/data/korean/course'
+import { grammarTagOf } from '@/lib/grammarTags'
+import { useImagesStore } from '@/stores/images'
 import { useProgressStore } from '@/stores/progress'
 import { useSiteImagesStore } from '@/stores/siteImages'
 import { usePersisted } from '@/composables/usePersisted'
 
 /** Библиотека картинок (бывшая вкладка кабинета «Картинки»): грузится, только когда её открыли */
 const ImagesTab = defineAsyncComponent(() => import('@/components/cabinet/ImagesTab.vue'))
+const GrammarPicsWindow = defineAsyncComponent(() => import('@/components/korean/GrammarPicsWindow.vue'))
 
 /** Вид страницы: карточки (как было), книжная полка, колонки как в Finder, диалог «Что хочешь сказать?». В адресе `?view=`, плитки остаются в разметке для поисковиков. */
 const VIEWS = [
@@ -73,7 +74,6 @@ const isBook1B = (g: { bk?: string }) => !!g.bk?.startsWith('1B ')
 const isBook2A = (g: { bk?: string }) => !!g.bk?.startsWith('2A ')
 /** Вкладка карточки: 3 для книги 1B, 4 для книги 2A, иначе по уроку (`tabOf`) */
 const viewTab = (g: (typeof G)[number]): 0 | 1 | 2 | 3 | 4 => (isBook1B(g) ? 3 : isBook2A(g) ? 4 : tabOf(g))
-const photo = ref<string | null>(null)
 /** Иконки вкладок-тем (имена из src/lib/icons.ts) */
 const SEC_ICON: Record<string, string> = {
   'Быть и отрицание': 'check', 'Частицы': 'puzzle', 'Место и направление': 'target', 'Глаголы и просьбы': 'pencil', 'Указатели и вопросы': 'question',
@@ -94,6 +94,19 @@ const q = ref('')
 const imgOn = usePersisted('grammar_images', false, v => typeof v === 'boolean')
 if (useRoute().query.view === 'images') imgOn.value = true
 const canImages = computed(() => progress.unlocked && !progress.isGuest)
+/** Картинки библиотеки с тегом грамматики карточки: на плашке «Фото» их число, по нажатию окно со всеми (владелец) */
+const images = useImagesStore()
+const picsByTag = computed(() => {
+  const m = new Map<string, number>()
+  for (const it of images.items) for (const t of it.tags) m.set(t, (m.get(t) ?? 0) + 1)
+  return m
+})
+const picsCount = (g: (typeof G)[number]) => picsByTag.value.get(grammarTagOf(g.ko)) ?? 0
+const picsCard = ref<(typeof G)[number] | null>(null)
+onMounted(() => {
+  if (canImages.value) void images.load().catch(() => undefined)
+})
+onBeforeUnmount(() => images.release())
 /** Библиотека открыта (и доступна): карточки и вкладки скрыты */
 const imgShown = computed(() => imgOn.value && canImages.value)
 /** Галочка «пройдено» справа от вкладок: по умолчанию включена, то есть показываются только пройденные карточки (решение владельца 2026-11-20). */
@@ -119,9 +132,6 @@ const list = computed(() => {
 /** Карточки выбранной вкладки. В разметку попадают все вкладки (скрытые через v-show): поисковики видят все карточки, а не одну вкладку. */
 const shown = computed(() => list.value.filter(g => inTab(g, cur.value)))
 const { open } = useGrammarModal()
-/** у каких карточек есть фото: список с Яндекс.Диска (до ответа сервера список из кода) */
-const { photoOf, load: loadPhotos } = useGrammarPhotos()
-onMounted(() => void loadPhotos())
 const route = useRoute()
 /** /korean/grammar?g=ayo сразу открывает карточку */
 onMounted(() => {
@@ -208,12 +218,12 @@ onMounted(() => {
           <span v-if="g.l && cur !== 0 && cur !== 3 && cur !== 4" class="pill l">{{ g.l }}</span>
           <span v-if="g.bk && (cur === 0 || cur === 3 || cur === 4)" class="pill l" title="Место в учебнике 서울대 한국어+ 문법 설명: книга, единица-урок и номер пункта">Книга {{ bookLabel(g.bk) }}</span>
           <span class="pill" :class="isOk(g) ? 's' : 'n'">{{ isOk(g) ? 'пройдено' : g.ahead ? 'впереди' : 'ещё рано' }}</span>
-          <span v-if="photoOf(g)" class="pill ph" role="button" tabindex="0" title="Показать фото Юны к этому правилу" @click.stop="photo = photoOf(g)!" @keydown.enter.stop.prevent="photo = photoOf(g)!">Фото</span>
+          <span v-if="picsCount(g)" class="pill ph" role="button" tabindex="0" title="Показать все картинки с тегом этой грамматики" @click.stop="picsCard = g" @keydown.enter.stop.prevent="picsCard = g">Фото {{ picsCount(g) }}</span>
         </div>
       </button>
     </div>
     </template>
-    <PhotoViewer :src="photo" @close="photo = null" />
+    <GrammarPicsWindow v-if="picsCard" open :title="plainName(picsCard.ko)" :ru="picsCard.ru" :tag="grammarTagOf(picsCard.ko)" @close="picsCard = null" />
     <GrammarTabsEditor :open="tabsOpen" :items="availableParts" :hidden="hiddenTabs" @update:hidden="setHiddenTabs" @close="tabsOpen = false" />
   </div>
 </template>

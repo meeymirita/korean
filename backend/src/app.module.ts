@@ -36,7 +36,6 @@ import { SearchModule } from './search/search.module.js'
 import { DictModule } from './dict/dict.module.js'
 import { JobsModule } from './jobs/jobs.module.js'
 import { NotifyModule } from './notify/notify.module.js'
-import { PicModule } from './pic/pic.module.js'
 import { KguModule } from './kgu/kgu.module.js'
 import { VideoModule } from './video/video.module.js'
 import { ManhwaModule } from './manhwa/manhwa.module.js'
@@ -47,7 +46,7 @@ import { YaDiskModule } from './yadisk/yadisk.module.js'
 import { WordsExportModule } from './wordsexport/wordsexport.module.js'
 
 @Module({
-  imports: [CacheModule, PicModule, KguModule, VideoModule, ManhwaModule, MusicModule, VoiceModule, TalksModule, YaDiskModule, NotifyModule, JobsModule, DbModule, EventsModule, AuthModule, GuestsModule, NotesModule, TrashModule, NewWordsModule, MaterialsModule, LearningModule, ProgressModule, ImagesModule, PlansModule, ChatModule, SetsModule, TranslationSetsModule, ExamsModule, PublicModule, SiteImgModule, ReminderModule, LessonModule, DigestModule, RuleModule, TopikModule, VlogModule, WordsExportModule, AdminModule, SearchModule, DictModule],
+  imports: [CacheModule, KguModule, VideoModule, ManhwaModule, MusicModule, VoiceModule, TalksModule, YaDiskModule, NotifyModule, JobsModule, DbModule, EventsModule, AuthModule, GuestsModule, NotesModule, TrashModule, NewWordsModule, MaterialsModule, LearningModule, ProgressModule, ImagesModule, PlansModule, ChatModule, SetsModule, TranslationSetsModule, ExamsModule, PublicModule, SiteImgModule, ReminderModule, LessonModule, DigestModule, RuleModule, TopikModule, VlogModule, WordsExportModule, AdminModule, SearchModule, DictModule],
   controllers: [HealthController, MetricsController, CspReportController],
   providers: [{ provide: APP_FILTER, useClass: ErrorFilter }, MetricsService, ContainerMetrics],
 })

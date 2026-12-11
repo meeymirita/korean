@@ -72,7 +72,7 @@ const PAGES: [string, () => string][] = [
   ['reading', () => readingHtml],
   ['numbers', numbersHtml],
 ]
-const SEL = 'h2.st, h3, summary, tr, .ph, .exl > div, .nm > div, p, .rule, .formula, .warn, .tip, .ok, .pron, pre, .dl i'
+const SEL = 'h2.st, h3, summary, tr, .ph, .exl > div, .nm > div, p, .rule, .formula, .warn, .tip, .ok, pre, .dl i'
 
 function chunksOf(tab: string, html: string): Chunk[] {
   const out: Chunk[] = []

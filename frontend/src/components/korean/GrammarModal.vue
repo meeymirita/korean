@@ -10,7 +10,7 @@ import { trainableRule } from '@/data/korean/rule-tasks'
 import { famOfCard, gameOfCard } from '@/game/families'
 import { useGrammarModal } from '@/composables/useGrammarModal'
 import { firstBlock } from '@/data/korean/grammar'
-import { F, blk, blocksHtml } from '@/data/korean/render'
+import { F, blk, splitDeep } from '@/data/korean/render'
 import { useShareCard } from '@/composables/useShareCard'
 import { useProgressStore } from '@/stores/progress'
 import { CHANNEL, videoOf } from '@/data/korean/course'
@@ -100,6 +100,8 @@ try {
 } catch {
   /* без хранилища остаётся значение по умолчанию */
 }
+/** Левая половина: карточка до блока «Глубже»; сам блок лежит справа (там, где раньше было фото грамматики) и открыт сразу */
+const parts = computed(() => (current.value ? splitDeep(current.value.b, true) : { head: '', deep: '' }))
 const gm = ref<HTMLElement>()
 const dragging = ref(false)
 function splitDown(e: PointerEvent) {
@@ -107,13 +109,26 @@ function splitDown(e: PointerEvent) {
   ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   dragging.value = true
 }
+/** ширину меняем не чаще раза за кадр: иначе на каждое движение мыши перерисовывается вся карточка и курсор залипает */
+let frame = 0
+let lastX = 0
 function splitMove(e: PointerEvent) {
   if (!dragging.value || !gm.value) return
-  const r = gm.value.getBoundingClientRect()
-  split.value = Math.min(0.75, Math.max(0.2, (r.right - e.clientX) / r.width))
+  // кнопку уже отпустили, а событие отпускания не пришло (вышли за окно, сменили вкладку): не тянем дальше, иначе ширина «плывёт» за курсором
+  if (e.buttons === 0) return splitUp()
+  lastX = e.clientX
+  if (frame) return
+  frame = requestAnimationFrame(() => {
+    frame = 0
+    if (!gm.value) return
+    const r = gm.value.getBoundingClientRect()
+    split.value = Math.min(0.75, Math.max(0.2, (r.right - lastX) / r.width))
+  })
 }
 function splitUp() {
   if (!dragging.value) return
+  cancelAnimationFrame(frame)
+  frame = 0
   dragging.value = false
   try {
     localStorage.setItem(SPLIT_KEY, String(split.value))
@@ -187,8 +202,8 @@ watch(current, g => (document.body.style.overflow = g ? 'hidden' : ''))
         <button title="Закрыть" aria-label="Закрыть" @click="close">✕</button>
       </div>
       <div ref="gm" class="gm" :class="{ dragging }" :style="{ '--vw': split * 100 + '%' }">
-        <div :key="current.id" class="gb rich" @click="pickExample" v-html="blocksHtml(current.b)"></div>
-        <div class="gsplit" role="separator" aria-orientation="vertical" title="Потяни, чтобы изменить ширину. Двойной щелчок возвращает как было" @pointerdown="splitDown" @pointermove="splitMove" @pointerup="splitUp" @pointercancel="splitUp" @dblclick="splitReset"><i></i></div>
+        <div :key="current.id" class="gb rich" @click="pickExample" v-html="parts.head"></div>
+        <div class="gsplit" role="separator" aria-orientation="vertical" title="Потяни, чтобы изменить ширину. Двойной щелчок возвращает как было" @pointerdown="splitDown" @pointermove="splitMove" @pointerup="splitUp" @pointercancel="splitUp" @lostpointercapture="splitUp" @dblclick="splitReset"><i></i></div>
         <aside class="gv">
           <video v-if="video" :key="video" class="gvp" :src="video" controls preload="metadata" @error="broken = video!"></video>
           <div v-else-if="broken" class="gvp stub">
@@ -199,7 +214,9 @@ watch(current, g => (document.body.style.overflow = g ? 'hidden' : ''))
           <p v-if="video && titleOfVideo(video)" class="vt">{{ titleOfVideo(video) }}</p>
           <p v-if="video" class="src">Видео в формате AV1: в Яндекс Браузере, Chrome и Firefox играет, в Safari и на части iPad может не открываться.</p>
           <p v-if="current.l && !mine" class="src">Автор видеоурока: <a :href="CHANNEL" target="_blank" rel="noopener">Учитель Ян · 양쌤의 한국어 교실</a></p>
+          <!-- ответ «Спросить ИИ» сразу под видео, выше длинного блока «Глубже»: иначе он открывался бы за нижним краем окна -->
           <div id="gm-ask-panel"></div>
+          <div v-if="parts.deep" :key="current.id" class="gdeep rich" @click="pickExample" v-html="parts.deep"></div>
         </aside>
       </div>
       <div v-if="picked" class="gbd" role="region" aria-label="Разбор примера">
@@ -219,5 +236,8 @@ watch(current, g => (document.body.style.overflow = g ? 'hidden' : ''))
 .study-modal .gbd-x:hover { background: var(--gold-soft); }
 
 .study-modal .gh .ask-host { margin: 0; display: inline-flex; }
-.study-modal .gh .ask-btn { height: 24px; padding: 0 12px; font-size: 12.5px; font-weight: 400; }
+/* общее правило шапки делает кнопки квадратными 34×34: у этой подпись, ширина по тексту */
+.study-modal .gh .ask-btn { width: auto; height: 24px; padding: 0 12px; font-size: 12.5px; font-weight: 400; white-space: nowrap; }
+/* нажатая кнопка (панель ответа открыта): цвет задан прямо, иначе белый текст оставался на бледном фоне */
+.study-modal .gh .ask-btn.on { color: #fff; background: #8f7cf0; border-color: #8f7cf0; }
 </style>

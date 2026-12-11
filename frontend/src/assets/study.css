@@ -131,12 +131,15 @@
 .study-modal:has(.gp.wide) { padding: 12px; }
 .study-modal .gm { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) 14px minmax(0, var(--vw, 46%)); }
 .study-modal .gm.dragging { user-select: none; cursor: col-resize; }
-.study-modal .gm.dragging .gvp { pointer-events: none; }
+.study-modal .gm.dragging .gvp, .study-modal .gm.dragging .gb, .study-modal .gm.dragging .gdeep { pointer-events: none; }
 .study-modal .gsplit { position: relative; cursor: col-resize; touch-action: none; display: flex; align-items: center; justify-content: center; border-left: 1px solid var(--line); }
 .study-modal .gsplit i { width: 5px; height: 56px; border-radius: 3px; background: var(--line); transition: background .15s, height .15s; }
 .study-modal .gsplit:hover i, .study-modal .gm.dragging .gsplit i { background: var(--gold); height: 84px; }
 .study-modal .gm .gb { padding: 8px 32px 36px; }
 .study-modal .gv { padding: 20px 26px; overflow-y: auto; }
+/* «Глубже» на правой половине: открыт сразу, без верхнего отступа сверху панели */
+.study-modal .gv .gdeep details.deep { margin-top: 0; }
+.study-modal .gv > * ~ .gdeep { margin-top: 18px; }
 .study-modal .gv .vt { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
 .study-modal .gvp { width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; background: #20265c; display: block; }
 .study-modal .gvp.stub { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #fff; text-align: center; }
@@ -145,9 +148,13 @@
 .study-modal .gv .src { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
 .study-modal .gv .src a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 900px) {
-  .study-modal .gm { display: flex; flex-direction: column-reverse; overflow-y: auto; }
+  /* на телефоне: видео и подписи сверху, потом текст карточки, потом «Глубже» (на компьютере он справа, где было фото) */
+  .study-modal .gm { display: flex; flex-direction: column; overflow-y: auto; }
   .study-modal .gm .gb { overflow: visible; padding: 8px 18px 28px; }
-  .study-modal .gv { border-bottom: 1px solid var(--line); padding: 16px 18px; overflow: visible; }
+  .study-modal .gv { display: contents; }
+  .study-modal .gv > * { order: -1; margin-left: 18px; margin-right: 18px; }
+  .study-modal .gv > #gm-ask-panel { order: 1; }
+  .study-modal .gv > .gdeep { order: 2; margin-bottom: 28px; }
   .study-modal .gsplit { display: none; }
 }
 
@@ -156,11 +163,29 @@
 .study .rich .rule, .study .rich .warn, .study .rich .tip, .study .rich .ok {
   padding: 11px 16px; margin: 14px 0; font-size: 15px; border-left: 3px solid; border-radius: 0 10px 10px 0; }
 .study .rich .rule { background: var(--gold-soft); border-color: var(--gold); font-size: 16px; }
-.study .rich .warn { background: var(--bad-bg); border-color: var(--bad); }
+/* «пунктирная рамка» (вид 7 из мастерской, выбор владельца 2026-12-11) */
+.study .rich .warn { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 2px dashed var(--bad); border-radius: 14px; }
+.study .rich .warn-title { margin: 0 0 8px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--bad); }
+.study .rich .warn-ico { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-top: 1px; font-size: 15px; font-weight: 800; line-height: 1; color: #fff; background: var(--bad); border-radius: 50%; }
+.study .rich .warn-body { flex: 1; min-width: 0; line-height: 1.5; }
+.study .rich .mk { display: inline-grid; place-items: center; width: 18px; height: 18px; margin: 0 2px; vertical-align: 1px; font-size: 11px; font-weight: 800; line-height: 1; border-radius: 50%; }
+.study .rich .mk.x { color: #fff; background: var(--bad); }
+.study .rich .mk.o { color: #fff; background: var(--ok); }
+.study .rich .mist-lead { margin: 0 0 10px; font-size: 14.5px; line-height: 1.5; }
+.study .rich .mist-cmp { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.study .rich .mist-side { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.study .rich .mist-lab { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.study .rich .mist-side.bad .mist-lab { color: var(--bad); }
+.study .rich .mist-side.good .mist-lab { color: var(--ok); }
+.study .rich .mist-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.study .rich .mist-chips i { padding: 5px 12px; font-style: normal; font-size: 17px; font-weight: 700; border-radius: 10px; }
+.study .rich .mist-side.bad .mist-chips i { color: var(--ink); background: #fff; border: 1px solid var(--bad); text-decoration: line-through; text-decoration-color: var(--bad); text-decoration-thickness: 2px; }
+.study .rich .mist-side.good .mist-chips i { color: var(--ok); background: var(--ok-bg); border: 1px solid var(--ok); }
+.study .rich .mist-arrow { font-size: 22px; font-weight: 700; color: var(--muted); }
+.study .rich .mist-why { margin: 10px 0 0; font-size: 14.5px; line-height: 1.5; }
 .study .rich .tip { background: rgba(43, 42, 39, .06); border-color: var(--muted); }
 .study .rich .ok { background: #654094; border-color: #4a2d70; border-radius: 10px; color: #fff; }
 .study .rich .ok * { color: inherit; }
-.study .rich .pron { color: var(--muted); font-size: 14px; margin: 10px 0; }
 .study .rich .pron:before { content: "🔊 "; }
 .study .rich .formula { font-family: var(--ko); font-size: 18px; font-weight: 700; text-align: center; padding: 12px;
   margin: 14px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }

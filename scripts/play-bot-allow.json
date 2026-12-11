@@ -4,11 +4,9 @@
     "api/dict/search": "в ночном прогоне на GitHub нет Meilisearch, поиск по большому словарю отвечает 503; на боевом сервере и в локальном стенде он есть"
   },
   "console": [
-    "api/pic/grammar",
     "api/dict/search"
   ],
   "network": [
-    "/api/pic/grammar",
     "/api/dict/search"
   ]
 }
