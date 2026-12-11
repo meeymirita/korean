@@ -228,7 +228,7 @@ export class RateLimiter implements OnModuleInit, OnModuleDestroy {
       res.setHeader('Retry-After', String(wait))
       return void res.status(429).json({ error: 'locked' })
     }
-    const heavy = req.method === 'POST' && /^\/api\/(images|guests|music)/.test(req.path)
+    const heavy = req.method === 'POST' && /^\/api\/(images|library-pics|guests|music)/.test(req.path)
     const dict = req.method === 'GET' && req.path.startsWith('/api/dict/') && !isInternal(req)
     const internal = isInternal(req)
     const bulk = req.method === 'GET' && !internal && /^\/api\/public\/(grammar|sentences)\/?$/.test(req.path)
@@ -257,7 +257,7 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
 
 /** Таймаут на запрос: зависшее соединение закрывается. Для загрузки картинок время больше. */
 export function requestTimeout(req: Request, res: Response, next: NextFunction) {
-  const ms = req.method === 'POST' && (req.path.startsWith('/api/images') || req.path === '/api/music/upload') ? UPLOAD_TIMEOUT : RESPONSE_TIMEOUT
+  const ms = req.method === 'POST' && (req.path.startsWith('/api/images') || req.path === '/api/library-pics' || req.path === '/api/music/upload') ? UPLOAD_TIMEOUT : RESPONSE_TIMEOUT
   req.setTimeout(ms)
   res.setTimeout(ms, () => {
     if (!res.headersSent) res.status(503).json({ error: 'timeout' })

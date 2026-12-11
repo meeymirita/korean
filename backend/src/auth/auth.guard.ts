@@ -31,9 +31,9 @@ export class AuthGuard implements CanActivate {
     if (who === 'session') throw new UnauthorizedException({ error: 'session' })
     const scope = who ? null : await this.auth.inboxScope(req.headers.authorization)
     if (scope) {
-      // временный токен входящих: чтение помеченных @InboxRead маршрутов; с записью (`write`) ещё POST помеченных @InboxWrite; всё остальное 403
+      // временный токен входящих: чтение помеченных @InboxRead маршрутов; с записью (`write`) ещё POST и PATCH помеченных @InboxWrite; всё остальное 403
       const read = req.method === 'GET' && this.reflector.getAllAndOverride<boolean>(INBOX_READ, targets)
-      const write = scope === 'write' && req.method === 'POST' && this.reflector.getAllAndOverride<boolean>(INBOX_WRITE, targets)
+      const write = scope === 'write' && (req.method === 'POST' || req.method === 'PATCH') && this.reflector.getAllAndOverride<boolean>(INBOX_WRITE, targets)
       if (!read && !write) {
         await this.events.log('inbox_denied', describeClient(req), ip)
         throw new ForbiddenException({ error: 'forbidden' })

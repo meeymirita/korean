@@ -39,6 +39,8 @@ export async function data() {
     about: plain(g.d),
     blocks: g.b.filter(b => b[0] !== 'deep').map(block),
   }))
+  const { passedGrammarTags } = await load('/src/lib/grammarTags.ts')
+  const tags = passedGrammarTags().map(t => ({ tag: t.tag, id: t.id, ko: t.ko, ru: t.ru }))
   const { TENSES } = await load('/src/data/korean/tenses.ts')
   const all = new Map(Object.entries(TRANSLATIONS))
   for (const t of Object.values(TENSES)) for (const [ko, ru] of t.s) all.set(ko, ru) // предложения «трёх времён» слов
@@ -47,17 +49,20 @@ export async function data() {
   for (const x of RULE_SENTENCES) all.set(x.ko, x.ru)
   for (const x of LONG_ALL) all.set(longText(x), x.ru)
   const sentences = [...all].map(([ko, ru]) => ({ ko, ru }))
-  return { grammar, sentences }
+  return { grammar, sentences, tags }
 }
 
 const lines = (name, rows) => `{"count": ${rows.length}, "${name}": [\n${rows.map(r => JSON.stringify(r)).join(',\n')}\n]}\n`
 
 /** Текст файла study.data.ts по текущим данным сайта (без даты, чтобы файл не менялся без причины). */
 export async function build() {
-  const { grammar, sentences } = await data()
+  const { grammar, sentences, tags } = await data()
   return `// Файл создаёт scripts/build-study-data.mjs из данных сайта, руками не править.
 /** Готовый ответ GET /api/public/grammar: пройденные карточки грамматики. */
 export const STUDY_GRAMMAR = ${JSON.stringify(lines('grammar', grammar))}
+
+/** Теги пройденной грамматики для картинок библиотеки (те же, что кнопки «Выбрать грамматику» на сайте): GET /api/library-pics/tags. */
+export const STUDY_GRAMMAR_TAGS: { tag: string; id: string; ko: string; ru: string }[] = ${JSON.stringify(tags, null, 2)}
 
 /** Готовый ответ GET /api/public/sentences: все предложения сайта с переводом. */
 export const STUDY_SENTENCES = ${JSON.stringify(lines('sentences', sentences))}
