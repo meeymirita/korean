@@ -15,7 +15,7 @@ describe('BullMQ scheduling policy', () => {
   })
 
   it('defines stable shared schedulers for digest, reminder, nightly backup and daily trash purge', () => {
-    expect(JOB_SCHEDULES.map(x => x.id)).toEqual(['digest-minute', 'reminder-minute', 'backup-nightly', 'trash-daily', 'notes-remind-minute', 'rule-minute'])
+    expect(JOB_SCHEDULES.map(x => x.id)).toEqual(['digest-minute', 'reminder-minute', 'backup-nightly', 'trash-daily', 'notes-remind-minute', 'rule-minute', 'plans-remind-minute'])
     expect(JOB_SCHEDULES[2]).toMatchObject({ repeat: { pattern: '30 2 * * *', tz: 'Asia/Novosibirsk' } })
   })
 })
@@ -77,9 +77,9 @@ describe('BackgroundJobs: без двойных запусков', () => {
     const jobs = new BackgroundJobs()
     for (const n of ['digest.tick', 'reminder.tick', 'notes.remind', 'rule.tick', 'backup.run', 'trash.purge']) jobs.register(n, async () => {})
     jobs.startLocalTimers()
-    expect(jobs.localTimerCount).toBe(6)
+    expect(jobs.localTimerCount).toBe(7)
     jobs.startLocalTimers() // повторный запуск ничего не добавляет
-    expect(jobs.localTimerCount).toBe(6)
+    expect(jobs.localTimerCount).toBe(7)
     jobs.stopLocalTimers()
     expect(jobs.localTimerCount).toBe(0)
   })

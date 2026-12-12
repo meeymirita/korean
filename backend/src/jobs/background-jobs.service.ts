@@ -12,6 +12,7 @@ export const JOB_SCHEDULES = [
   { id: 'trash-daily', repeat: { pattern: '40 3 * * *', tz: 'Asia/Novosibirsk' }, name: 'trash.purge' },
   { id: 'notes-remind-minute', repeat: { every: 60_000 }, name: 'notes.remind' },
   { id: 'rule-minute', repeat: { every: 60_000 }, name: 'rule.tick' },
+  { id: 'plans-remind-minute', repeat: { every: 60_000 }, name: 'plans.remind' },
 ] as const
 
 @Injectable()
@@ -109,6 +110,7 @@ export class BackgroundJobs implements OnApplicationBootstrap, OnModuleDestroy {
     every('reminder.tick', tick)
     every('notes.remind', tick)
     every('rule.tick', tick)
+    every('plans.remind', tick)
     every('backup.run', 6 * 3600_000, true)
     every('trash.purge', 6 * 3600_000, true)
   }

@@ -516,6 +516,19 @@ export function examDraftMail(saved: number, parts: number, site?: string): Mail
   return { subject: '우리말: экзамен не закончен', text, html: esc(text), tg, topic: 'remind' }
 }
 
+/** Напоминание о событии календаря («Неделя»): время, название и начало описания (тема «Напоминания»). */
+export function planRemindMail(o: { title: string; time: string; text: string; site?: string }): Mail {
+  const site = (o.site || 'https://korean.meeymirita.ru').replace(/\/$/, '')
+  const link = `${site}/korean/cabinet?tab=week`
+  const text = o.text.replace(/\s+/g, ' ').trim()
+  const lead = text.length > 200 ? text.slice(0, 200).trimEnd() + '…' : text
+  const title = `${o.time} · ${o.title.slice(0, 100)}`
+  const plain = `Скоро событие (우리말)\n\n${title}${lead ? `\n${lead}` : ''}\n\nОткрыть: ${link}`
+  const html = `<p><b>${esc(title)}</b></p>${lead ? `<p>${esc(lead)}</p>` : ''}<p><a href="${esc(link)}">Открыть неделю</a></p>`
+  const tg = tgCard({ topic: 'remind', title, lead, foot: 'Напоминание о событии: время ставится у самого события.', button: { text: 'Открыть неделю', url: link } })
+  return { subject: `우리말: скоро ${title}`, text: plain, html, tg, topic: 'remind' }
+}
+
 /** Напоминание по заметке: заголовок, начало текста (до 200 знаков) и кнопка на кабинет. */
 export function noteRemindMail(o: { title: string; text: string; site?: string }): Mail {
   const site = (o.site || 'https://korean.meeymirita.ru').replace(/\/$/, '')
