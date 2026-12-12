@@ -2,6 +2,7 @@
 import { Injectable } from '@nestjs/common'
 import { KNOWN_GRAMMAR, KNOWN_NOT_YET } from '../chat/curriculum.js'
 import { Db } from '../db/db.service.js'
+import { CARD_PREFIX } from '../progress/srs.js'
 import { ProgressService } from '../progress/progress.service.js'
 import { TranslationSetsService } from '../translation-sets/translation-sets.service.js'
 import { dayKey, grammarList, mistakesSummary, notYetList, streakOf, weakModes, wordsSummary } from './learning.summary.js'
@@ -20,7 +21,7 @@ export class LearningService {
     const week = await this.progress.report(7)
     const month = await this.progress.report(30)
     const days = await orm.day.findMany({ where: { total: { gt: 0 } }, select: { day: true } })
-    const words = (await orm.word.findMany()).map(w => ({ word: w.word, ok: w.ok, bad: w.bad, streak: w.streak, last: Number(w.last), kd: w.kd ? Number(w.kd) : null }))
+    const words = (await orm.word.findMany({ where: { NOT: { word: { startsWith: CARD_PREFIX } } } })).map(w => ({ word: w.word, ok: w.ok, bad: w.bad, streak: w.streak, last: Number(w.last), kd: w.kd ? Number(w.kd) : null }))
     const lastAnswer = words.reduce((m, w) => Math.max(m, w.last), 0)
     const passed = grammarList(KNOWN_GRAMMAR)
     const batches = [

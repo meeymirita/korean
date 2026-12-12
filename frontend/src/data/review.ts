@@ -1,6 +1,6 @@
 import { D, type Word } from '@/data/korean/words'
 import { dayKey, KNOWN_STREAK, type ProgressData, type WordStat } from '@/stores/progress'
-import { ivlOf, STEPS } from '@/lib/srs'
+import { CARD_PREFIX, ivlOf, STEPS } from '@/lib/srs'
 
 const DAY = 86_400_000
 
@@ -133,11 +133,14 @@ export const NEW_NOTE = 'новое слово'
 
 export interface SessionCard {
   word: Word
-  /** ключ слова в прогрессе; null у предложений и примеров (в очки слов не идут) */
+  /** ключ в прогрессе: само слово, у предложений и примеров `s:` + текст (расписание то же, выученными словами они не считаются) */
   key: string | null
   /** due — пора повторить; new — ещё не встречалось; extra — закрепление (срок повторения не подошёл или это предложение) */
   kind: 'due' | 'new' | 'extra'
 }
+
+/** Ключ карточки в прогрессе: у слов сам текст, у предложений и примеров (номер от 13000) с префиксом. */
+const cardKey = (w: Word) => (w.n >= 13000 ? CARD_PREFIX + w.k : w.k)
 
 const mix = <T>(list: T[], rnd: () => number): T[] => {
   const a = list.slice()
@@ -168,21 +171,19 @@ export function pickSession(cards: Word[], p: ProgressData, o: { size: number; n
   const rnd = o.rnd ?? Math.random
   const due: { word: Word; wrong: boolean; overdue: number }[] = []
   const fresh: Word[] = []
-  const rest: { word: Word; stat: WordStat }[] = []
   const loose: Word[] = []
+  const rest: { word: Word; stat: WordStat }[] = []
   const taken = new Set<string>()
   for (const word of cards) {
     const id = `${word.n}:${word.k}`
     if (taken.has(id)) continue
     taken.add(id)
-    if (word.n >= 13000) {
-      loose.push(word)
-      continue
-    }
-    const stat = p.words[word.k]
+    const stat = p.words[cardKey(word)]
     if (isHeld(stat, now)) continue
     if (!stat || stat.ok + stat.bad === 0) {
-      fresh.push(word)
+      // новые предложения дневным лимитом новых слов не ограничиваются: идут закреплением, расписание начинается с первого ответа
+      if (word.n >= 13000) loose.push(word)
+      else fresh.push(word)
       continue
     }
     const wait = waitMs(stat)
@@ -194,7 +195,7 @@ export function pickSession(cards: Word[], p: ProgressData, o: { size: number; n
   rest.sort((a, b) => a.stat.streak - b.stat.streak || a.stat.last - b.stat.last)
 
   const size = Math.max(1, Math.floor(o.size))
-  const key = (w: Word) => (w.n >= 13000 ? null : w.k)
+  const key = cardKey
   const out: SessionCard[] = due.slice(0, size).map(d => ({ word: d.word, key: key(d.word), kind: 'due' as const }))
   const news = mix(fresh, rnd).slice(0, Math.max(0, Math.min(Math.floor(o.newLeft), size - out.length)))
   out.push(...news.map(word => ({ word, key: key(word), kind: 'new' as const })))

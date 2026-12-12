@@ -5,6 +5,10 @@ export const MIN_EASE = 130
 export const MAX_IVL = 180
 export const HOLD_DAYS = 60
 
+/** Ключ предложения в таблице слов (как `CARD_PREFIX` на сайте): выученным словом оно не считается. */
+export const CARD_PREFIX = 's:'
+export const isCardKey = (k: string) => k.startsWith(CARD_PREFIX)
+
 export type Rating = 'again' | 'hard' | 'good'
 
 export interface SrsState {

@@ -16,6 +16,7 @@ import { usePersisted } from '@/composables/usePersisted'
 import { studyTime } from '@/data/weeks'
 import { useToastStore } from '@/stores/toast'
 import { useImagesStore } from '@/stores/images'
+import { isCardKey } from '@/lib/srs'
 import { useProgressStore } from '@/stores/progress'
 import { useSiteImagesStore } from '@/stores/siteImages'
 
@@ -64,7 +65,7 @@ const journey = computed(() => {
   const ok = sum(d.days)
   return [
     { n: String(dayCount), t: 'дней в пути' },
-    { n: String(Object.keys(d.words).filter(w => progress.status(w) === 'known').length), t: 'слов выучено' },
+    { n: String(Object.keys(d.words).filter(w => !isCardKey(w) && progress.status(w) === 'known').length), t: 'слов выучено' },
     { n: String(answers), t: `ответов${answers ? `, верных ${Math.round((ok / answers) * 100)}%` : ''}` },
     { n: studyTime(sum(d.time)), t: 'времени занятий' },
     { n: `${progress.info.level} · ${progress.info.title}`, t: 'уровень и звание' },

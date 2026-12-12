@@ -10,6 +10,7 @@ import { ruleLabel, summarize, type ExamBlock, type ExamMistake, type PointResul
 import { fetchT } from '@/lib/http'
 import { KNOWN_STREAK, useProgressStore } from '@/stores/progress'
 import { useToastStore } from '@/stores/toast'
+import { isCardKey } from '@/lib/srs'
 
 /** Лежит во вкладке «Пробник TOPIK I» на странице «Экзамены» (2026-11-20): заголовок у страницы общий. */
 const progress = useProgressStore()
@@ -87,7 +88,7 @@ const acc = computed(() => {
   const log = progress.data.log.filter(e => e.t >= since)
   return log.length >= 50 ? { share: log.filter(e => e.ok).length / log.length, n: log.length } : null
 })
-const siteKnown = computed(() => Object.values(progress.data.words).filter(w => w.streak >= KNOWN_STREAK).length)
+const siteKnown = computed(() => Object.entries(progress.data.words).filter(([k, w]) => !isCardKey(k) && w.streak >= KNOWN_STREAK).length)
 const measures = computed<Measures>(() => ({ vocab: vocabPart.value, vocabN: lastTest.value?.n ?? 0, grammar: grammarShare.value, accuracy: acc.value?.share ?? null }))
 
 const mode = ref<ListeningMode>('same')

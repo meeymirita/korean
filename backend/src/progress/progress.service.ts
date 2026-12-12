@@ -9,7 +9,7 @@ import { Db } from '../db/db.service.js'
 import { pruneImages } from '../images/images.service.js'
 import { Profile, Settings } from './progress.types.js'
 import { validWeekDays, validWeekOk } from '../study/week-goal.js'
-import { HOLD_DAYS, rate } from './srs.js'
+import { HOLD_DAYS, isCardKey, rate } from './srs.js'
 
 /** Слово считается выученным после стольких верных ответов подряд. */
 /** очков слова, с которых оно выучено (верный ответ +1, ошибка −1) */
@@ -348,7 +348,7 @@ export class ProgressService {
       const w = await orm.word.findUnique({ where: { word }, select: { streak: true, kd: true, ease: true, ivl: true } })
       const next = rate({ streak: w?.streak ?? 0, ease: w?.ease ?? undefined, ivl: w?.ivl ?? undefined }, ok ? (hard ? 'hard' : 'good') : 'again')
       const streak = next.streak
-      const kd = ok && !hard && streak >= KNOWN_STREAK && !w?.kd ? BigInt(t) : (w?.kd ?? null)
+      const kd = ok && !hard && streak >= KNOWN_STREAK && !w?.kd && !isCardKey(word) ? BigInt(t) : (w?.kd ?? null)
       await orm.word.upsert({
         where: { word },
         create: { word, ok: ok ? 1 : 0, bad: ok ? 0 : 1, streak, last: BigInt(t), kd, ease: next.ease, ivl: next.ivl },

@@ -22,7 +22,7 @@ function lcg(seed) {
 describe('сайт и сервер считают прогресс одинаково', () => {
   test('300 ответов за несколько дней: слова, серии, выученное, дни, очки, источники', async () => {
     const rand = lcg(42)
-    const words = ['사람', '학교', '친구', '물', '책', '집', '가다', '먹다']
+    const words = ['사람', '학교', '친구', '물', '책', '집', '가다', '먹다', 's:물 주세요.']
     const sources = ['game', 'trainer', 'today', 'review']
     const base = new Date(2026, 9, 1, 10, 0, 0).getTime()
     const steps = Array.from({ length: 300 }, (_, i) => ({
@@ -66,6 +66,7 @@ describe('сайт и сервер считают прогресс одинак�
     assert.deepEqual(remote.log, local.log, 'журнал последних ответов')
     assert.ok(Object.values(local.words).some(w => w.kd), 'в последовательности есть выученные слова')
     assert.ok(Object.values(local.words).some(w => w.ease && w.ease !== 250), 'расписание повторения менялось')
+    assert.ok(local.words['s:물 주세요.'] && !local.words['s:물 주세요.'].kd, 'предложение повторяется по расписанию, но выученным словом не становится')
     assert.ok(local.words['학교'].hold, 'слово отложено')
     assert.equal(local.words['책'].hold, undefined, 'отсрочка снята')
     assert.ok(Object.keys(local.days).length >= 5, 'несколько разных дней')

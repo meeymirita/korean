@@ -1,5 +1,6 @@
 import { KNOWN_STREAK, type ProgressData } from '@/stores/progress'
 import { levelOf } from '@/data/levels'
+import { isCardKey } from '@/lib/srs'
 
 export interface Achievement {
   id: string
@@ -11,7 +12,7 @@ export interface Achievement {
 }
 
 const correct = (p: ProgressData) => Object.values(p.sources).reduce((n, s) => n + s.ok, 0)
-const known = (p: ProgressData) => Object.values(p.words).filter(w => w.streak >= KNOWN_STREAK).length
+const known = (p: ProgressData) => Object.entries(p.words).filter(([k, w]) => !isCardKey(k) && w.streak >= KNOWN_STREAK).length
 /** Верных ответов в текущем календарном месяце (ключи days — «ГГГГ-ММ-ДД» по местному времени, как dayKey()). */
 const correctThisMonth = (p: ProgressData) => {
   const d = new Date()

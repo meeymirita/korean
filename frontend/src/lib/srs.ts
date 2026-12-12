@@ -14,6 +14,10 @@ export const MAX_IVL = 180
 /** На сколько дней «знаю на самом деле» убирает слово из повторения. */
 export const HOLD_DAYS = 60
 
+/** Предложения и примеры повторяются по тому же расписанию, но хранятся с этим префиксом ключа и в счёт выученных слов не идут. */
+export const CARD_PREFIX = 's:'
+export const isCardKey = (k: string) => k.startsWith(CARD_PREFIX)
+
 /** again — не помню, hard — вспомнил с трудом, good — помню. */
 export type Rating = 'again' | 'hard' | 'good'
 

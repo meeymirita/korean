@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import { CARD_PREFIX } from '../progress/srs.js'
 import { Db } from '../db/db.service.js'
 import { buildWordsAnki, buildWordsCsv, type WordsCsvRow } from './csv.js'
 import { EXPORT_VOCAB } from './vocab.js'
@@ -34,7 +35,7 @@ export class WordsExportService {
 
   private async rows() {
     const orm = await this.db.orm()
-    const stats = await orm.word.findMany({ select: { word: true, ok: true, bad: true, streak: true } })
+    const stats = await orm.word.findMany({ where: { NOT: { word: { startsWith: CARD_PREFIX } } }, select: { word: true, ok: true, bad: true, streak: true } })
     const written = await orm.newWord.findMany({ orderBy: { created: 'asc' }, select: { ko: true, reading: true, ru: true } })
     return collectRows(stats, written)
   }

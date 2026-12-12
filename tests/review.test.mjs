@@ -135,10 +135,15 @@ describe('раунд «Повторения»: pickSession и newToday', () => {
     assert.equal(pickSession(cards, p, { size: 10, newLeft: -2, now, rnd }).length, 0)
   })
 
-  test('предложения (номера от 13000) идут закреплением и без ключа слова', () => {
+  test('предложения (номера от 13000) идут по тому же расписанию с ключом «s:…»', () => {
     const sent = [{ ...D[0], n: 14000, k: '물 주세요.' }, { ...D[1], n: 14001, k: '뭐예요?' }]
-    const s = pickSession(sent, data({}), { size: 10, newLeft: 0, now, rnd })
-    assert.deepEqual(s.map(c => [c.kind, c.key]), [['extra', null], ['extra', null]])
+    const fresh = pickSession(sent, data({}), { size: 10, newLeft: 0, now, rnd })
+    assert.deepEqual(fresh.map(c => [c.kind, c.key.startsWith('s:')]), [['extra', true], ['extra', true]], 'новые предложения лимитом новых слов не ограничены')
+    const key = 's:물 주세요.'
+    const last = now - 5 * DAY
+    const p = data({ words: { [key]: { ok: 1, bad: 0, streak: 1, last }, 's:뭐예요?': { ok: 3, bad: 0, streak: 3, last: now - DAY } } })
+    const s = pickSession(sent, p, { size: 10, newLeft: 0, now, rnd })
+    assert.deepEqual(s.map(c => [c.kind, c.key]), [['due', key], ['extra', 's:뭐예요?']])
   })
 
   test('newToday считает разные новые слова из сегодняшних ответов «Повторения»', () => {

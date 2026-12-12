@@ -6,7 +6,7 @@ import { DAILY_GOAL, GOAL_OPTIONS, levelInfo, levelOf, validWeekDays, validWeekO
 import { canAddMark, cleanMarks, markKey, type MarkKind } from '@/lib/marks'
 import { disableGuestStorage, enableGuestStorage } from '@/lib/guestStorage'
 import { errText, fetchT } from '@/lib/http'
-import { HOLD_DAYS, rate } from '@/lib/srs'
+import { HOLD_DAYS, isCardKey, rate } from '@/lib/srs'
 
 /** Ошибка отнимает столько очков (но не ниже начала текущего уровня). Число то же на сервере (`WRONG_XP` в progress.service.ts). */
 const WRONG_XP = 3
@@ -382,7 +382,7 @@ export const useProgressStore = defineStore('progress', () => {
       w.streak = next.streak
       w.ease = next.ease
       w.ivl = next.ivl
-      if (o.ok && !hard && w.streak >= KNOWN_STREAK && !w.kd) {
+      if (o.ok && !hard && w.streak >= KNOWN_STREAK && !w.kd && !isCardKey(o.word)) {
         w.kd = now
         bloomed = true
       }
