@@ -3,6 +3,10 @@ import { computed, onMounted, ref } from 'vue'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import { CULTURE, CULTURE_CATS, type CultureCard } from '@/data/korean/culture'
 import { D, type Word } from '@/data/korean/words'
+import { seenLabel } from '@/lib/seen'
+import { useProgressStore } from '@/stores/progress'
+
+const progress = useProgressStore()
 
 type Cat = CultureCard['cat']
 const cat = ref<Cat | 'all'>('all')
@@ -50,6 +54,9 @@ const items = computed<Item[]>(() => {
           <span class="cat-badge">{{ CULTURE_CATS[it.card.cat] }}</span>
           <h3>{{ it.card.title }}</h3>
           <div class="d">{{ it.card.text }}</div>
+          <button v-if="progress.unlocked && !progress.isGuest" type="button" class="read-btn" :class="{ done: progress.seenAt('c', it.card.id) }" @click="progress.markSeen('c', it.card.id)">
+            {{ progress.seenAt('c', it.card.id) ? `читал ${seenLabel(progress.seenAt('c', it.card.id)!)}` : 'отметить прочитанным' }}
+          </button>
         </div>
         <div v-else class="gc culture-gc word-gc">
           <span class="cat-badge">Слово</span>
@@ -72,5 +79,7 @@ const items = computed<Item[]>(() => {
 .culture-gc.cat-holiday .cat-badge { background: rgba(255, 170, 210, .35); color: #9c2e6a; }
 .culture-gc.cat-etiquette .cat-badge { background: rgba(170, 220, 190, .4); color: #276b48; }
 .word-gc { border-style: dashed; }
+.read-btn { align-self: flex-start; margin-top: 10px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 99px; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
+.read-btn.done { border-color: transparent; background: var(--ok-bg); color: var(--ok); }
 .word-gc .cat-badge { background: var(--gold); color: #fff; }
 </style>

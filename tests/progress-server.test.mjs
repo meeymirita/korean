@@ -234,4 +234,21 @@ describe('сервер: прогресс в базе', () => {
     const rows = await withDb(t, db => db.all("SELECT type, info FROM events WHERE type LIKE '%login'"))
     assert.deepEqual(rows.map(r => [r.type, r.info]), [['login', 'владелец'], ['guest_login', 'Лера']])
   })
+
+  test('«читал последний раз»: отметки сливаются, новые вытесняют старые, неверные ключи и время — 400', async () => {
+    assert.equal((await ops({ type: 'settings', read: { 'g:man': 1000, 'c:food-1': 2000 } })).status, 200)
+    assert.equal((await ops({ type: 'settings', read: { 'g:man': 3000 } })).status, 200)
+    assert.deepEqual((await read()).settings.read, { 'g:man': 3000, 'c:food-1': 2000 })
+    for (const read of [{ 'x:man': 5 }, { 'g:man': -1 }, { 'g:man': 1.5 }, { 'g:ё': 5 }, [1], null]) {
+      assert.equal((await ops({ type: 'settings', read })).status, 400, JSON.stringify(read))
+    }
+    assert.deepEqual((await read()).settings.read, { 'g:man': 3000, 'c:food-1': 2000 })
+    for (let i = 0; i < 16; i++) {
+      const batch = Object.fromEntries(Array.from({ length: 20 }, (_, j) => [`g:k${i * 20 + j}`, 10_000 + i * 20 + j]))
+      assert.equal((await ops({ type: 'settings', read: batch })).status, 200)
+    }
+    const all = (await read()).settings.read
+    assert.equal(Object.keys(all).length, 300, 'не больше 300 отметок')
+    assert.ok(!('c:food-1' in all) && 'g:k319' in all, 'старые вытеснены новыми')
+  })
 })

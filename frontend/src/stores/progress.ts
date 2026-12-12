@@ -6,6 +6,7 @@ import { DAILY_GOAL, GOAL_OPTIONS, levelInfo, levelOf, validWeekDays, validWeekO
 import { canAddMark, cleanMarks, markKey, type MarkKind } from '@/lib/marks'
 import { disableGuestStorage, enableGuestStorage } from '@/lib/guestStorage'
 import { errText, fetchT } from '@/lib/http'
+import { cleanRead, SEEN_THROTTLE_MS, seenKey, type SeenKind } from '@/lib/seen'
 import { HOLD_DAYS, isCardKey, rate } from '@/lib/srs'
 
 /** Ошибка отнимает столько очков (но не ниже начала текущего уровня). Число то же на сервере (`WRONG_XP` в progress.service.ts). */
@@ -72,6 +73,8 @@ export interface Settings {
   marks: string[]
   /** свои сочетания клавиш: id пункта меню или вкладки кабинета → «mod+alt+shift+KeyG» */
   keys: Record<string, string>
+  /** «читал последний раз»: `g:<id>` и `c:<id>` → время в мс (`lib/seen.ts`) */
+  read?: Record<string, number>
 }
 
 export interface ProgressData {
@@ -107,7 +110,7 @@ export type Op =
   | { type: 'profile'; name?: string; avatar?: string; cover?: string }
   | { type: 'time'; day: string; seconds: number }
   | { type: 'mood'; day: string; mood: 'easy' | 'ok' | 'hard' }
-  | { type: 'settings'; goal?: number; weekDays?: number; weekOk?: number; cats?: string[]; gameCats?: Record<string, number> | null; marks?: string[]; keys?: Record<string, string> }
+  | { type: 'settings'; goal?: number; weekDays?: number; weekOk?: number; cats?: string[]; gameCats?: Record<string, number> | null; marks?: string[]; keys?: Record<string, string>; read?: Record<string, number> }
   | { type: 'import'; data: ProgressData }
 
 export interface GuestToken {
@@ -212,6 +215,7 @@ export function normalize(raw: unknown): ProgressData | null {
       gameCats: settings.gameCats && typeof settings.gameCats === 'object' ? settings.gameCats : null,
       marks: cleanMarks(settings.marks),
       keys: cleanBindings(settings.keys, SHORTCUT_IDS),
+      ...(Object.keys(cleanRead(settings.read)).length ? { read: cleanRead(settings.read) } : {}),
     },
   }
 }
@@ -471,6 +475,7 @@ export const useProgressStore = defineStore('progress', () => {
     if (s.gameCats !== undefined) cur.gameCats = s.gameCats
     if (s.marks) cur.marks = s.marks
     if (s.keys) cur.keys = s.keys
+    if (s.read) cur.read = cleanRead({ ...cur.read, ...s.read })
     data.value.updated = Date.now()
     queue({
       type: 'settings',
@@ -481,7 +486,17 @@ export const useProgressStore = defineStore('progress', () => {
       ...(s.gameCats !== undefined ? { gameCats: s.gameCats } : {}),
       ...(s.marks ? { marks: s.marks } : {}),
       ...(s.keys ? { keys: s.keys } : {}),
+      ...(s.read ? { read: s.read } : {}),
     })
+  }
+  /** Когда читал карточку (мс), если отмечено. */
+  const seenAt = (kind: SeenKind, id: string): number | undefined => data.value.settings.read?.[seenKey(kind, id)]
+  /** Запоминает, что карточку открыли сейчас; чаще раза в час не пишет. Гость ничего не сохраняет. */
+  function markSeen(kind: SeenKind, id: string) {
+    if (isGuest.value) return
+    const at = seenAt(kind, id)
+    if (at && Date.now() - at < SEEN_THROTTLE_MS) return
+    setSettings({ read: { [seenKey(kind, id)]: Date.now() } })
   }
 
   /** Настроение занятия («легко / нормально / тяжело»): прибавляется к счётчикам сегодняшнего дня. */
@@ -802,7 +817,7 @@ export const useProgressStore = defineStore('progress', () => {
   }
 
   return {
-    data, goal, info, todayOk, isMarked, toggleMark, addMood, goalDone, studyDays, status, light, setLight, record, holdWord, importXp, setProfile, setSettings, addTime,
+    data, goal, info, todayOk, isMarked, toggleMark, addMood, goalDone, studyDays, status, light, setLight, record, holdWord, importXp, setProfile, setSettings, seenAt, markSeen, addTime,
     token, bearer, session, sessionCreatedAt, needs2fa, setSession, unlocked, sync, syncMessage, init, restore, takeRestoredLogin, push, connect, connectSession, disconnect, exportJson, importJson, reset, needsConfirm,
     role, isGuest, guestExpires, guestPages, createGuest, listGuests, setGuestPages, revokeGuest,
   }

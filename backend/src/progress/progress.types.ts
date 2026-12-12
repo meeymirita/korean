@@ -18,4 +18,6 @@ export interface Settings {
   marks: string[]
   /** свои сочетания клавиш: id пункта меню или вкладки кабинета → «mod+alt+shift+KeyG» */
   keys: Record<string, string>
+  /** «читал последний раз»: `g:<id карточки>` и `c:<id культуры>` → время в мс (нет в старых данных) */
+  read?: Record<string, number>
 }

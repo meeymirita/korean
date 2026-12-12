@@ -57,6 +57,9 @@ const MAX_K_MARKS = 500
 const KEY_ID = /^(nav|cab):[a-z]{1,20}$/
 const KEY_COMBO = /^mod(\+alt)?(\+shift)?\+[A-Za-z0-9]{1,20}$/
 const MAX_KEYS = 40
+/** «Читал последний раз» (`settings.read`): вид ключа и лимит те же, что в `frontend/src/lib/seen.ts` (менять в обоих). */
+const READ_KEY = /^[gc]:[a-zA-Z0-9_-]{1,40}$/
+const MAX_READ = 300
 const MOOD_DAYS = 400
 const MOODS = ['easy', 'ok', 'hard'] as const
 
@@ -439,6 +442,16 @@ export class ProgressService {
       const entries = Object.entries(k).map(([id, c]) => (KEY_ID.test(id) && typeof c === 'string' && KEY_COMBO.test(c) ? ([id, c] as const) : bad('invalid keys')))
       if (new Set(entries.map(e => e[1])).size !== entries.length) bad('invalid keys')
       cur.keys = Object.fromEntries(entries)
+    }
+    if (op.read !== undefined) {
+      const r = op.read as Record<string, unknown> | null
+      if (!r || typeof r !== 'object' || Array.isArray(r) || Object.keys(r).length > 20) return bad('invalid read')
+      const merged: Record<string, number> = { ...(cur.read ?? {}) }
+      for (const [k, v] of Object.entries(r)) {
+        if (!READ_KEY.test(k) || typeof v !== 'number' || !Number.isInteger(v) || v <= 0 || v >= 1e14) return bad('invalid read')
+        merged[k] = v
+      }
+      cur.read = Object.fromEntries(Object.entries(merged).sort((a, b) => b[1] - a[1]).slice(0, MAX_READ))
     }
     await this.db.setMeta('settings', JSON.stringify(cur))
   }

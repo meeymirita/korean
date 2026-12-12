@@ -13,6 +13,7 @@ import { firstBlock } from '@/data/korean/grammar'
 import { F, blk, splitDeep } from '@/data/korean/render'
 import { useShareCard } from '@/composables/useShareCard'
 import { useProgressStore } from '@/stores/progress'
+import { seenLabel } from '@/lib/seen'
 import { CHANNEL, videoOf } from '@/data/korean/course'
 import { titleOfVideo } from '@/data/korean/videoTitles'
 
@@ -52,6 +53,17 @@ function train() {
 }
 const { share, busy } = useShareCard()
 const progress = useProgressStore()
+/** «Читал: вчера»: время прошлого открытия этой карточки (берётся до того, как отметим нынешнее). */
+const lastRead = ref<number | undefined>(undefined)
+watch(
+  () => current.value?.id,
+  id => {
+    if (!id || !progress.unlocked) return void (lastRead.value = undefined)
+    lastRead.value = progress.seenAt('g', id)
+    progress.markSeen('g', id)
+  },
+  { immediate: true },
+)
 /** «Пройдено» одно для всего сайта: `st: 'ok'` в данных (`grammar.ts`), личной отметки поверх нет. */
 const isOk = computed(() => current.value?.st === 'ok')
 /** Видео урока; если файла на сервере нет (или локально), показываем заглушку. */
@@ -185,6 +197,7 @@ watch(current, g => (document.body.style.overflow = g ? 'hidden' : ''))
           <div class="pl">
             <span class="pill">{{ current.s }}</span>
             <span v-if="current.l" class="pill l">{{ current.l }}</span>
+            <span v-if="lastRead" class="pill read" title="Когда ты открывал эту карточку в прошлый раз">читал {{ seenLabel(lastRead) }}</span>
             <span class="pill" :class="isOk ? 's' : 'n'">
               {{ isOk ? 'пройдено' : 'ещё рано' }}
             </span>
