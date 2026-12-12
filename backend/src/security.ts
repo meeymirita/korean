@@ -14,8 +14,10 @@ const num = (name: string, fallback: number) => {
 
 /** Запросов в минуту с одного адреса вообще. */
 export const LIMIT_PER_MIN = num('RATE_LIMIT_PER_MIN', 600)
-/** Тяжёлые маршруты (загрузка картинок, создание гостевых токенов) в минуту. */
+/** Создание гостевых токенов в минуту. */
 export const HEAVY_PER_MIN = num('RATE_HEAVY_PER_MIN', 40)
+/** Загрузки файлов (картинки, библиотека, музыка) в минуту: массовая загрузка картинок упиралась в 40. */
+export const UPLOAD_PER_MIN = num('RATE_UPLOAD_PER_MIN', 120)
 /** Запросов в минуту к открытому API словаря (/api/dict/...) с одного адреса: человеку хватает с запасом, сборщику словаря нет. Запросы самого сайта (изнутри) не считаются. */
 export const DICT_PER_MIN = num('RATE_DICT_PER_MIN', 90)
 /** Запросов в минуту от самого сайта (серверная часть Nuxt ходит в API с одного внутреннего адреса за всех посетителей): во столько раз больше обычного лимита. */
@@ -93,6 +95,7 @@ const PREFIX = 'rl:'
 export class RateLimiter implements OnModuleInit, OnModuleDestroy {
   private readonly all = new Map<string, Bucket>()
   private readonly heavy = new Map<string, Bucket>()
+  private readonly upload = new Map<string, Bucket>()
   private readonly dict = new Map<string, Bucket>()
   private readonly bulk = new Map<string, Bucket>()
   /** Когда последний раз предупредили, что запросы самого сайта подбираются к лимиту. */
@@ -168,7 +171,7 @@ export class RateLimiter implements OnModuleInit, OnModuleDestroy {
 
   private sweep() {
     const now = Date.now()
-    for (const m of [this.all, this.heavy, this.dict]) for (const [k, b] of m) if (now - b.start > MINUTE) m.delete(k)
+    for (const m of [this.all, this.heavy, this.upload, this.dict]) for (const [k, b] of m) if (now - b.start > MINUTE) m.delete(k)
     for (const [k, b] of this.bulk) if (now - b.start > HOUR) this.bulk.delete(k)
     for (const [k, b] of this.bad) if (b.until < now && now - b.first > LOCK_MIN * MINUTE) this.bad.delete(k)
   }
@@ -228,11 +231,12 @@ export class RateLimiter implements OnModuleInit, OnModuleDestroy {
       res.setHeader('Retry-After', String(wait))
       return void res.status(429).json({ error: 'locked' })
     }
-    const heavy = req.method === 'POST' && /^\/api\/(images|library-pics|guests|music)/.test(req.path)
+    const heavy = req.method === 'POST' && req.path.startsWith('/api/guests')
+    const upload = req.method === 'POST' && /^\/api\/(images|library-pics|music)/.test(req.path)
     const dict = req.method === 'GET' && req.path.startsWith('/api/dict/') && !isInternal(req)
     const internal = isInternal(req)
     const bulk = req.method === 'GET' && !internal && /^\/api\/public\/(grammar|sentences)\/?$/.test(req.path)
-    if (!this.hit(this.all, ip, internal ? LIMIT_PER_MIN * INTERNAL_FACTOR : LIMIT_PER_MIN) || (bulk && !this.hit(this.bulk, ip, BULK_PER_HOUR, HOUR)) || (dict && !this.hit(this.dict, ip, DICT_PER_MIN)) || (heavy && !this.hit(this.heavy, ip, HEAVY_PER_MIN))) {
+    if (!this.hit(this.all, ip, internal ? LIMIT_PER_MIN * INTERNAL_FACTOR : LIMIT_PER_MIN) || (bulk && !this.hit(this.bulk, ip, BULK_PER_HOUR, HOUR)) || (dict && !this.hit(this.dict, ip, DICT_PER_MIN)) || (heavy && !this.hit(this.heavy, ip, HEAVY_PER_MIN)) || (upload && !this.hit(this.upload, ip, UPLOAD_PER_MIN))) {
       res.setHeader('Retry-After', '60')
       return void res.status(429).json({ error: 'too many requests' })
     }

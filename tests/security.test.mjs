@@ -70,6 +70,13 @@ describe('сервер: защита', () => {
     assert.equal(codes.filter(c => c === 429).length, 3)
   })
 
+  test('загрузки файлов имеют свой, более высокий лимит', async () => {
+    const s = await start({ env: { RATE_HEAVY_PER_MIN: '2', RATE_UPLOAD_PER_MIN: '5' } })
+    const codes = []
+    for (let i = 0; i < 7; i++) codes.push((await s.call('POST', '/api/library-pics', OWNER, {})).status)
+    assert.equal(codes.filter(c => c === 429).length, 2)
+  })
+
   test('сверхдлинный токен и огромное тело отклоняются', async () => {
     const s = await start()
     assert.equal((await s.call('GET', '/api/progress', 'a'.repeat(5000))).status, 401)
