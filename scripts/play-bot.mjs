@@ -63,8 +63,18 @@ function findChrome() {
 }
 const chrome = spawn(findChrome(), [`--remote-debugging-port=${PORT}`, '--no-sandbox', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' })
 const sleep = ms => new Promise(r => setTimeout(r, ms))
-await sleep(1500)
-const targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()
+/** Ждёт, пока Chromium откроет порт отладки (на медленном раннере он стартует дольше полутора секунд). */
+const waitTargets = async () => {
+  for (let i = 0; i < 40; i++) {
+    await sleep(500)
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()
+      if (list.some(t => t.type === 'page')) return list
+    } catch {}
+  }
+  throw new Error(`Chromium не открыл порт отладки ${PORT} за 20 секунд`)
+}
+const targets = await waitTargets()
 const ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl)
 await new Promise(r => (ws.onopen = r))
 let msgId = 0
