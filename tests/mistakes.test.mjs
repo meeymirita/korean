@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { close, load, stubLocalStorage } from './_load.mjs'
 
 stubLocalStorage()
-const { mistakeWords, mistakeTasks } = await load('/src/data/mistakes.ts')
+const { mistakeWords, mistakeTasks, mistakeDiary } = await load('/src/data/mistakes.ts')
+const { G } = await load('/src/data/korean/grammar.ts')
 const { normalize } = await load('/src/stores/progress.ts')
 const { D } = await load('/src/data/korean/words.ts')
 after(close)
@@ -42,5 +43,35 @@ describe('мои ошибки', () => {
     assert.deepEqual(new Set(t.map(x => x.word)).size, 3)
     for (const x of t) assert.ok(x.options.includes(x.answer))
     assert.deepEqual(mistakeTasks(data({ [a]: stat(4, 0) })), [])
+  })
+})
+
+describe('дневник ошибок по темам', () => {
+  const NOW = 1_800_000_000_000
+  const DAY = 86_400_000
+  const card = G.find(g => g.st === 'ok')
+  const e = (ago, ok, g, q) => ({ t: NOW - ago * DAY, w: null, ok, s: 'game', d: { g, q, a: 'верно', y: 'не то' } })
+
+  test('собирает ошибки по правилам, сначала где их больше, с тремя свежими разными примерами', () => {
+    const log = [
+      e(0, false, card.id, 'пример 4'), e(1, false, card.id, 'пример 3'), e(1, false, card.id, 'пример 3'), e(2, false, card.id, 'пример 2'), e(3, false, card.id, 'пример 1'), e(3, true, card.id, 'пример 0'),
+      e(0, false, 'num', 'число'), e(0, true, 'num', 'число 2'),
+      e(1, true, 'part', 'без ошибок'),
+      e(2, false, 'нет такого', 'чужое'),
+      e(40, false, 'when', 'давно'),
+    ]
+    const rows = mistakeDiary(log, 30, 12, NOW)
+    assert.deepEqual(rows.map(r => r.id), [`rule:${card.id}`, 'mode:num'], 'правила без ошибок, чужие и старше 30 дней не попадают')
+    assert.equal(rows[0].bad, 5)
+    assert.equal(rows[0].total, 6)
+    assert.equal(rows[0].share, 83)
+    assert.deepEqual(rows[0].examples.map(x => x.q), ['пример 4', 'пример 3', 'пример 2'])
+    assert.ok(rows[0].link.query.game, 'есть ссылка потренировать')
+    assert.equal(rows[1].share, 50)
+  })
+
+  test('лимит строк работает', () => {
+    const log = ['num', 'when', 'form'].map(g => e(0, false, g, 'x'))
+    assert.equal(mistakeDiary(log, 30, 2, NOW).length, 2)
   })
 })

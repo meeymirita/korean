@@ -5,12 +5,12 @@ export interface Growth { generated: string; commits: number; first: { d: string
 
 export const GROWTH: Growth = {
  "generated": "2026-12-12",
- "commits": 1443,
+ "commits": 1444,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 134202,
+ "lines": 134398,
  "days": [
   {
    "d": "2026-10-21",
@@ -308,10 +308,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-12",
-   "n": 14,
-   "cum": 1443,
-   "add": 878,
-   "del": 246
+   "n": 15,
+   "cum": 1444,
+   "add": 982,
+   "del": 257
   }
  ],
  "marks": [
@@ -788,8 +788,8 @@ export const GROWTH: Growth = {
    "d": "2026-12-12",
    "title": "Повторение с интервалами и кнопкой «Трудно»",
    "summary": "Повторение слов теперь считает срок для каждого слова отдельно, как в SM-2: можно ответить «Помню», «Трудно» или «Не помню», а выученное слово убрать из повторения.",
-   "items": 9,
-   "cum": 1443
+   "items": 10,
+   "cum": 1444
   }
  ]
 }

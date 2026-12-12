@@ -31,25 +31,29 @@ export interface WeakRule {
 /** «Слабое» правило: точность ниже этого порога и хотя бы одна ошибка (100% и «0 ошибок» слабыми не бывают). */
 export const WEAK_BELOW = 90
 
+/** Режимы без карточки правила: подпись и куда вести «потренировать» (семейство частиц или игра). */
+const CATEGORIES: Record<string, { label: string; family?: string; game?: string }> = {
+  part: { label: 'Частицы', family: 'all' }, particles: { label: 'Частицы', family: 'all' },
+  ptext: { label: 'Семейства частиц', family: 'all' }, form: { label: 'Формы', game: 'form' }, type: { label: 'Формы', game: 'form' },
+  num: { label: 'Числа', game: 'num' }, count: { label: 'Числа', game: 'num' }, price: { label: 'Числа', game: 'num' }, assemble: { label: 'Числа', game: 'num' },
+  when: { label: 'Время', game: 'when' }, days: { label: 'Время', game: 'when' },
+}
+
+/** К какому правилу относится ответ с пометкой `d.g`: карточка грамматики или режим; нет пометки или она неизвестна: `undefined`. */
+export function ruleGroupOf(id: string | undefined): { id: string; label: string; family?: string; game?: string } | undefined {
+  if (!id) return undefined
+  const card = G.find(item => item.id === id)
+  if (card) return { id: `rule:${card.id}`, label: card.ru, family: famOfCard(card.id) }
+  return CATEGORIES[id] ? { id: `mode:${id}`, ...CATEGORIES[id]! } : undefined
+}
+
 /** Accuracy by grammar rule from the same answer journal used by cabinet reports. */
 export function weakRules(log: ProgressData['log'], days = 30, now = Date.now()): WeakRule[] {
   const since = now - days * 86_400_000
   const groups = new Map<string, WeakRule>()
-  const categories: Record<string, { label: string; family?: string; game?: string }> = {
-    part: { label: 'Частицы', family: 'all' }, particles: { label: 'Частицы', family: 'all' },
-    ptext: { label: 'Семейства частиц', family: 'all' }, form: { label: 'Формы', game: 'form' }, type: { label: 'Формы', game: 'form' },
-    num: { label: 'Числа', game: 'num' }, count: { label: 'Числа', game: 'num' }, price: { label: 'Числа', game: 'num' }, assemble: { label: 'Числа', game: 'num' },
-    when: { label: 'Время', game: 'when' }, days: { label: 'Время', game: 'when' },
-  }
   for (const answer of log) {
     if (answer.t < since || (answer.s !== 'trainer' && answer.s !== 'game')) continue
-    const id = answer.d?.g
-    let group: { id: string; label: string; family?: string } | undefined
-    if (id) {
-      const card = G.find(item => item.id === id)
-      if (card) group = { id: `rule:${card.id}`, label: card.ru, family: famOfCard(card.id) }
-      else if (categories[id]) group = { id: `mode:${id}`, ...categories[id]! }
-    }
+    const group = ruleGroupOf(answer.d?.g)
     if (!group) continue
     const stat = groups.get(group.id) ?? { ...group, ok: 0, bad: 0, accuracy: 0 }
     if (answer.ok) stat.ok++

@@ -6,7 +6,7 @@
 
 **Файлы.**
 - `views/korean/MistakesView.vue`: кнопка «Потренировать эти слова» / «Другой набор», `TaskSession` (`source="review"`, `mode="mistakes"`), таблица (первые 40, «Показать все N»), ссылка «Повторение по расписанию».
-- `data/mistakes.ts`: `mistakeWords(progress.data, limit)`, `mistakeTasks(progress.data, n = 10, pool = 30)`.
+- `data/mistakes.ts`: `mistakeWords(progress.data, limit)`, `mistakeTasks(progress.data, n = 10, pool = 30)`, `mistakeDiary(log, days = 30, limit = 12)` (с 2026-12-12 блок «По темам за 30 дней» над таблицей: правила и режимы с числом ошибок, до трёх последних разных примеров и ссылка «Потренировать →» через `weakLink`; подбор правила по `d.g` общий с `weakRules`, `ruleGroupOf` в `data/charts.ts`).
 
 **Как собирается.** `mistakeWords`: слова из словаря с `bad > 0`, порядок: больше ошибок, потом выше доля ошибок, потом по номеру. Чужие ключи (не из словаря) пропускаются. `mistakeTasks`: из 30 первых слов берутся 10 случайных, на слово одно задание вида `tr`, `back`, `read` или `blank` (по порядку случайному). Набор собирается по кнопке и не меняется, пока не нажать «Другой набор», чтобы таблица не прыгала при ответах.
 
@@ -14,7 +14,7 @@
 
 **Прогресс и награды.** Через `TaskSession`, `source: 'review'`.
 
-**Тесты.** `tests/mistakes.test.mjs`.
+**Тесты.** `tests/mistakes.test.mjs`, `frontend/test/mistakes-diary.spec.ts`.
 
 **Как расширять.** Эти же функции используют `pairs.ts` и `SyllablesView.vue` (слабые слова идут первыми): меняя порядок или размер `mistakeWords`, проверь их.
 
