@@ -63,7 +63,7 @@ function findChrome() {
 }
 const chrome = spawn(findChrome(), [`--remote-debugging-port=${PORT}`, '--no-sandbox', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' })
 const sleep = ms => new Promise(r => setTimeout(r, ms))
-/** Ждёт, пока Chromium откроет порт отладки (на медленном раннере он стартует дольше полутора секунд). */
+/** Ждёт, пока Chromium откроет порт отладки (на медленном сервере GitHub он стартует дольше полутора секунд). */
 const waitTargets = async () => {
   for (let i = 0; i < 40; i++) {
     await sleep(500)
