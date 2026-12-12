@@ -165,6 +165,29 @@ const sideToggle = (id: string) => (sideClosed.value = sideOpen(id) ? [...sideCl
 /** Каталог: быстрый старт и семь разделов (`CATALOG_SECTIONS`), поиск фильтрует и то и другое. */
 const byId = new Map(ALL_GAMES.map(g => [g.id, g]))
 const quick = computed(() => findCatalogGames(GAME_MIX).map(x => ({ ...x, ...QUICK_COLORS[x.id] })))
+/** Последний открытый режим помнится в браузере (`gh_last_game`); в каталоге над быстрым стартом плитка «Продолжить». Читается после оживления страницы, чтобы не ломать разметку с сервера. */
+const LAST_KEY = 'gh_last_game'
+const lastId = ref('')
+onMounted(() => {
+  try {
+    lastId.value = localStorage.getItem(LAST_KEY) ?? ''
+  } catch {
+    /* хранилища нет: плитки не будет */
+  }
+})
+watch(game, g => {
+  if (!g || !ALL_GAMES.some(x => x.id === g)) return
+  lastId.value = g
+  try {
+    localStorage.setItem(LAST_KEY, g)
+  } catch {
+    /* без запоминания */
+  }
+}, { immediate: true })
+const lastGame = computed(() => {
+  const g = ALL_GAMES.find(x => x.id === lastId.value)
+  return g ? { ...g, ...(QUICK_COLORS[g.id] ?? { bg: '#EEE8FF', fg: '#7661e4' }) } : null
+})
 const sections = computed(() =>
   CATALOG_SECTIONS.map(sec => ({ ...sec, list: findCatalogGames(sec.ids.map(id => byId.get(id)).filter((g): g is (typeof ALL_GAMES)[number] => !!g)) })).filter(sec => sec.list.length),
 )
@@ -265,6 +288,9 @@ watch(inGame, syncCatalogClass)
           </button>
         </header>
 
+        <div v-if="lastGame" class="gh-quick gh-last" aria-label="Продолжить">
+          <RouterLink :to="lastGame.to" class="gh-q"><span class="gh-qi" :style="{ background: lastGame.bg }"><img class="gi-img" :src="icon(lastGame.icon)" alt="" aria-hidden="true" /></span><span class="gh-qt"><b>Продолжить: {{ lastGame.name }}</b><small>последний открытый режим</small></span><UiPlay :color="lastGame.fg" /></RouterLink>
+        </div>
         <div v-if="quick.length" class="gh-quick" aria-label="Быстрый старт">
           <RouterLink v-for="x in quick" :key="x.id" :to="x.to" class="gh-q"><span class="gh-qi" :style="{ background: x.bg }"><img class="gi-img" :src="icon(x.icon)" alt="" aria-hidden="true" /></span><span class="gh-qt"><b>{{ x.name }}</b><small>{{ x.desc }}</small></span><UiPlay :color="x.fg" /></RouterLink>
         </div>
