@@ -51,6 +51,20 @@ describe('недельный отчёт по занятиям', () => {
     expect(weekLabel('2026-10-30', '2026-11-05')).toBe('30 октября – 5 ноября 2026 г.')
   })
 
+  it('темы и правила: ответы считаются по теме слова и по правилу из подробностей, правила с ошибками сверху', async () => {
+    const R = (word: string | null, ok: number, g?: string) => ({ t: at(10, 12), word, ok, mode: 'word', detail: g ? JSON.stringify({ q: 'в', a: 'о', g }) : '' })
+    const rows = [R('친구', 1, 'eun'), R('친구', 0, 'eun'), R('사람', 1), R('빵', 0, 'iga'), R('빵', 0, 'iga'), R('нет-такого-слова', 1), R(null, 0, 'нет-такого-правила')]
+    const spec = weeklySpec(rows, {}, SUNDAY)
+    const topics = Object.fromEntries((spec.topics ?? []).map(t => [t.name, t]))
+    expect(topics['Люди']).toEqual({ name: 'Люди', ok: 2, bad: 1 })
+    expect(topics['Еда']).toEqual({ name: 'Еда', ok: 0, bad: 2 })
+    expect(spec.topics![0]!.name).toBe('Люди')
+    expect(spec.rules!.map(r => r.name)).toEqual(['이 / 가', '은 / 는'])
+    expect(spec.rules![0]).toMatchObject({ ok: 0, bad: 2 })
+    const pdf = await renderWeeklyPdf({ ...spec, mistakes: [], mistakesTotal: 0 })
+    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-')
+  })
+
   it('в воскресенье после 20:00 PDF уходит в тему один раз, раньше и в другие дни молчит', async () => {
     const { svc, notify } = make()
     expect(await svc.weekly(new Date(2026, 10, 14, 21, 0))).toBe('off')

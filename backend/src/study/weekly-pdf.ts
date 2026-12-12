@@ -13,6 +13,10 @@ export interface WeeklySpec {
   days: { day: string; ok: number; bad: number; seconds: number }[]
   /** упражнения за неделю, самые частые сверху */
   modes: { name: string; ok: number; bad: number; days: number; seconds: number }[]
+  /** темы слов за неделю: ответов и доля верных, самые частые сверху (до 8) */
+  topics?: { name: string; ok: number; bad: number }[]
+  /** правила грамматики за неделю (ответы с известным правилом): больше всего ошибок сверху (до 8) */
+  rules?: { name: string; ok: number; bad: number }[]
   /** повторяющиеся ошибки собраны в одну строку со счётчиком */
   mistakes: { mode: string; q: string; a: string; y: string; n: number }[]
   /** сколько ошибок было всего (в `mistakes` попадают не все) */
@@ -234,14 +238,14 @@ function chart(g: G, spec: WeeklySpec, y: number, h: number) {
 
 const COLS = [M, M + 470, M + 620, M + 870, M + 970]
 
-function tableHead(g: G, y: number) {
+function tableHead(g: G, y: number, first = 'УПРАЖНЕНИЕ', full = true) {
   g.fillStyle = MUTED
   g.font = `600 18px ${LAT}`
-  ;['УПРАЖНЕНИЕ', 'ОТВЕТОВ', 'ДОЛЯ ВЕРНЫХ', 'ДНЕЙ', 'ВРЕМЯ'].forEach((t, i) => g.fillText(t, COLS[i]!, y))
+  ;[first, 'ОТВЕТОВ', 'ДОЛЯ ВЕРНЫХ', 'ДНЕЙ', 'ВРЕМЯ'].slice(0, full ? 5 : 3).forEach((t, i) => g.fillText(t, COLS[i]!, y))
   rule(g, y + 14, '#d9d2f5', 3)
 }
 
-function row(g: G, r: WeeklySpec['modes'][number], col: string, y: number) {
+function row(g: G, r: { name: string; ok: number; bad: number; days?: number; seconds?: number }, col: string, y: number) {
   g.fillStyle = col
   g.beginPath()
   g.arc(M + 9, y - 8, 9, 0, Math.PI * 2)
@@ -271,9 +275,11 @@ function row(g: G, r: WeeklySpec['modes'][number], col: string, y: number) {
   g.fillStyle = INK
   g.font = `400 24px ${LAT}`
   g.fillText(`${p}%`, COLS[2]! + 164, y)
-  g.fillText(String(r.days), COLS[3]!, y)
-  g.font = `400 22px ${LAT}`
-  g.fillText(spent(r.seconds), COLS[4]!, y)
+  if (r.days !== undefined && r.seconds !== undefined) {
+    g.fillText(String(r.days), COLS[3]!, y)
+    g.font = `400 22px ${LAT}`
+    g.fillText(spent(r.seconds), COLS[4]!, y)
+  }
   rule(g, y + 20)
 }
 
@@ -415,6 +421,27 @@ export async function renderWeeklyPdf(spec: WeeklySpec): Promise<Buffer> {
     if (y + 10 <= LAST) cur.g.fillText('Время по упражнениям примерное: считается по промежуткам между ответами.', M, y + 10)
     y += 30
   }
+
+  const section = (title: string, rows: { name: string; ok: number; bad: number }[], first: string) => {
+    y = next(y + 50, 100 + 54 * Math.min(rows.length, 3))
+    cur.g.fillStyle = INK
+    cur.g.font = `700 32px ${LAT}`
+    cur.g.fillText(title, M, y)
+    y += 50
+    tableHead(cur.g, y, first, false)
+    y += 50
+    rows.forEach((r, i) => {
+      const ny = next(y, 30)
+      if (ny !== y) {
+        tableHead(cur.g, ny, first, false)
+        y = ny + 50
+      }
+      row(cur.g, r, PALETTE[i % PALETTE.length]!, y)
+      y += 54
+    })
+  }
+  if (spec.topics?.length) section('Темы слов', spec.topics, 'ТЕМА')
+  if (spec.rules?.length) section('Грамматика: где больше ошибок', spec.rules, 'ПРАВИЛО')
 
   if (spec.mistakes.length) {
     y = next(y + 50, 200)

@@ -4,11 +4,14 @@ import { logError } from '../log.js'
 import { studyCaption } from '../mail/templates.js'
 import { NotifyService } from '../notify/notify.service.js'
 import { modeName } from './mode-names.js'
+import { RULE_NAMES, WORD_TOPICS } from './topics.js'
 import { weekGoalOf, weekGoalResult } from './week-goal.js'
 import { renderWeeklyPdf, weekLabel, type WeeklySpec } from './weekly-pdf.js'
 
 /** Сколько строк ошибок попадает в лист (повторы одной ошибки идут одной строкой). */
 const MAX_MISTAKES = 60
+/** Сколько тем и правил попадает в лист. */
+const MAX_TOPICS = 8
 /** Перерыв между ответами длиннее этого во время упражнения не считается. */
 const GAP = 120_000
 
@@ -18,14 +21,15 @@ export const dayOf = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-$
 
 interface Row {
   t: bigint | number
+  word?: string | null
   ok: number
   mode: string
   detail: string
 }
 
-function detail(s: string): { q?: string; a?: string; y?: string } {
+function detail(s: string): { q?: string; a?: string; y?: string; g?: string } {
   try {
-    return JSON.parse(s) as { q?: string; a?: string; y?: string }
+    return JSON.parse(s) as { q?: string; a?: string; y?: string; g?: string }
   } catch {
     return {}
   }
@@ -40,6 +44,14 @@ export function weeklySpec(rows: Row[], time: Record<string, number>, now: Date)
   const byDay = new Map(days.map(d => [d.day, d]))
   const modes = new Map<string, { name: string; ok: number; bad: number; days: Set<string>; seconds: number; last: number }>()
   const wrong = new Map<string, WeeklySpec['mistakes'][number]>()
+  const topics = new Map<string, { name: string; ok: number; bad: number }>()
+  const rules = new Map<string, { name: string; ok: number; bad: number }>()
+  const add = (map: typeof topics, name: string, ok: boolean) => {
+    const e = map.get(name) ?? { name, ok: 0, bad: 0 }
+    if (ok) e.ok++
+    else e.bad++
+    map.set(name, e)
+  }
   let mistakesTotal = 0
   for (const r of [...rows].sort((a, b) => Number(a.t) - Number(b.t))) {
     const t = Number(r.t)
@@ -52,6 +64,9 @@ export function weeklySpec(rows: Row[], time: Record<string, number>, now: Date)
     if (r.ok) m.ok++
     else m.bad++
     m.days.add(day.day)
+    for (const name of (r.word && WORD_TOPICS[r.word]) || []) add(topics, name, !!r.ok)
+    const g = detail(r.detail).g
+    if (g && RULE_NAMES[g]) add(rules, RULE_NAMES[g]!, !!r.ok)
     if (m.last && t - m.last <= GAP) m.seconds += (t - m.last) / 1000
     m.last = t
     if (!r.ok) {
@@ -72,6 +87,8 @@ export function weeklySpec(rows: Row[], time: Record<string, number>, now: Date)
     modes: [...modes.values()]
       .map(m => ({ name: m.name, ok: m.ok, bad: m.bad, days: m.days.size, seconds: Math.round(m.seconds) }))
       .sort((a, b) => b.ok + b.bad - (a.ok + a.bad)),
+    topics: [...topics.values()].sort((a, b) => b.ok + b.bad - (a.ok + a.bad)).slice(0, MAX_TOPICS),
+    rules: [...rules.values()].filter(r => r.bad > 0).sort((a, b) => b.bad - a.bad || b.ok + b.bad - (a.ok + a.bad)).slice(0, MAX_TOPICS),
     mistakes: [...wrong.values()].sort((a, b) => b.n - a.n).slice(0, MAX_MISTAKES),
     mistakesTotal,
     made: `${now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}, ${two(now.getHours())}:${two(now.getMinutes())}`,
@@ -151,7 +168,7 @@ export class StudyWeeklyService implements OnModuleInit, OnModuleDestroy {
     const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6)
     const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
     const orm = await this.db.orm()
-    const rows = await orm.answer.findMany({ where: { t: { gte: BigInt(from.getTime()), lt: BigInt(to.getTime()) } }, select: { t: true, ok: true, mode: true, detail: true } })
+    const rows = await orm.answer.findMany({ where: { t: { gte: BigInt(from.getTime()), lt: BigInt(to.getTime()) } }, select: { t: true, word: true, ok: true, mode: true, detail: true } })
     const days = Array.from({ length: 7 }, (_, i) => dayOf(new Date(from.getFullYear(), from.getMonth(), from.getDate() + i, 12)))
     const time = await orm.studyTime.findMany({ where: { day: { in: days } } })
     return weeklySpec(rows, Object.fromEntries(time.map(r => [r.day, Number(r.seconds)])), now)
