@@ -18,7 +18,7 @@
 .game .loaf .bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .35s}
 .game .tabs{display:flex;gap:6px;margin:6px 0 8px}
 .game .tabs button{flex:1;border:1px solid var(--line);background:transparent;border-radius:10px;padding:6px 8px;font-size:13px}
-.game .tabs button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.game .tabs button.on{background:var(--accent-fill);color:var(--accent-ink);border-color:var(--accent-fill)}
 .game .list{overflow:auto;min-height:120px;flex:1;margin:0 -6px;padding:0 6px}
 .game .wq{width:100%;box-sizing:border-box;margin:0 0 8px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:13px}
 .game .item{display:grid;grid-template-columns:22px 1fr;gap:6px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
@@ -32,7 +32,7 @@
 .game .item .recbest{font-size:12px;font-weight:600;color:var(--accent-ink,var(--ink));white-space:nowrap}
 .game .empty{color:var(--muted);font-size:13px;padding:14px 4px}
 .game .chip{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:7px 13px;font-size:13px;white-space:nowrap}
-.game .chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.game .chip.on{background:var(--accent-fill);color:var(--accent-ink);border-color:var(--accent-fill)}
 .game .card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px 20px 20px;box-shadow:var(--shadow);min-height:420px;position:relative}
 .game .timer{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:-6px 0 14px;display:none}
 .game .timer.on{display:block}
@@ -40,7 +40,7 @@
 .game .label{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .game .labelrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
 .game .qhelp{width:22px;height:22px;padding:0;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight: 500;line-height:1;cursor:pointer}
-.game .qhelp:hover,.game .qhelp.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.game .qhelp:hover,.game .qhelp.on{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink)}
 .game .mhelp{flex-basis:100%;margin-top:2px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(120,110,200,.08);font-size:13px;line-height:1.5}
 .game .mhelp .mex{margin-top:6px;color:var(--muted)}
 .game .prompt{font-size:clamp(26px,6vw,43px);font-weight: 500;line-height:1.2;margin:4px 0 6px;overflow-wrap:anywhere}
@@ -72,7 +72,7 @@
 .game .feedback.bad .fbh{color:var(--bad)}
 .game .fbt{font-size:14px;margin-top:3px}
 .game .fbx{display:flex;justify-content:flex-end;margin-top:10px}
-.game .primary{background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:10px 18px;font-weight: 500}
+.game .primary{background:var(--accent-fill);color:var(--accent-ink);border:0;border-radius:12px;padding:10px 18px;font-weight: 500}
 .game .primary:focus-visible,.game .opt:focus-visible,.game .chip:focus-visible,.game .tile:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .game .ghost{background:transparent;border:1.5px solid var(--line);border-radius:12px;padding:10px 16px}
 .game .slots{display:flex;flex-wrap:wrap;gap:8px;min-height:62px;border:1.5px dashed var(--line);border-radius:14px;padding:10px;margin:14px 0 12px;align-items:center}
@@ -105,7 +105,7 @@
 .game .over .box{background:var(--panel);border-radius:22px;padding:26px;max-width:380px;width:100%;text-align:center;box-shadow:var(--shadow)}
 .game .over h2{margin:0 0 6px;font-size:24px}
 .game .over .big{font-size:53px;font-weight: 500;color:var(--accent);line-height:1.1}
-.game .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,30px);background:var(--accent);color:var(--accent-ink);padding:12px 20px;border-radius:99px;font-weight: 500;opacity:0;pointer-events:none;transition:all .3s;z-index:11}
+.game .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,30px);background:var(--accent-fill);color:var(--accent-ink);padding:12px 20px;border-radius:99px;font-weight: 500;opacity:0;pointer-events:none;transition:all .3s;z-index:11}
 .game .toast.on{opacity:1;transform:translate(-50%,0)}
 .game .help .box{max-width:600px;text-align:left;max-height:88vh;overflow:auto;padding:22px 22px 18px}
 .game .help h2{margin:0 0 4px;text-align:left}
@@ -234,7 +234,7 @@
 .game .asm-num{font-size:clamp(38px,9vw,64px);font-weight:700;letter-spacing:.04em;line-height:1;font-variant-numeric:tabular-nums}
 .game .asm-mon{font-size:15px;color:var(--muted);text-transform:lowercase}
 .game .asm-date{flex-direction:column;align-items:center;gap:0;padding:0;overflow:hidden;min-width:150px;border-style:solid;border-color:var(--line);background:var(--panel);box-shadow:var(--shadow)}
-.game .asm-date .asm-mon{align-self:stretch;text-align:center;padding:6px 14px;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:16px}
+.game .asm-date .asm-mon{align-self:stretch;text-align:center;padding:6px 14px;background:var(--accent-fill);color:var(--accent-ink);font-weight:600;font-size:16px}
 .game .asm-date .asm-num{padding:8px 24px 12px}
 @keyframes asmIn{from{opacity:0;transform:translateY(-10px) rotate(-2deg)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.game .asm-big{animation:none}}
