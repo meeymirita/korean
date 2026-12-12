@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
-import LineChart from '@/components/charts/LineChart.vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted } from 'vue'
+/** График грузится по требованию: библиотека рисования не нужна, пока его нет на экране. */
+const LineChart = defineAsyncComponent(() => import('@/components/charts/LineChart.vue'))
 
 type Check = { at: number; ok: string[]; skipped: string[]; wrong: string[] }
 const props = defineProps<{ title: string; checks: Check[]; labels: Map<string, string> }>()

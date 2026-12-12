@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import Cat from '@/components/Cat.vue'
 import Icon from '@/components/Icon.vue'
 import StudyModal from '@/components/StudyModal.vue'
-import LineChart from '@/components/charts/LineChart.vue'
 import { errText, fetchT } from '@/lib/http'
 import { percent } from '@/data/report'
 import { useProgressStore } from '@/stores/progress'
+/** График грузится по требованию: библиотека рисования не нужна, пока его нет на экране. */
+const LineChart = defineAsyncComponent(() => import('@/components/charts/LineChart.vue'))
 
 /** Окно с графиком раздела или режима: линия с заливкой по дням, цифры и пояснение. */
 const props = defineProps<{ source: string; mode?: string; title: string; days: number }>()

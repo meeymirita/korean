@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import Icon from '@/components/Icon.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import LevelsModal from '@/components/cabinet/LevelsModal.vue'
 import { RouterLink } from 'vue-router'
-import LineChart from '@/components/charts/LineChart.vue'
 import HeatMap from '@/components/cabinet/HeatMap.vue'
 import { moodSummary, MOODS } from '@/data/mood'
 import { personalRecords } from '@/data/records'
@@ -21,6 +20,8 @@ import type { Task } from '@/data/korean/tasks'
 import { KNOWN_STREAK, dayKey, useProgressStore } from '@/stores/progress'
 import { formatSpent, useTimerStore } from '@/stores/timer'
 import UiSelect from '@/components/ui/UiSelect.vue'
+/** График грузится по требованию: библиотека рисования не нужна, пока его нет на экране. */
+const LineChart = defineAsyncComponent(() => import('@/components/charts/LineChart.vue'))
 
 const progress = useProgressStore()
 const timer = useTimerStore()

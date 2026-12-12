@@ -2,7 +2,7 @@
 import Icon from '@/components/Icon.vue'
 import { themed } from '@/lib/themed'
 import catWow from '@/assets/game/cat-wow.webp'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AuthGate from '@/components/AuthGate.vue'
 import GrammarModal from '@/components/korean/GrammarModal.vue'
@@ -17,19 +17,22 @@ import { weakRules } from '@/data/charts'
 import { initGame } from '@/game/engine'
 import GameShell from '@/components/game/GameShell.vue'
 import { createGameView } from '@/game/view'
-import TrainersView from '@/views/korean/TrainersView.vue'
-import QuickView from '@/views/korean/QuickView.vue'
-import ParticlesView from '@/views/korean/ParticlesView.vue'
-import PairsView from '@/views/korean/PairsView.vue'
-import TranslateView from '@/views/korean/TranslateView.vue'
-import ExplainTranslateView from '@/views/korean/ExplainTranslateView.vue'
-import PartOfSpeechView from '@/views/korean/PartOfSpeechView.vue'
-import ReadView from '@/views/korean/ReadView.vue'
-import SyllablesView from '@/views/korean/SyllablesView.vue'
-import KeyboardView from '@/views/korean/KeyboardView.vue'
-import PicQuizView from '@/views/korean/PicQuizView.vue'
-import RuleView from '@/views/korean/RuleView.vue'
 import { ICON } from '@/game/icons'
+
+/** Тренажёры грузятся по требованию: открыт один, остальные не тянутся вместе со страницей игр. */
+const TrainersView = defineAsyncComponent(() => import('@/views/korean/TrainersView.vue'))
+const QuickView = defineAsyncComponent(() => import('@/views/korean/QuickView.vue'))
+const ParticlesView = defineAsyncComponent(() => import('@/views/korean/ParticlesView.vue'))
+const PairsView = defineAsyncComponent(() => import('@/views/korean/PairsView.vue'))
+const TranslateView = defineAsyncComponent(() => import('@/views/korean/TranslateView.vue'))
+const ExplainTranslateView = defineAsyncComponent(() => import('@/views/korean/ExplainTranslateView.vue'))
+const PartOfSpeechView = defineAsyncComponent(() => import('@/views/korean/PartOfSpeechView.vue'))
+const ReadView = defineAsyncComponent(() => import('@/views/korean/ReadView.vue'))
+const SyllablesView = defineAsyncComponent(() => import('@/views/korean/SyllablesView.vue'))
+const KeyboardView = defineAsyncComponent(() => import('@/views/korean/KeyboardView.vue'))
+const PicQuizView = defineAsyncComponent(() => import('@/views/korean/PicQuizView.vue'))
+const RuleView = defineAsyncComponent(() => import('@/views/korean/RuleView.vue'))
+
 import { newRound, useProgressStore } from '@/stores/progress'
 import { formatClock, useTimerStore } from '@/stores/timer'
 import '@/assets/home/fonts.css'

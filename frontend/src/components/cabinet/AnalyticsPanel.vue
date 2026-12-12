@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import Icon from '@/components/Icon.vue'
-import LineChart from '@/components/charts/LineChart.vue'
 import { ACHIEVEMENTS } from '@/data/achievements'
 import { D } from '@/data/korean/words'
 import { mistakeCatOf, MISTAKE_CAT_NAMES, percent, type ReportGroup } from '@/data/report'
@@ -10,6 +9,8 @@ import { vocabForecast } from '@/lib/forecast'
 import { errText, fetchT } from '@/lib/http'
 import { swrRead, swrWrite } from '@/lib/swr'
 import { useProgressStore } from '@/stores/progress'
+/** График грузится по требованию: библиотека рисования не нужна, пока его нет на экране. */
+const LineChart = defineAsyncComponent(() => import('@/components/charts/LineChart.vue'))
 
 const props = defineProps<{ groups: ReportGroup[]; days: number }>()
 const progress = useProgressStore()
