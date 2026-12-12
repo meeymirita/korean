@@ -9,6 +9,7 @@ import { STUDY, STUDY_TRANSLATIONS } from './study'
 import { CAT } from './dictionary'
 import { ADJECTIVES, VERBS } from './forms'
 import { analyze } from './parse'
+import { posWords } from './part-of-speech'
 import { wordOfSegment } from './word-segment'
 import type { ChooseTask, KguTable, KguTask, MatchTask, TypeTask } from './kguPractice'
 import type { Word } from './words'
@@ -37,6 +38,18 @@ export interface LessonItem {
 }
 
 const byK = new Map(STUDY.map(d => [d.k, d]))
+/** Часть речи пункта (по `Word.n`), где она известна: глагол, прилагательное, вопросительное слово; у остальных нет. Неверные варианты в заданиях берутся сначала из той же части речи. */
+let posByN: Map<number, string> | undefined
+const posOf = (it: LessonItem): string => {
+  if (!posByN) {
+    posByN = new Map()
+    for (const p of posWords()) {
+      const d = byK.get(p.k)
+      if (d) posByN.set(d.n, p.pos)
+    }
+  }
+  return posByN.get(it.n) ?? 'other'
+}
 /** Короткий перевод для плитки: до первой запятой или точки с запятой, без скобок (`t` перевод, `r` русское чтение). */
 export const shortRu = (w: Word) => (w.k === '공부하다' ? 'заниматься' : w.t.replace(/\s*[(（].*$/, '').split(/[;,/]/)[0]!.trim())
 
@@ -268,7 +281,12 @@ export function wordTasks(id: string, items: LessonItem[]): KguTask[] {
   if (items.length < 6) return []
   const rnd = seededRandom(`${id}:tasks`)
   const order = shuffled(items, rnd)
-  const others = (it: LessonItem) => shuffled(order.filter(x => x.ko !== it.ko && x.ru !== it.ru), rnd)
+  /** Неверные варианты: сначала той же части речи (глагол к глаголам, прилагательное к прилагательным), остальные после них. */
+  const others = (it: LessonItem) => {
+    const rest = shuffled(order.filter(x => x.ko !== it.ko && x.ru !== it.ru), rnd)
+    const same = rest.filter(x => posOf(x) === posOf(it))
+    return [...same, ...rest.filter(x => !same.includes(x))]
+  }
   // пункты, попавшие в «пары», уже повторены: отдельного вопроса про них в первом проходе нет
   const inPairs = new Set(order.slice(0, order.length >= 10 ? 10 : order.length >= 5 ? 5 : 0).map(x => x.ko))
   const first: KguTask[] = order.filter(it => !inPairs.has(it.ko)).map((it, i): ChooseTask => {

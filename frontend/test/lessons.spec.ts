@@ -254,6 +254,31 @@ describe('уроки по темам грамматики', () => {
     w.unmount()
   })
 
+  it('слова урока: неверные варианты сначала той же части речи (глагол к глаголам)', async () => {
+    const { wordTasks, shortRu } = await import('@/data/korean/lessonWords')
+    const { STUDY } = await import('@/data/korean/study')
+    const { VERBS, ADJECTIVES } = await import('@/data/korean/forms')
+    const known = new Set([...VERBS, ...ADJECTIVES].map(v => v.k))
+    const verbs = VERBS.map(v => STUDY.find(d => d.k === v.k)).filter(Boolean).slice(0, 6) as typeof STUDY
+    const others = STUDY.filter(d => !known.has(d.k)).slice(0, 8)
+    const asItem = (d: (typeof STUDY)[number]) => ({ ko: d.k, ru: shortRu(d), n: d.n, plain: true })
+    const items = [...verbs, ...others].map(asItem)
+    const verbRu = new Set(verbs.map(d => shortRu(d)))
+    const verbKo = new Set(verbs.map(d => d.k))
+    let checked = 0
+    for (const id of ['post-test', 'post-test-2', 'post-test-3']) {
+      for (const t of wordTasks(id, items)) {
+        if (t.k !== 'choose') continue
+        const right = t.opts[t.a]!
+        const set = verbRu.has(right) ? verbRu : verbKo.has(right) ? verbKo : null
+        if (!set) continue
+        checked++
+        expect(t.opts.every(o => set.has(o)), `все варианты глагольные: ${t.q}: ${t.opts.join(' | ')}`).toBe(true)
+      }
+    }
+    expect(checked, 'нашлись задания про глаголы').toBeGreaterThan(0)
+  })
+
   it('слова урока: набор по теме (не случайный), стабильный, 15–25 заданий, плитка открывает окно слова', async () => {
     const { lessonItems, wordTasks } = await import('@/data/korean/lessonWords')
     const { STUDY } = await import('@/data/korean/study')
