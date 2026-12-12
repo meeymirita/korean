@@ -28,6 +28,7 @@ const round = newRound()
 const list = ref<Task[]>([...props.tasks])
 const idx = ref(0)
 const picked = ref<string | null>(null)
+const nextBtn = ref<HTMLButtonElement | null>(null)
 const missed = ref<Task[]>([])
 const right = ref(0)
 /** Сколько заданий в текущей серии (при «Ещё раз ошибки» это только неверные прошлой серии). */
@@ -109,6 +110,13 @@ function retryMissed() {
   if (missed.value.length) restart(missed.value)
 }
 
+/** Итог ответа для скринридера (живая область `aria-live`): «Верно» или «Неверно, правильно: …». */
+const verdict = computed(() => {
+  const t = current.value
+  if (!t || picked.value === null) return ''
+  return picked.value === t.answer ? 'Верно.' : `Неверно. Правильный ответ: ${t.answer}.`
+})
+
 function answer(option: string) {
   const t = current.value
   if (!t || picked.value !== null) return
@@ -133,6 +141,8 @@ function answer(option: string) {
     progress.record({ word: t.word, ok, source: props.source, mode: props.mode, detail: { q: `${t.title}: ${t.prompt}`, a: t.answer, y: ok ? undefined : option, ...(t.gram ? { g: t.gram } : {}), r: round } })
   }
   ;(ok ? pop : shake)(zone.value)
+  // клавиатура и скринридер: после ответа фокус на «Дальше» (Enter и → работают и так)
+  void nextTick(() => nextBtn.value?.focus({ preventScroll: true }))
 }
 function next() {
   idx.value++
@@ -187,7 +197,8 @@ onBeforeUnmount(() => {
       <div class="rs-sub" :class="{ 'rs-pre': current.title.includes('\n') }">{{ current.title }}</div>
       <div ref="zone" class="rs-q drop" :class="{ ru: current.kind === 'back', small: current.small }" title="Перетащи сюда вариант ответа"><template v-if="blank"><template v-if="picked !== null">{{ blank[0] }}<b class="rs-fill">{{ current.answer }}</b>{{ blank[1] }}</template><template v-else>{{ current.prompt }}</template></template><template v-else>{{ current.prompt }}</template></div>
       <div v-if="current.hint" class="rs-sub">{{ current.hint }}</div>
-      <div ref="optsBox" class="rs-opts">
+      <p class="sr-only" role="status" aria-live="polite">{{ verdict }}</p>
+      <div ref="optsBox" class="rs-opts" role="group" aria-label="Варианты ответа">
         <button
           v-for="(o, i) in visible"
           :key="o"
@@ -226,7 +237,7 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </div>
-      <button v-if="picked !== null" class="rs-next" @click="next">{{ idx + 1 < list.length ? 'Дальше →' : 'Итог' }}</button>
+      <button v-if="picked !== null" ref="nextBtn" class="rs-next" @click="next">{{ idx + 1 < list.length ? 'Дальше →' : 'Итог' }}</button>
     </template>
     <div v-else class="rs-end">
       <Cat :name="right === size ? 'cheer' : right * 2 >= size ? 'happy' : 'sad'" />
