@@ -20,5 +20,13 @@ describe('«Потренировать правило»', () => {
     expect(w.text()).not.toContain('Выбери правило из списка')
     // первое задание серии: вопрос и несколько кнопок-вариантов
     expect(w.findAll('button').length).toBeGreaterThan(3)
+    expect(w.text()).toContain('из 10')
+  })
+
+  it('?n=5 задаёт короткую серию из пяти заданий, кривое значение возвращает десять', async () => {
+    const short = await mountSuspended(RuleView, { route: '/game/home?game=rule&g=when_e&n=5' })
+    expect(short.text()).toContain('из 5')
+    const bad = await mountSuspended(RuleView, { route: '/game/home?game=rule&g=when_e&n=999' })
+    expect(bad.text()).toContain('из 10')
   })
 })

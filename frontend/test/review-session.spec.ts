@@ -107,6 +107,28 @@ describe('«Повторение»: раунд «Помню / Не помню»'
     w.unmount()
   })
 
+  it('«наоборот»: спереди перевод, ответ идёт с режимом cards-rev; у наборов предложений переключателя нет', async () => {
+    localStorage.clear()
+    sessionStorage.clear()
+    const progress = useProgressStore()
+    const record = vi.spyOn(progress, 'record')
+    const w = await mountSuspended(ReviewView, { route: '/korean/review?g=all' })
+    const korean = face(w)
+    await w.find('.rv-chk input').setValue(true)
+    const front = face(w)
+    expect(front, 'на лице теперь перевод').not.toBe(korean)
+    expect(w.find('.rv-front .hint').text()).toContain('по-корейски')
+    expect(w.find('.rv-back .big').text(), 'на обороте корейское слово').toBe(korean)
+    record.mockClear()
+    await btn(w, 'button').trigger('click')
+    await btn(w, '.rv-yes').trigger('click')
+    expect(record.mock.calls[0]![0]).toMatchObject({ word: korean, mode: 'cards-rev', detail: { q: front } })
+    w.unmount()
+    const sets = await mountSuspended(ReviewView, { route: '/korean/review?g=qsent' })
+    expect(sets.find('.rv-chk input').exists()).toBe(false)
+    sets.unmount()
+  })
+
   it('клавиши: пробел переворачивает, 1 и 2 отвечают только после переворота', async () => {
     localStorage.clear()
     const w = await mountSuspended(ReviewView, { route: '/korean/review?g=all' })

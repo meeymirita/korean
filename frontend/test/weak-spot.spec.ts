@@ -34,6 +34,8 @@ describe('карточка «Слабое место дня»', () => {
     expect(w.text()).toContain('Верно 40%')
     expect(w.text()).toContain('6 ошибок из 10 за неделю')
     expect(w.find('a').attributes('href')).toContain(`game=rule&g=${card.id}`)
+    expect(w.find('a').attributes('href'), 'серия короткая, на 5 заданий').toContain('n=5')
+    expect(w.find('a').text()).toBe('Серия из 5')
   })
 
   it('без слабых правил карточки нет, гостю и без входа тоже', async () => {

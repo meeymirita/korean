@@ -37,8 +37,13 @@ const weakCards = computed(() => {
 })
 /** Правила текущей серии: запоминаются при сборке, чтобы ответы самой серии не меняли её на ходу. */
 const weakNow = ref(weakCards.value)
+/** Длина серии: `?n=5` (ссылка «слабое место дня»), без параметра десять заданий. */
+const count = computed(() => {
+  const n = Number(route.query.n)
+  return Number.isInteger(n) && n >= 1 && n <= 20 ? n : 10
+})
 const build = () => {
-  if (!weakOn.value) return card.value ? ruleSession(card.value) : []
+  if (!weakOn.value) return card.value ? ruleSession(card.value, count.value) : []
   weakNow.value = weakCards.value
   return mixedSession(weakNow.value)
 }

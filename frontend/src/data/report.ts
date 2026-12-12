@@ -38,6 +38,7 @@ export const EXTRA_MODES: Record<string, string> = {
   marks: 'Важные слова',
   garden: 'Сад: полить и подрастить',
   cards: 'Повторение: карточки',
+  'cards-rev': 'Повторение: наоборот',
   'check-pairs': 'Проверка слов: найди пару',
   'check-quiz': 'Проверка слов: выбери перевод',
   'check-build': 'Проверка слов: собери слово',

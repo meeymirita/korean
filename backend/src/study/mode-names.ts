@@ -4,6 +4,7 @@ export const MODE_NAMES: Record<string, string> = {
   "assemble": "Собери число",
   "build": "Собери предложение",
   "cards": "Повторение: карточки",
+  "cards-rev": "Повторение: наоборот",
   "chain": "Цепочки слов",
   "check-build": "Проверка слов: собери слово",
   "check-pairs": "Проверка слов: найди пару",

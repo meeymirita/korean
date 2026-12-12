@@ -83,6 +83,8 @@ const matchWords = ref<TWord[]>([])
 const matchId = ref(0)
 /** Чтение русскими буквами под корейским словом: та же галочка и то же запоминание, что в «Найди пару» */
 const showReading = usePersisted('tr_reading', true, v => typeof v === 'boolean')
+/** «Наоборот»: спереди перевод, нужно вспомнить корейское слово (только у слов, у предложений и форм направление одно). */
+const rev = usePersisted('rv_rev', false, v => typeof v === 'boolean')
 const hasReading = computed(() => matchWords.value.some(w => w.r))
 /* «Полная проверка»: весь список группы частями по 20 слов, в конце итог */
 const PART = 20
@@ -157,7 +159,11 @@ const DICT = new Set(D.map(d => d.k))
 /** Звёздочка «важное» у слов, но не у предложений: ни у наборов «Предложения», ни у «Вопросительных предложений» (оно может совпасть со словом словаря, как `직업이 뭐예요?`). */
 const canMark = computed(() => !!card.value && !PAIR_SETS.some(s => s.id === cat.value) && cat.value !== 'qsent' && DICT.has(card.value.word.k))
 /** лицо карточки: у вопросительных предложений предложение с пропуском */
-const front = computed(() => (card.value ? ((card.value.word as { blank?: string }).blank ?? card.value.word.k) : ''))
+const frontKo = computed(() => (card.value ? ((card.value.word as { blank?: string }).blank ?? card.value.word.k) : ''))
+/** включён ли «наоборот» для текущей группы */
+const revOn = computed(() => rev.value && !isSet(cat.value))
+/** что на лицевой стороне: корейское слово или (в «наоборот») его перевод */
+const front = computed(() => (revOn.value && card.value ? card.value.word.t : frontKo.value))
 /** длинное (предложение) пишется мельче, чтобы помещалось на карточке */
 const long = computed(() => isSet(cat.value) && front.value.length > 8)
 /** картинка слова на карточке (только у слов, для которых она есть; у предложений и форм нет) */
@@ -198,7 +204,7 @@ function answer(ok: boolean, hard = false) {
       ok,
       hard: ok && hard,
       source: 'review',
-      mode: 'cards',
+      mode: revOn.value ? 'cards-rev' : 'cards',
       detail: { q: front.value, a: c.word.t, y: ok ? (hard ? 'трудно' : undefined) : 'не помню', n: c.kind === 'new' ? NEW_NOTE : undefined, r: round },
     })
   }
@@ -319,6 +325,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     <div class="fcb rv-opts">
       <label v-if="mode !== 'full'" class="rv-num">Слов за раз <input v-model="size" type="number" min="1" max="50" inputmode="numeric" @change="saveNums" /></label>
       <label v-if="mode !== 'cards' && hasReading" class="rv-chk"><input v-model="showReading" type="checkbox" /> показывать чтение</label>
+      <label v-if="mode === 'cards' && !isSet(cat)" class="rv-chk"><input v-model="rev" type="checkbox" /> наоборот: русский → корейский</label>
       <label v-if="mode === 'cards'" class="rv-num">Новых в день <input v-model="newMax" type="number" min="0" max="50" inputmode="numeric" @change="saveNums" /></label>
     </div>
     <div v-if="mode !== 'cards'" class="rv-match">
@@ -376,7 +383,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
               <div class="fc rv-face rv-front" :class="{ 'has-pic': pic }" :aria-hidden="open">
                 <div class="rv-txt">
                   <div class="big" :class="{ long }">{{ front }}</div>
-                  <div class="hint">вспомни перевод и нажми, чтобы перевернуть</div>
+                  <div class="hint">{{ revOn ? 'вспомни слово по-корейски и нажми, чтобы перевернуть' : 'вспомни перевод и нажми, чтобы перевернуть' }}</div>
                 </div>
                 <img v-if="pic" class="rv-pic" :src="pic" alt="" />
               </div>

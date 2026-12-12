@@ -7,6 +7,11 @@ import { useProgressStore } from '@/stores/progress'
 /** «Слабое место дня» в «Сегодня»: самое проваленное правило за неделю (или за месяц) и кнопка потренировать. Нет слабых правил: карточки нет. */
 const progress = useProgressStore()
 const spot = computed(() => (progress.unlocked && !progress.isGuest ? weakSpot(progress.data.log) : null))
+/** Слабое правило из карточки открывает короткую серию из пяти заданий, остальное ведёт в свою игру. */
+const link = computed(() => {
+  const l = weakLink(spot.value!.rule)
+  return spot.value!.rule.id.startsWith('rule:') ? { ...l, query: { ...l.query, n: '5' } } : l
+})
 const period = computed(() => (spot.value?.days === 7 ? 'за неделю' : 'за месяц'))
 </script>
 
@@ -17,7 +22,7 @@ const period = computed(() => (spot.value?.days === 7 ? 'за неделю' : '�
       <b>{{ spot.rule.label }}</b>
       <span>Верно {{ spot.rule.accuracy }}% ({{ spot.rule.bad }} ошибок из {{ spot.rule.ok + spot.rule.bad }} {{ period }}). Потренируй это сегодня.</span>
     </div>
-    <RouterLink :to="weakLink(spot.rule)" class="ws-go">Потренировать</RouterLink>
+    <RouterLink :to="link" class="ws-go">{{ spot.rule.id.startsWith('rule:') ? 'Серия из 5' : 'Потренировать' }}</RouterLink>
   </section>
 </template>
 
