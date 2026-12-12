@@ -62,7 +62,7 @@ describe('сервер: прогресс в базе', () => {
     assert.equal((await ops(answer({ t: 5000 }))).status, 200)
     const p = await read()
     assert.equal(p.xp, 10)
-    assert.deepEqual(p.words['사람'], { ok: 1, bad: 0, streak: 1, last: 5000 })
+    assert.deepEqual(p.words['사람'], { ok: 1, bad: 0, streak: 1, last: 5000, ease: 250, ivl: 1 })
     assert.deepEqual([p.days[day], p.all[day]], [1, 1])
     assert.deepEqual(p.sources.game, { ok: 1, bad: 0 })
     assert.deepEqual(p.log[0], { t: 5000, w: '사람', ok: true, s: 'game', m: 'mix' })

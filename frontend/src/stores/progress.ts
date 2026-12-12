@@ -6,6 +6,7 @@ import { DAILY_GOAL, GOAL_OPTIONS, levelInfo, levelOf, validWeekDays, validWeekO
 import { canAddMark, cleanMarks, markKey, type MarkKind } from '@/lib/marks'
 import { disableGuestStorage, enableGuestStorage } from '@/lib/guestStorage'
 import { errText, fetchT } from '@/lib/http'
+import { HOLD_DAYS, rate } from '@/lib/srs'
 
 /** Ошибка отнимает столько очков (но не ниже начала текущего уровня). Число то же на сервере (`WRONG_XP` в progress.service.ts). */
 const WRONG_XP = 3
@@ -18,6 +19,12 @@ export interface WordStat {
   last: number
   /** когда слово впервые стало выученным */
   kd?: number
+  /** лёгкость повторения в сотых (250 = ×2,5), `lib/srs.ts`; нет у слов без новых ответов */
+  ease?: number
+  /** интервал до следующего повторения, дней; нет: по ступеням от `streak` */
+  ivl?: number
+  /** «знаю на самом деле»: до какого времени слово не показывается в повторении */
+  hold?: number
 }
 
 /** Подробности ответа для истории: что спрашивали, верный ответ, что выбрал. */
@@ -93,7 +100,8 @@ export type Role = 'owner' | 'guest'
 
 /** Действие, которое уходит на сервер (POST /api/ops); сервер раскладывает его по таблицам базы. */
 export type Op =
-  | { type: 'answer'; t: number; day: string; word: string | null; ok: boolean; source: string; mode?: string; xp?: number; reward?: boolean }
+  | { type: 'answer'; t: number; day: string; word: string | null; ok: boolean; hard?: boolean; source: string; mode?: string; xp?: number; reward?: boolean }
+  | { type: 'hold'; t: number; word: string; until?: number | null }
   | { type: 'round'; t: number; day: string; id: string; size: number; right: number }
   | { type: 'reset' }
   | { type: 'profile'; name?: string; avatar?: string; cover?: string }
@@ -168,7 +176,7 @@ function cleanWords(words: Record<string, Partial<WordStat>>): Record<string, Wo
   for (const [k, w] of Object.entries(words)) {
     if (!w || typeof w !== 'object') continue
     const n = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0)
-    out[k] = { ok: n(w.ok), bad: n(w.bad), streak: n(w.streak), last: n(w.last), ...(w.kd ? { kd: n(w.kd) } : {}) }
+    out[k] = { ok: n(w.ok), bad: n(w.bad), streak: n(w.streak), last: n(w.last), ...(w.kd ? { kd: n(w.kd) } : {}), ...(w.ease ? { ease: n(w.ease) } : {}), ...(w.ivl != null ? { ivl: n(w.ivl) } : {}), ...(w.hold ? { hold: n(w.hold) } : {}) }
   }
   return out
 }
@@ -349,7 +357,7 @@ export const useProgressStore = defineStore('progress', () => {
    * Запись ответа. `reward: false` (печать на корейском): ответ попадает только в журнал и счётчик раздела, а слово, очки,
    * счётчики дня и цель дня не трогаются (так же на сервере, `progress.service.ts`).
    */
-  function record(o: { word?: string | null; ok: boolean; source: string; xp?: number; mode?: string; detail?: AnswerDetail; reward?: boolean }) {
+  function record(o: { word?: string | null; ok: boolean; hard?: boolean; source: string; xp?: number; mode?: string; detail?: AnswerDetail; reward?: boolean }) {
     const now = Date.now()
     const d = data.value
     const before = levelOf(d.xp)
@@ -367,16 +375,16 @@ export const useProgressStore = defineStore('progress', () => {
     let bloomed = false
     if (o.word) {
       const w = (d.words[o.word] ??= { ok: 0, bad: 0, streak: 0, last: 0 })
-      if (o.ok) {
-        w.ok++
-        w.streak++
-        if (w.streak >= KNOWN_STREAK && !w.kd) {
-          w.kd = now
-          bloomed = true
-        }
-      } else {
-        w.bad++
-        w.streak = Math.max(0, w.streak - 1)
+      const hard = !!o.ok && !!o.hard
+      const next = rate(w, o.ok ? (hard ? 'hard' : 'good') : 'again')
+      if (o.ok) w.ok++
+      else w.bad++
+      w.streak = next.streak
+      w.ease = next.ease
+      w.ivl = next.ivl
+      if (o.ok && !hard && w.streak >= KNOWN_STREAK && !w.kd) {
+        w.kd = now
+        bloomed = true
       }
       w.last = now
     }
@@ -397,9 +405,19 @@ export const useProgressStore = defineStore('progress', () => {
       goalReached = d.days[k] === goal.value
     }
     d.updated = now
-    queue({ type: 'answer', t: now, day: k, word: o.word ?? null, ok: o.ok, source: o.source, mode: o.mode, xp: o.xp ?? 10, ...(det ? { detail: det } : {}) })
+    queue({ type: 'answer', t: now, day: k, word: o.word ?? null, ok: o.ok, ...(o.ok && o.hard ? { hard: true } : {}), source: o.source, mode: o.mode, xp: o.xp ?? 10, ...(det ? { detail: det } : {}) })
     const level = levelOf(d.xp)
     return { level, levelUp: level > before, goalReached, bloomed, title: levelInfo(d.xp).title }
+  }
+
+  /** «Знаю на самом деле»: слово на `HOLD_DAYS` дней уходит из повторения; `release` возвращает его. */
+  function holdWord(word: string, release = false) {
+    const now = Date.now()
+    const w = (data.value.words[word] ??= { ok: 0, bad: 0, streak: 0, last: 0 })
+    if (release) delete w.hold
+    else w.hold = now + HOLD_DAYS * 86_400_000
+    data.value.updated = now
+    queue({ type: 'hold', t: now, word, ...(release ? { until: null } : {}) })
   }
 
   /** Один раз переносит очки старой версии игры. */
@@ -773,7 +791,7 @@ export const useProgressStore = defineStore('progress', () => {
   }
 
   return {
-    data, goal, info, todayOk, isMarked, toggleMark, addMood, goalDone, studyDays, status, record, importXp, setProfile, setSettings, addTime,
+    data, goal, info, todayOk, isMarked, toggleMark, addMood, goalDone, studyDays, status, record, holdWord, importXp, setProfile, setSettings, addTime,
     token, bearer, session, sessionCreatedAt, needs2fa, setSession, unlocked, sync, syncMessage, init, restore, takeRestoredLogin, push, connect, connectSession, disconnect, exportJson, importJson, reset, needsConfirm,
     role, isGuest, guestExpires, guestPages, createGuest, listGuests, setGuestPages, revokeGuest,
   }

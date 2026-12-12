@@ -23,9 +23,12 @@ import { NEW_NOTE, newToday, pickSession, type SessionCard } from '@/data/review
 import { burst, cascade, pop } from '@/lib/fx'
 import { newRound, useProgressStore } from '@/stores/progress'
 import { useExamStore } from '@/stores/exam'
+import { useToastStore } from '@/stores/toast'
+import { HOLD_DAYS } from '@/lib/srs'
 
 const progress = useProgressStore()
 const exam = useExamStore()
+const toast = useToastStore()
 /** Вкладка в адресе (`?tab=pics`): обычные карточки или «Картинки к словам». */
 const tab = useQueryParam('tab', 'cards', ['cards', 'pics', 'stats'] as const)
 const router = useRouter()
@@ -183,7 +186,7 @@ function start() {
 }
 
 /** Ответ после переворота. В прогресс идёт только первый ответ по карточке за раунд: вернувшаяся карточка очков не меняет. */
-function answer(ok: boolean) {
+function answer(ok: boolean, hard = false) {
   const c = card.value
   if (!c || !open.value) return
   const id = idOf(c)
@@ -193,9 +196,10 @@ function answer(ok: boolean) {
     progress.record({
       word: c.key,
       ok,
+      hard: ok && hard,
       source: 'review',
       mode: 'cards',
-      detail: { q: front.value, a: c.word.t, y: ok ? undefined : 'не помню', n: c.kind === 'new' ? NEW_NOTE : undefined, r: round },
+      detail: { q: front.value, a: c.word.t, y: ok ? (hard ? 'трудно' : undefined) : 'не помню', n: c.kind === 'new' ? NEW_NOTE : undefined, r: round },
     })
   }
   const rest = queue.value.slice(1)
@@ -209,6 +213,28 @@ function answer(ok: boolean) {
     const r = deckEl.value?.getBoundingClientRect()
     if (r) burst(r.left + r.width / 2, r.top + r.height / 2, 26)
   })
+}
+
+/** Слова, которые сейчас убраны из повторения («знаю точно»). */
+const heldKeys = computed(() => Object.entries(progress.data.words).filter(([, w]) => w.hold && w.hold > Date.now()).map(([k]) => k))
+function releaseAll() {
+  for (const k of heldKeys.value) progress.holdWord(k, true)
+  toast.ok('Слова вернулись в повторение')
+}
+
+/** «Знаю на самом деле»: слово на `HOLD_DAYS` дней уходит из повторения, карточка закрывается без ответа. */
+function know() {
+  const c = card.value
+  if (!c?.key || !open.value) return
+  progress.holdWord(c.key)
+  toast.ok(`Слово убрано из повторения на ${HOLD_DAYS} дней`)
+  answered.add(idOf(c))
+  firstTry.value++
+  queue.value = queue.value.slice(1)
+  open.value = false
+  step.value++
+  pop(countEl.value)
+  if (queue.value.length) enter()
 }
 
 function onKey(e: KeyboardEvent) {
@@ -226,6 +252,7 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'Enter') open.value = true
   if (e.key === '1') answer(true)
   if (e.key === '2') answer(false)
+  if (e.key === '3') answer(true, true)
 }
 onMounted(() => {
   try {
@@ -325,7 +352,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     <template v-else>
     <p class="rv-info">
       <span>В раунде: <b>{{ parts.due }}</b> пора повторить · <b>{{ parts.new }}</b> новых · <b>{{ parts.extra }}</b> на закрепление.</span>
-      <span class="kbd">пробел — перевернуть · 1 — помню · 2 — не помню</span>
+      <span class="kbd">пробел — перевернуть · 1 — помню · 2 — не помню · 3 — трудно</span>
+      <span v-if="heldKeys.length" class="rv-held">Убрано из повторения: <b>{{ heldKeys.length }}</b> <button type="button" class="rv-link" @click="releaseAll">вернуть все</button></span>
     </p>
     <div class="rv-prog" role="progressbar" :aria-valuenow="done" aria-valuemin="0" :aria-valuemax="total" aria-label="Сколько карточек уже вспомнилось">
       <i :style="{ width: (total ? (done / total) * 100 : 0) + '%' }"></i>
@@ -379,6 +407,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
       <template v-else>
         <button type="button" class="rv-yes" @click="answer(true)">Помню <kbd>1</kbd></button>
         <button type="button" class="rv-no" @click="answer(false)">Не помню <kbd>2</kbd></button>
+        <button type="button" class="rv-hard" title="Вспомнил(а) с трудом: повторю чуть раньше" @click="answer(true, true)">Трудно <kbd>3</kbd></button>
+        <button v-if="card?.key" type="button" class="rv-know" :title="`Убрать слово из повторения на ${HOLD_DAYS} дней`" @click="know">Знаю точно</button>
       </template>
     </div>
     </template>
@@ -474,6 +504,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .review-page .rv-info { margin: 14px 0 0; font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
 .review-page .rv-info b { color: var(--ink); }
 .review-page .rv-info .kbd { font-size: 12px; }
+.review-page .rv-link { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
 /* полоска раунда: растёт плавно с каждой вспомненной карточкой */
 .review-page .rv-prog { margin-top: 12px; height: 8px; border-radius: 999px; background: rgba(150, 130, 230, .16); overflow: hidden; }
 .review-page .rv-prog i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f29ac9, #8fb8f5); transition: width .45s cubic-bezier(.2, .75, .25, 1); }
@@ -485,6 +516,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .review-page .rv-act kbd { font: inherit; font-size: 12px; padding: 1px 7px; border-radius: 6px; background: rgba(255, 255, 255, .28); }
 .study .review-page .rv-act button.rv-yes { background: #3fa77a; border-color: #3fa77a; }
 .study .review-page .rv-act button.rv-no { background: #d1607a; border-color: #d1607a; }
+.study .review-page .rv-act button.rv-hard { background: #9a6209; border-color: #9a6209; }
+.study .review-page .rv-act button.rv-know { background: transparent; color: var(--ink); border-color: var(--line); }
 /* место под метку «пора повторить / новое слово» над словом */
 .review-page .rv-deck .rv-face { padding-top: 68px; }
 /* итог раунда */

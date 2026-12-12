@@ -1,5 +1,5 @@
 import { CATN, D, type Word } from '@/data/korean/words'
-import { intervalDays } from '@/data/review'
+import { waitMs } from '@/data/review'
 import { KNOWN_STREAK, type ProgressData, type WordStat } from '@/stores/progress'
 
 const DAY = 86_400_000
@@ -28,7 +28,7 @@ export function flowerOf(w: Word): number {
 
 export function stageOf(stat: WordStat, now = Date.now()): Stage {
   if (stat.streak >= KNOWN_STREAK) {
-    const wait = intervalDays(stat.streak) * DAY
+    const wait = waitMs(stat)
     const age = now - stat.last
     if (age >= wait * 3) return 'wilted'
     if (age >= wait) return 'thirsty'

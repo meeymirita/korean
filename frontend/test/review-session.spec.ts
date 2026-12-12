@@ -83,6 +83,30 @@ describe('«Повторение»: раунд «Помню / Не помню»'
     w.unmount()
   })
 
+  it('«Трудно» идёт в прогресс как верный ответ с пометкой, «Знаю точно» убирает слово из повторения без ответа', async () => {
+    localStorage.clear()
+    const progress = useProgressStore()
+    const record = vi.spyOn(progress, 'record')
+    const w = await mountSuspended(ReviewView, { route: '/korean/review?g=all' })
+    await setNum(w, 1, '2')
+    record.mockClear()
+
+    const first = face(w)
+    await btn(w, 'button').trigger('click')
+    await btn(w, '.rv-hard').trigger('click')
+    expect(record).toHaveBeenCalledTimes(1)
+    expect(record.mock.calls[0]![0]).toMatchObject({ word: first, ok: true, hard: true, detail: { y: 'трудно' } })
+    expect(progress.data.words[first]!.streak, 'серия при «трудно» не растёт').toBe(0)
+    expect(w.find('.rv-count').text(), 'карточка с «трудно» не возвращается').toBe('осталось 1')
+
+    const second = face(w)
+    await btn(w, 'button').trigger('click')
+    await btn(w, '.rv-know').trigger('click')
+    expect(record).toHaveBeenCalledTimes(1)
+    expect(progress.data.words[second]!.hold, 'слово отложено').toBeGreaterThan(Date.now())
+    w.unmount()
+  })
+
   it('клавиши: пробел переворачивает, 1 и 2 отвечают только после переворота', async () => {
     localStorage.clear()
     const w = await mountSuspended(ReviewView, { route: '/korean/review?g=all' })

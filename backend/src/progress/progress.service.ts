@@ -9,6 +9,7 @@ import { Db } from '../db/db.service.js'
 import { pruneImages } from '../images/images.service.js'
 import { Profile, Settings } from './progress.types.js'
 import { validWeekDays, validWeekOk } from '../study/week-goal.js'
+import { HOLD_DAYS, rate } from './srs.js'
 
 /** Слово считается выученным после стольких верных ответов подряд. */
 /** очков слова, с которых оно выучено (верный ответ +1, ошибка −1) */
@@ -241,9 +242,9 @@ export class ProgressService {
     }
     const time: Record<string, number> = {}
     for (const r of await orm.studyTime.findMany({ select: { day: true, seconds: true } })) time[r.day] = Number(r.seconds)
-    const words: Record<string, { ok: number; bad: number; streak: number; last: number; kd?: number }> = {}
+    const words: Record<string, { ok: number; bad: number; streak: number; last: number; kd?: number; ease?: number; ivl?: number; hold?: number }> = {}
     for (const r of await orm.word.findMany()) {
-      words[r.word] = { ok: r.ok, bad: r.bad, streak: r.streak, last: Number(r.last), ...(r.kd ? { kd: Number(r.kd) } : {}) }
+      words[r.word] = { ok: r.ok, bad: r.bad, streak: r.streak, last: Number(r.last), ...(r.kd ? { kd: Number(r.kd) } : {}), ...(r.ease ? { ease: r.ease } : {}), ...(r.ivl != null ? { ivl: r.ivl } : {}), ...(r.hold ? { hold: Number(r.hold) } : {}) }
     }
     const sources: Record<string, { ok: number; bad: number }> = {}
     const sourceRows = await orm.answer.groupBy({ by: ['source'], _sum: { ok: true }, _count: { _all: true } })
@@ -288,6 +289,8 @@ export class ProgressService {
         return await this.answer(op)
       case 'round':
         return // награды за серию (магазин) убраны; старые действия из очереди сайта принимаем и не применяем
+      case 'hold':
+        return await this.hold(op)
       case 'reset':
         return await this.reset()
       case 'profile':
@@ -324,6 +327,8 @@ export class ProgressService {
     const day = typeof op.day === 'string' && DAY.test(op.day) ? op.day : bad('invalid op')
     const word = op.word == null ? null : str(op.word, 100)
     const ok = typeof op.ok === 'boolean' ? op.ok : bad('invalid op')
+    // «трудно»: верный ответ, но серия не растёт, интервал короче (только при ok)
+    const hard = op.hard == null ? false : typeof op.hard === 'boolean' ? op.hard : bad('invalid op')
     const source = str(op.source, 20) || bad('invalid op')
     const mode = op.mode == null ? '' : str(op.mode, 30)
     const gain = ok ? (op.xp == null ? 10 : int(op.xp, 0, 1000)) : 0
@@ -340,17 +345,27 @@ export class ProgressService {
     const orm = await this.db.orm()
     await orm.answer.create({ data: { t: BigInt(t), word, ok: ok ? 1 : 0, source, mode, xp, detail } })
     if (word) {
-      const w = await orm.word.findUnique({ where: { word }, select: { streak: true, kd: true } })
-      const streak = Math.max(0, (w?.streak ?? 0) + (ok ? 1 : -1))
-      const kd = ok && streak >= KNOWN_STREAK && !w?.kd ? BigInt(t) : (w?.kd ?? null)
+      const w = await orm.word.findUnique({ where: { word }, select: { streak: true, kd: true, ease: true, ivl: true } })
+      const next = rate({ streak: w?.streak ?? 0, ease: w?.ease ?? undefined, ivl: w?.ivl ?? undefined }, ok ? (hard ? 'hard' : 'good') : 'again')
+      const streak = next.streak
+      const kd = ok && !hard && streak >= KNOWN_STREAK && !w?.kd ? BigInt(t) : (w?.kd ?? null)
       await orm.word.upsert({
         where: { word },
-        create: { word, ok: ok ? 1 : 0, bad: ok ? 0 : 1, streak, last: BigInt(t), kd },
-        update: { ok: { increment: ok ? 1 : 0 }, bad: { increment: ok ? 0 : 1 }, streak, last: BigInt(t), kd },
+        create: { word, ok: ok ? 1 : 0, bad: ok ? 0 : 1, streak, last: BigInt(t), kd, ease: next.ease, ivl: next.ivl },
+        update: { ok: { increment: ok ? 1 : 0 }, bad: { increment: ok ? 0 : 1 }, streak, last: BigInt(t), kd, ease: next.ease, ivl: next.ivl },
       })
     }
     await orm.day.upsert({ where: { day }, create: { day, ok: ok ? 1 : 0, total: 1 }, update: { ok: { increment: ok ? 1 : 0 }, total: { increment: 1 } } })
     if (xp) await this.db.setMeta('xp', String(had + xp))
+  }
+
+  /** «Знаю на самом деле»: слово не показывается в повторении `HOLD_DAYS` дней (или `until` в мс); `until: null` возвращает слово в повторение. */
+  private async hold(op: Record<string, unknown>) {
+    const word = str(op.word, 100)
+    const t = int(op.t, 0, Number.MAX_SAFE_INTEGER)
+    const until = op.until == null ? null : BigInt(int(op.until, 0, Number.MAX_SAFE_INTEGER))
+    const value = op.until === undefined ? BigInt(t + HOLD_DAYS * 86_400_000) : until
+    await (await this.db.orm()).word.upsert({ where: { word }, create: { word, hold: value }, update: { hold: value } })
   }
 
   /** Сброс: ответы, слова, дни и очки обнуляются; профиль и настройки остаются. */
@@ -437,8 +452,8 @@ export class ProgressService {
     if (words.length > 5000 || days.length > 5000) bad('invalid import')
     await this.reset()
     for (const [word, w] of words) {
-      const s = w as { ok?: number; bad?: number; streak?: number; last?: number; kd?: number }
-      await (await this.db.orm()).word.create({ data: { word: str(word, 100), ok: int(s.ok ?? 0, 0, 1e9), bad: int(s.bad ?? 0, 0, 1e9), streak: int(s.streak ?? 0, 0, 1e9), last: BigInt(int(s.last ?? 0, 0, Number.MAX_SAFE_INTEGER)), kd: s.kd ? BigInt(int(s.kd, 0, Number.MAX_SAFE_INTEGER)) : null } })
+      const s = w as { ok?: number; bad?: number; streak?: number; last?: number; kd?: number; ease?: number; ivl?: number; hold?: number }
+      await (await this.db.orm()).word.create({ data: { word: str(word, 100), ok: int(s.ok ?? 0, 0, 1e9), bad: int(s.bad ?? 0, 0, 1e9), streak: int(s.streak ?? 0, 0, 1e9), last: BigInt(int(s.last ?? 0, 0, Number.MAX_SAFE_INTEGER)), kd: s.kd ? BigInt(int(s.kd, 0, Number.MAX_SAFE_INTEGER)) : null, ease: s.ease ? int(s.ease, 0, 1000) : null, ivl: s.ivl ? int(s.ivl, 0, 3650) : null, hold: s.hold ? BigInt(int(s.hold, 0, Number.MAX_SAFE_INTEGER)) : null } })
     }
     for (const [day, ok] of days) {
       if (!DAY.test(day)) bad('invalid import')

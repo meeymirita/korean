@@ -1,11 +1,16 @@
 import { D, type Word } from '@/data/korean/words'
 import { dayKey, KNOWN_STREAK, type ProgressData, type WordStat } from '@/stores/progress'
+import { ivlOf, STEPS } from '@/lib/srs'
 
 const DAY = 86_400_000
 
 /** Через сколько дней слово пора повторить, в зависимости от числа верных ответов подряд. */
-const INTERVALS = [0, 1, 3, 7, 14, 30]
-export const intervalDays = (streak: number) => INTERVALS[Math.min(streak, INTERVALS.length - 1)]!
+export const intervalDays = (streak: number) => STEPS[Math.min(streak, STEPS.length - 1)]!
+
+/** Интервал слова, мс: по расписанию слова (`ivl`, `ease`), а у слов без него по серии. */
+export const waitMs = (stat: WordStat) => ivlOf(stat) * DAY
+/** «Знаю на самом деле»: слово пока не показывается в повторении. */
+export const isHeld = (stat: WordStat | undefined, now = Date.now()) => !!stat?.hold && stat.hold > now
 
 export interface DueWord {
   word: Word
@@ -23,7 +28,8 @@ export function dueWords(p: ProgressData, now = Date.now()): DueWord[] {
   for (const [k, stat] of Object.entries(p.words)) {
     const word = byK.get(k)
     if (!word || stat.ok + stat.bad === 0) continue
-    const wait = intervalDays(stat.streak) * DAY
+    if (isHeld(stat, now)) continue
+    const wait = waitMs(stat)
     const age = now - stat.last
     if (age < wait) continue
     out.push({
@@ -59,14 +65,14 @@ export function groupStats(p: ProgressData, keys: readonly string[], now = Date.
     out.total++
     const stat = p.words[k]
     if (!stat || stat.ok + stat.bad === 0) {
-      out.fresh++
+      if (!isHeld(stat, now)) out.fresh++
       continue
     }
     ok += stat.ok
     out.answers += stat.ok + stat.bad
     if (stat.streak >= KNOWN_STREAK) out.known++
     else out.learning++
-    if (now - stat.last >= intervalDays(stat.streak) * DAY) out.due++
+    if (!isHeld(stat, now) && now - stat.last >= waitMs(stat)) out.due++
   }
   if (out.answers) out.accuracy = Math.round((ok / out.answers) * 100)
   return out
@@ -174,11 +180,12 @@ export function pickSession(cards: Word[], p: ProgressData, o: { size: number; n
       continue
     }
     const stat = p.words[word.k]
+    if (isHeld(stat, now)) continue
     if (!stat || stat.ok + stat.bad === 0) {
       fresh.push(word)
       continue
     }
-    const wait = intervalDays(stat.streak) * DAY
+    const wait = waitMs(stat)
     const age = now - stat.last
     if (age < wait) rest.push({ word, stat })
     else due.push({ word, wrong: stat.streak < KNOWN_STREAK && stat.bad > 0, overdue: wait ? age / wait : 1 + age / DAY })

@@ -31,6 +31,7 @@ describe('сайт и сервер считают прогресс одинак�
       ok: rand() < 0.7,
       source: sources[Math.floor(rand() * sources.length)],
       xp: [10, 15, 20][Math.floor(rand() * 3)],
+      hard: rand() < 0.2,
     }))
 
     // сайт: стор без токена (чисто локально), время подставляем по шагам
@@ -39,13 +40,20 @@ describe('сайт и сервер считают прогресс одинак�
     mock.timers.enable({ apis: ['Date'], now: steps[0].t })
     for (const s of steps) {
       mock.timers.setTime(s.t)
-      store.record({ word: s.word, ok: s.ok, source: s.source, xp: s.xp })
+      store.record({ word: s.word, ok: s.ok, hard: s.hard, source: s.source, xp: s.xp })
     }
+    // «знаю на самом деле» и возврат слова в повторение
+    const holdAt = steps.at(-1).t + 60_000
+    mock.timers.setTime(holdAt)
+    store.holdWord('학교')
+    store.holdWord('책')
+    store.holdWord('책', true)
     mock.timers.reset()
 
     // сервер: те же ответы действиями
     const server = await start()
-    const ops = steps.map(s => ({ type: 'answer', t: s.t, day: dayKey(new Date(s.t)), word: s.word, ok: s.ok, source: s.source, xp: s.xp }))
+    const ops = steps.map(s => ({ type: 'answer', t: s.t, day: dayKey(new Date(s.t)), word: s.word, ok: s.ok, ...(s.ok && s.hard ? { hard: true } : {}), source: s.source, xp: s.xp }))
+    ops.push({ type: 'hold', t: holdAt, word: '학교' }, { type: 'hold', t: holdAt, word: '책' }, { type: 'hold', t: holdAt, word: '책', until: null })
     for (let i = 0; i < ops.length; i += 100) assert.equal((await server.call('POST', '/api/ops', OWNER, { ops: ops.slice(i, i + 100) })).status, 200)
     const remote = await (await server.call('GET', '/api/progress', OWNER)).json()
     const local = JSON.parse(JSON.stringify(store.data))
@@ -57,6 +65,9 @@ describe('сайт и сервер считают прогресс одинак�
     assert.deepEqual(remote.sources, local.sources, 'источники')
     assert.deepEqual(remote.log, local.log, 'журнал последних ответов')
     assert.ok(Object.values(local.words).some(w => w.kd), 'в последовательности есть выученные слова')
+    assert.ok(Object.values(local.words).some(w => w.ease && w.ease !== 250), 'расписание повторения менялось')
+    assert.ok(local.words['학교'].hold, 'слово отложено')
+    assert.equal(local.words['책'].hold, undefined, 'отсрочка снята')
     assert.ok(Object.keys(local.days).length >= 5, 'несколько разных дней')
   })
 })
