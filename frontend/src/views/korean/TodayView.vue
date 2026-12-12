@@ -7,6 +7,7 @@ import { CHECK_DEFAULT, CHECK_MAX, CHECK_MIN, checklistFor, clampCheckSize, snap
 import ExplainBox from '@/components/korean/ExplainBox.vue'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import WeakSpotCard from '@/components/korean/WeakSpotCard.vue'
+import LevelGoal from '@/components/korean/LevelGoal.vue'
 import TodayLong from '@/components/korean/TodayLong.vue'
 import WeekGoalRing from '@/components/korean/WeekGoalRing.vue'
 import WordsCheck, { type WordsCheckResult } from '@/components/korean/WordsCheck.vue'
@@ -331,6 +332,7 @@ const markOf = (t: SnapTask) => (t.picked === null ? 'skip' : t.picked === t.ans
 
     <template v-else-if="tab === 'today'">
       <WeekGoalRing />
+      <LevelGoal />
       <WeakSpotCard />
       <div v-if="finished" class="td-fin" role="status">
         <b>На сегодня всё закончено.</b> Верно {{ right }} из {{ all.length }}. Хочешь ещё раз — нажми «Новый набор на сегодня» сверху.
