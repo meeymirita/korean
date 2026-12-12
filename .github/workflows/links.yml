@@ -1,0 +1,53 @@
+# Битые ссылки: раз в неделю обходит открытые страницы боевого сайта (headless Chrome, `scripts/check-links.mjs`).
+# Нашлись битые ссылки или картинки: запуск краснеет (GitHub пришлёт письмо), журнал лежит в артефакте.
+# Если в настройках репозитория заданы секреты TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID, отчёт уходит ещё и в Telegram.
+# Руками: gh workflow run Links.
+name: Links
+
+on:
+  schedule:
+    - cron: '17 5 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    name: Битые ссылки на боевом сайте
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: Обход сайта
+        id: crawl
+        run: |
+          set +e
+          BASE=https://korean.meeymirita.ru MAX=400 node scripts/check-links.mjs > links.log 2>&1
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          tail -n 40 links.log
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: links-log
+          path: links.log
+
+      - name: Отчёт в Telegram (если заданы секреты)
+        if: steps.crawl.outputs.code != '0'
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -z "$TG_TOKEN" ] || [ -z "$TG_CHAT" ]; then echo "Секретов Telegram нет, пропускаю"; exit 0; fi
+          { echo "Битые ссылки на korean.meeymirita.ru:"; head -n 25 links.log; } > msg.txt
+          curl -s -m 20 "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" --data-urlencode "chat_id=${TG_CHAT}" --data-urlencode "text@msg.txt" > /dev/null
+
+      - name: Итог
+        if: steps.crawl.outputs.code != '0'
+        run: exit 1

@@ -42,6 +42,10 @@ Gitleaks ищет ключи и токены во всей истории git (�
 Исключения в `.gitleaks.toml`: два ложных срабатывания (имя ключа `PREFS_KEY` в `manhwa.state.ts`, тест `shortcuts.test.mjs`); новое срабатывание сначала проверь, настоящий секрет перевыпусти.
 Локально: `docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 detect --source /repo --redact` (на этой истории идёт несколько минут).
 
+## Битые ссылки (`.github/workflows/links.yml`)
+
+Раз в неделю (среда) и руками (`gh workflow run Links`) `scripts/check-links.mjs` обходит боевой сайт в headless Chrome (до 400 страниц, только открытые). Нашлись битые ссылки или картинки: запуск краснеет (GitHub пришлёт письмо), журнал лежит в артефакте `links-log`. Если владелец добавит в настройках репозитория секреты `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID`, отчёт придёт ещё и в Telegram; без них шаг пропускается (с 2026-12-12).
+
 ## Lighthouse CI (`.github/workflows/lighthouse.yml`, `lighthouserc.json`)
 
 Раз в неделю и руками (`gh workflow run Lighthouse`) меряет боевой сайт: `/`, `/about`, `/history`, `/dict`, `/ru` (с настоящим сервером, сжатием Caddy и словарём).
