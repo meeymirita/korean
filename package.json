@@ -23,6 +23,7 @@
     "sync": "node scripts/sync.mjs",
     "sync:check": "node scripts/sync.mjs --check",
     "growth": "node scripts/build-commit-graph.mjs",
+    "data:check": "node scripts/check-data-quality.mjs",
     "test:quick": "node scripts/test-quick.mjs",
     "test:nest": "npm --prefix backend test",
     "test:nuxt": "npm --prefix frontend test"

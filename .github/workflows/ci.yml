@@ -111,6 +111,9 @@ jobs:
       - name: Опечатки в коде и документации (cspell)
         run: npm run spell
 
+      - name: Качество данных (переводы, чтения, повторы)
+        run: npm run data:check
+
       - name: Типы сайта
         run: npm --prefix frontend run type-check
 
