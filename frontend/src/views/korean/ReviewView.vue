@@ -16,6 +16,7 @@ import ReviewStats from '@/components/korean/ReviewStats.vue'
 import GroupIcon from '@/components/korean/GroupIcon.vue'
 import FullHistory from '@/components/korean/FullHistory.vue'
 import MoodAsk from '@/components/korean/MoodAsk.vue'
+import LightSwitch from '@/components/korean/LightSwitch.vue'
 import { SECTION_ICON, iconOf } from '@/lib/groupIcons'
 import { STUDY } from '@/data/korean/study'
 import { PAIR_SETS, SETS, pickRound, pool, shown, type TWord } from '@/data/korean/trainer'
@@ -178,7 +179,7 @@ const enter = () => void nextTick(() => flipEl.value && cascade([flipEl.value]))
 
 function start() {
   const cards = isSet(cat.value) ? pool(cat.value) : cat.value ? STUDY.filter(d => d.c.includes(cat.value)) : STUDY
-  const q = pickSession(cards, progress.data, { size: size.value, newLeft: newMax.value - newToday(progress.data) })
+  const q = pickSession(cards, progress.data, { size: size.value, newLeft: progress.light ? 0 : newMax.value - newToday(progress.data) })
   queue.value = q
   total.value = q.length
   firstTry.value = 0
@@ -326,6 +327,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
       <label v-if="mode !== 'full'" class="rv-num">Слов за раз <input v-model="size" type="number" min="1" max="50" inputmode="numeric" @change="saveNums" /></label>
       <label v-if="mode !== 'cards' && hasReading" class="rv-chk"><input v-model="showReading" type="checkbox" /> показывать чтение</label>
       <label v-if="mode === 'cards' && !isSet(cat)" class="rv-chk"><input v-model="rev" type="checkbox" /> наоборот: русский → корейский</label>
+      <LightSwitch v-if="mode === 'cards'" />
       <label v-if="mode === 'cards'" class="rv-num">Новых в день <input v-model="newMax" type="number" min="0" max="50" inputmode="numeric" @change="saveNums" /></label>
     </div>
     <div v-if="mode !== 'cards'" class="rv-match">

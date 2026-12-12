@@ -233,6 +233,7 @@ function loadOutbox(): Op[] {
   }
 }
 
+const LIGHT_KEY = 'light_mode'
 const read = (k: string) => {
   try {
     return localStorage.getItem(k) || ''
@@ -294,6 +295,13 @@ export const useProgressStore = defineStore('progress', () => {
     return r
   }
   /** Подставляет сохранённые в браузере вход и прогресс (после оживления готовой с сервера страницы); без отложенного старта ничего не делает. */
+  /** «Лёгкий вечер» (хранится только в этом браузере): ошибки не отнимают очки и не снижают серию слова (ответ идёт только в журнал), в «Повторении» нет новых слов. */
+  const light = ref(false)
+  function setLight(on: boolean) {
+    light.value = on
+    write(LIGHT_KEY, on ? '1' : null)
+  }
+
   function restore() {
     if (!deferred) return
     const before = unlocked.value
@@ -305,6 +313,7 @@ export const useProgressStore = defineStore('progress', () => {
     session.value = read(SESSION_KEY)
     sessionCreatedAt.value = Number(read(SESSION_CREATED_KEY)) || 0
     verified.value = read(VERIFIED_KEY) === '1'
+    light.value = read(LIGHT_KEY) === '1'
     sync.value = token.value ? 'idle' : 'off'
     outbox.value = role.value === 'guest' ? [] : loadOutbox()
     restoredLogin = unlocked.value !== before
@@ -358,6 +367,8 @@ export const useProgressStore = defineStore('progress', () => {
    * счётчики дня и цель дня не трогаются (так же на сервере, `progress.service.ts`).
    */
   function record(o: { word?: string | null; ok: boolean; hard?: boolean; source: string; xp?: number; mode?: string; detail?: AnswerDetail; reward?: boolean }) {
+    // «лёгкий вечер»: ошибка только в журнал, без штрафа
+    if (light.value && !o.ok && o.reward !== false) o = { ...o, reward: false }
     const now = Date.now()
     const d = data.value
     const before = levelOf(d.xp)
@@ -791,7 +802,7 @@ export const useProgressStore = defineStore('progress', () => {
   }
 
   return {
-    data, goal, info, todayOk, isMarked, toggleMark, addMood, goalDone, studyDays, status, record, holdWord, importXp, setProfile, setSettings, addTime,
+    data, goal, info, todayOk, isMarked, toggleMark, addMood, goalDone, studyDays, status, light, setLight, record, holdWord, importXp, setProfile, setSettings, addTime,
     token, bearer, session, sessionCreatedAt, needs2fa, setSession, unlocked, sync, syncMessage, init, restore, takeRestoredLogin, push, connect, connectSession, disconnect, exportJson, importJson, reset, needsConfirm,
     role, isGuest, guestExpires, guestPages, createGuest, listGuests, setGuestPages, revokeGuest,
   }
