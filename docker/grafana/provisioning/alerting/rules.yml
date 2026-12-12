@@ -1,4 +1,4 @@
-# Тревоги Grafana (docs/docker.md, «Мониторинг»): сервер не отвечает, диск, старая копия, ошибки 5xx, ненайденные слова словаря.
+# Тревоги Grafana (docs/docker.md, «Мониторинг»): сервер не отвечает, диск, старая копия, ошибки 5xx, ненайденные слова словаря, копия выросла.
 # Файл собран руками; пороги меняются здесь, а не в интерфейсе Grafana (правила из файла там только для чтения).
 apiVersion: 1
 
@@ -34,7 +34,7 @@ groups:
           summary: "API не отвечает Prometheus дольше 3 минут. Смотри: docker compose ps, docker compose logs --tail 50 backend."
 
       - uid: korean-disk-full
-        title: Диск заполнен больше чем на 85%
+        title: Диск заполнен больше чем на 80%
         condition: C
         data:
           - refId: A
@@ -51,12 +51,12 @@ groups:
               expression: A
               refId: C
               conditions:
-                - evaluator: { type: gt, params: [85] }
+                - evaluator: { type: gt, params: [80] }
         noDataState: OK
         execErrState: Error
         for: 10m
         annotations:
-          summary: "На диске сервера занято больше 85%. Проверь копии в /var/backups/korean и образы Docker (docker system df)."
+          summary: "На диске сервера занято больше 80%. Проверь копии в /var/backups/korean и образы Docker (docker system df)."
 
       - uid: korean-backup-old
         title: Копия базы старше двух дней
@@ -132,3 +132,28 @@ groups:
         for: 30m
         annotations:
           summary: "За час больше 300 запросов слов, которых нет в словаре (роботы, парсеры, опечатки). Какие слова: журнал backend, строки «dict 404, чаще всего за 15 минут» («Сервисы» в кабинете). Битые адреса в карте сайта: BASE=https://korean.meeymirita.ru node scripts/check-sitemap.mjs."
+
+      - uid: korean-backup-grew
+        title: Копия базы выросла больше чем в полтора раза за неделю
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: 'max(backup_size_kb) / max(backup_size_kb offset 7d)'
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: { type: gt, params: [1.5] }
+        noDataState: OK
+        execErrState: OK
+        for: 1h
+        annotations:
+          summary: "Последняя копия базы с файлами заметно больше, чем неделю назад (или в ней оказалось лишнее). Смотри: du -sh на сервере в папке копий (docs/backup.md), не растёт ли кэш или журнал."

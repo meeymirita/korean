@@ -69,6 +69,8 @@ write_status() { # ok(true/false) сообщение
   printf 'backup_last_attempt_timestamp_seconds %s\nbackup_last_success %s\n' "$(date +%s)" "$ok" > "$DATA/backup.prom.tmp"
   if [ "$ok" = 1 ]; then last_success=$(date +%s); fi
   printf 'backup_last_success_timestamp_seconds %s\n' "$last_success" >> "$DATA/backup.prom.tmp"
+  # размер последней удачной копии: тревога «копия выросла», если он резко вырос за неделю
+  if [ "$ok" = 1 ]; then printf 'backup_size_kb %s\n' "${SIZE_KB:-0}" >> "$DATA/backup.prom.tmp"; fi
   mv "$DATA/backup.prom.tmp" "$DATA/backup.prom"
 }
 SIZE_KB=0
