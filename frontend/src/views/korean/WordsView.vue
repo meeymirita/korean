@@ -7,6 +7,7 @@ import SectionHead from '@/components/korean/SectionHead.vue'
 import MarkStar from '@/components/korean/MarkStar.vue'
 import WordWindows from '@/components/korean/WordWindows.vue'
 import WordsSuggest from '@/components/korean/WordsSuggest.vue'
+import FormsPanel from '@/components/korean/FormsPanel.vue'
 import SyllableSheet from '@/components/korean/SyllableSheet.vue'
 import { CATN, D, parseQuery, relatedWords, score, type Word } from '@/data/korean/words'
 import { esc, hl } from '@/data/korean/render'
@@ -33,6 +34,14 @@ const q = usePersisted('words_q', '', v => typeof v === 'string')
 if (useRoute().query.q) q.value = String(useRoute().query.q) // ссылка с ?q= важнее запомненного поиска
 const cat = usePersisted('words_cat', '', v => typeof v === 'string')
 const picked = ref<Word | null>(null)
+/** «Формы глаголов» открываются прямо здесь, вместо таблицы слов, без перехода на другую страницу (та же таблица, что на `/korean/forms`) */
+const formsOn = usePersisted('words_forms', false, v => typeof v === 'boolean')
+/** Выбор темы, «Всех» или «Важного» всегда возвращает к таблице слов */
+const topic = (c: string) => {
+  cat.value = c
+  picked.value = null
+  formsOn.value = false
+}
 /** Название кнопки и страницы с JSON-адресами и «Входящими» (пока рабочее) */
 const API_NAME = 'API'
 /** Страница «API» вместо таблицы слов: JSON-адреса для всех и «Входящие» (слова и материалы, присланные Claude по токену) только владельцу; слова вручную не добавляются */
@@ -214,7 +223,7 @@ onBeforeUnmount(() => {
     <SyllableSheet v-else-if="sylOn" @back="sylOn = false" />
     <template v-else>
     <div class="searchbar">
-      <div class="sb">
+      <div v-show="!formsOn" class="sb">
         <input
           ref="input"
           data-page-search
@@ -230,27 +239,29 @@ onBeforeUnmount(() => {
         <button title="Очистить" aria-label="Очистить" @click="clear">✕</button>
         <button title="Случайное слово" aria-label="Случайное слово" @click="random"><Icon name="dice" /></button>
       </div>
-      <WordsSuggest v-if="sections.length" :sections="sections" :hi="hiId" :can-forget="canRemember" @pick="pick" @card="openCard" @forget="forget" @clear="searches.clear()" />
-      <div class="meta">
+      <WordsSuggest v-if="sections.length && !formsOn" :sections="sections" :hi="hiId" :can-forget="canRemember" @pick="pick" @card="openCard" @forget="forget" @clear="searches.clear()" />
+      <div v-if="!formsOn" class="meta">
         <span>{{ counter }}</span>
         <span>ищет по переводу, корейскому, чтению, примеру · <b>/</b> — фокус на поиск</span>
       </div>
       <div class="chips">
-        <button class="chip" :class="{ on: !cat }" @click="((cat = ''), (picked = null))"><Icon name="dict" /> Все</button>
-        <button v-if="marked || fav" class="chip" :class="{ on: fav }" :aria-pressed="fav" title="Показать только слова со звёздочкой" @click="((fav = !fav), (picked = null))"><Icon name="goldstar" /> Важное · {{ marked }}</button>
-        <RouterLink v-if="progress.unlocked" to="/korean/forms" class="chip"><Icon name="wrench" /> Формы глаголов</RouterLink>
+        <button class="chip" :class="{ on: !cat && !formsOn }" @click="topic('')"><Icon name="dict" /> Все</button>
+        <button v-if="marked || fav" class="chip" :class="{ on: fav }" :aria-pressed="fav" title="Показать только слова со звёздочкой" @click="((fav = !fav), (picked = null), (formsOn = false))"><Icon name="goldstar" /> Важное · {{ marked }}</button>
+        <button v-if="progress.unlocked" type="button" class="chip" :class="{ on: formsOn }" :aria-pressed="formsOn" @click="((formsOn = true), (fav = false), (picked = null))"><Icon name="wrench" /> Формы глаголов</button>
         <button
           v-for="(name, c) in CATN"
           :key="c"
           class="chip"
-          :class="{ on: cat === c }"
-          @click="((cat = c), (picked = null))"
+          :class="{ on: cat === c && !formsOn }"
+          @click="topic(c)"
         >
           <Icon :name="CAT_ICON[c] ?? 'star'" /> {{ name }}
         </button>
       </div>
     </div>
 
+    <FormsPanel v-if="formsOn && progress.unlocked" />
+    <template v-else>
     <h2 v-if="!qs.length && !fav && !picked" class="wd-topics-h">
       <RouterLink to="/korean/review" class="wd-topics-toggle" title="Повторение: выбери группу слов и повторяй только её"><span class="wd-topics-arrow" aria-hidden="true">▸</span>Закрепление по темам</RouterLink>
       <button type="button" class="wd-topics-toggle wd-syl-btn" title="Слоги-корни со словами из словаря, с печатной версией (PDF)" @click="sylOn = true"><Icon name="book" /> Корневые слоги</button>
@@ -279,6 +290,7 @@ onBeforeUnmount(() => {
       <template v-if="fav && !q">Звёздочек пока нет: нажми ☆ рядом со словом, и оно появится здесь.</template>
       <template v-else>Ничего не нашлось по «<span v-html="esc(q)"></span>».<br />Попробуй другое слово или русскую форму («ем» → «есть»).</template>
     </div>
+    </template>
     </template>
     <WordWindows />
   </div>

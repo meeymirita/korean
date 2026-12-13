@@ -98,7 +98,7 @@
 | Страница | Компонент | Что это |
 |---|---|---|
 | `/korean/mistakes` | `MistakesView.vue` (на `TaskSession`) | Тренировка по словам с частыми ошибками: [`mistakes.md`](trainers/mistakes.md) |
-| `/korean/forms` | `FormsView.vue` | Не игра — таблица спряжений с поиском, `data/korean/conjugation.ts` |
+| `/korean/forms` | `FormsView.vue` | Не игра — таблица спряжений с поиском, `data/korean/conjugation.ts`; сама таблица `FormsPanel.vue`, она же внутри «Слов» по вкладке «Формы глаголов» |
 | `/korean/review` | `ReviewView.vue` | Раунд карточек «Помню / Не помню»: порция из двух полей, первыми слова, которые пора повторить, `data/review.ts` (`pickSession`, `newToday`); описание в `docs/progress.md` |
 | `/korean/today` | `TodayView.vue` | Набор дня: правило + 15 слов + 25 заданий; чек-лист — `data/checklist.ts` (ссылается на `ALL_GAMES` из `games.ts`) |
 | `/korean/marks` | `MarksView.vue` | Список закладок (⭐ у слов и правил) и серия «Потренировать важные слова» (`mode: 'marks'`, до 15 заданий на `TaskSession`, `data/korean/marks-drill.ts`) |
