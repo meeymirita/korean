@@ -10,8 +10,8 @@ const params = computed(() => Object.values(props.doc.params))
 
 <template>
   <section id="kp-plan" class="kp-sec">
-    <h2>План по полугодиям</h2>
-    <div class="kp-scroll">
+    <h2 v-if="doc.plan?.length">План по полугодиям</h2>
+    <div v-if="doc.plan?.length" class="kp-scroll">
       <table class="plan">
         <thead><tr><th>Период</th><th>Корейский</th><th>Поступление и деньги</th><th>Приоритет</th><th>Статус</th></tr></thead>
         <tbody>
@@ -50,8 +50,8 @@ const params = computed(() => Object.values(props.doc.params))
       </ul>
     </template>
 
-    <h2>Параметры модели</h2>
-    <div class="kp-scroll">
+    <h2 v-if="params.length">Параметры модели</h2>
+    <div v-if="params.length" class="kp-scroll">
       <table>
         <thead><tr><th>Параметр</th><th>Значение</th><th>Откуда</th></tr></thead>
         <tbody>
