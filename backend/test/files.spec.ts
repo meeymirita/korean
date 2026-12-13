@@ -67,6 +67,11 @@ describe('файлы кабинета', () => {
         r.on('end', () => cb(null, Buffer.concat(parts)))
       }).expect(200)
       expect((got.body as Buffer).equals(buf)).toBe(true)
+      // длина известна заранее (прокси не режет файл на куски), текущая версия не кэшируется, версия с номером в адресе да
+      expect(got.headers['content-length']).toBe(String(buf.length))
+      expect(got.headers['cache-control']).toBe('private, no-store')
+      const pinned = await http().get(`/api/files/${res.body.id}/file?v=1`).set(auth).expect(200)
+      expect(pinned.headers['cache-control']).toBe('private, max-age=86400, immutable')
     }
     const list = await http().get('/api/files').set(auth).expect(200)
     expect(list.body.items.map((f: { name: string }) => f.name)).toEqual(expect.arrayContaining(['Тест.docx', 'Таблица.xlsx', 'Бумага.pdf']))

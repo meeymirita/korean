@@ -37,11 +37,15 @@ const versions = ref<{ reload: () => Promise<void> } | null>(null)
 const readonly = computed(() => viewing.value !== null)
 const dirty = computed(() => !!ed.value?.dirty && !readonly.value)
 
+const progress = ref<{ got: number; total: number } | null>(null)
+
 async function load(v: number | null = null) {
   data.value = null
+  progress.value = null
   loadError.value = ''
   try {
-    data.value = await store.bytes(cur.value.id, v ?? undefined)
+    // версию всегда называем в адресе: так браузер запоминает файл, а повторное открытие мгновенное (версии не перезаписываются)
+    data.value = await store.bytes(cur.value.id, v ?? cur.value.ver, (got, total) => (progress.value = { got, total }))
     viewing.value = v === null || v === cur.value.ver ? null : v
     key.value++
   } catch (e) {
@@ -132,7 +136,7 @@ async function restored(f: FileItem) {
         <div class="bd">
           <main>
             <p v-if="loadError" class="err" role="alert">{{ loadError }}</p>
-            <p v-else-if="!data" class="muted">Загружаю файл…</p>
+            <p v-else-if="!data" class="muted">Загружаю файл…<template v-if="progress"> {{ formatSize(progress.got) }}<template v-if="progress.total"> из {{ formatSize(progress.total) }}</template></template></p>
             <component :is="Editors[cur.kind]" v-else :key="key" ref="ed" :data="data" :readonly="readonly" />
           </main>
           <FileVersions v-if="showVersions" ref="versions" :file="cur" :viewing="viewing" @view="view" @download="download" @restored="restored" />

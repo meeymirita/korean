@@ -1,7 +1,10 @@
 import { defineStore } from 'pinia'
 import { reactive, ref } from 'vue'
 import { useProgressStore } from '@/stores/progress'
-import { LONG_TIMEOUT, errText, fetchT } from '@/lib/http'
+import { LONG_TIMEOUT, errText, fetchBytes, fetchT } from '@/lib/http'
+
+/** Сколько ждать, пока файл дочитается целиком (мс): дольше окно сообщает об ошибке, а не висит. */
+const BYTES_TIMEOUT = 90_000
 
 export type FileKind = 'docx' | 'xlsx' | 'pdf'
 export interface FileItem {
@@ -156,15 +159,15 @@ export const useFilesStore = defineStore('files', () => {
   }
 
   /** Содержимое файла (текущая или указанная версия) байтами. */
-  async function bytes(id: string, v?: number): Promise<ArrayBuffer> {
-    let res: Response
+  async function bytes(id: string, v?: number, onProgress?: (got: number, total: number) => void): Promise<ArrayBuffer> {
+    let r: { status: number; bytes: ArrayBuffer }
     try {
-      res = await fetchT(`/api/files/${id}/file${v ? `?v=${v}` : ''}`, { headers: headers() }, LONG_TIMEOUT)
+      r = await fetchBytes(`/api/files/${id}/file${v ? `?v=${v}` : ''}`, { headers: headers() }, BYTES_TIMEOUT, onProgress)
     } catch (e) {
       throw new Error(errText(e))
     }
-    if (!res.ok) throw new Error(fail(res.status))
-    return res.arrayBuffer()
+    if (r.status < 200 || r.status >= 300) throw new Error(fail(r.status))
+    return r.bytes
   }
 
   async function versions(id: string) {

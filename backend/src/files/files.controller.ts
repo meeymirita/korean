@@ -1,8 +1,8 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Req, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common'
-import type { Request } from 'express'
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Req, Res, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common'
+import type { Request, Response } from 'express'
 import { FileInterceptor } from '@nestjs/platform-express'
 import { ApiOperation } from '@nestjs/swagger'
-import { createReadStream } from 'node:fs'
+import { createReadStream, statSync } from 'node:fs'
 import { memoryStorage } from 'multer'
 import { Owner } from '../auth/auth.js'
 import { ConfirmService } from '../auth/confirm.service.js'
@@ -60,11 +60,13 @@ export class FilesController {
   /** Содержимое: ?v=<номер версии>, по умолчанию текущая. */
   @ApiOperation({ summary: 'Скачать файл (текущую или указанную версию)' })
   @Get(':id/file')
-  @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
-  async file(@Param('id') id: string, @Query('v') v?: string) {
+  async file(@Param('id') id: string, @Query('v') v: string | undefined, @Res({ passthrough: true }) res: Response) {
     const f = await this.files.open(id, v)
-    return new StreamableFile(createReadStream(f.path), { type: f.mime })
+    // версия никогда не перезаписывается, поэтому с номером в адресе браузер может оставить файл у себя (только в его кэше); без номера всегда свежий
+    res.setHeader('Cache-Control', v ? 'private, max-age=86400, immutable' : 'private, no-store')
+    // Content-Length: без него прокси отдаёт файл кусками, а при обрыве браузер не может понять, что дочитал не всё
+    return new StreamableFile(createReadStream(f.path), { type: f.mime, length: statSync(f.path).size })
   }
 
   /** Сохранить правку новой версией: multipart, поле file, base (номер открытой версии) и note (что изменено). Версия изменилась: 409. */
