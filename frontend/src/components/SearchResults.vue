@@ -91,12 +91,12 @@ const key = (t: string, i: string | number) => `${t}:${i}`
         <RouterLink v-if="link" class="sr-r" :to="{ path: '/korean/forms', query: { q: c.k } }">
           <span class="k ko" v-html="h(c.k)"></span>
           <span class="rd" v-html="h(c.r)"></span>
-          <span class="tr">{{ c.present }} · {{ c.past }} · {{ c.neg }}</span>
+          <span class="tr">{{ [c.present, c.past, c.neg].filter(Boolean).join(' · ') }}</span>
         </RouterLink>
         <div v-else class="sr-r static">
           <span class="k ko" v-html="h(c.k)"></span>
           <span class="rd" v-html="h(c.r)"></span>
-          <span class="tr">{{ c.present }} · {{ c.past }} · {{ c.neg }}</span>
+          <span class="tr">{{ [c.present, c.past, c.neg].filter(Boolean).join(' · ') }}</span>
         </div>
       </template>
       <button v-if="rest('f', result.forms.length)" class="chip" @click="more.f = true">ещё {{ rest('f', result.forms.length) }}</button>

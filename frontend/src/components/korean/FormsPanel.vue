@@ -59,7 +59,7 @@ const rows = computed(() => (embedded.value ? filterConjugations(props.kind!, pr
           </template>
         </span>
         <span class="fm-form">
-          <span class="ko fm-f">{{ c.neg }}</span>
+          <span class="ko fm-f" :title="c.neg ? undefined : 'У этого слова нет отрицания с «안»'">{{ c.neg || '—' }}</span>
           <template v-if="negSentence(c)">
             <span class="ko fm-ex">{{ negSentence(c)![0] }}</span>
             <small class="fm-ru">{{ negSentence(c)![1] }}</small>

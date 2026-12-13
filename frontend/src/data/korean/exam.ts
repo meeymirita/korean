@@ -1,6 +1,6 @@
 import { PFAMS, type RuleFamily } from '@/game/families'
 import { ptextPool, type PtextMark } from '@/game/ptext-pool'
-import { CONJUGATIONS, futureForm } from './conjugation'
+import { CONJUGATIONS, futureForm, hasAn } from './conjugation'
 import { G } from './grammar'
 import { shuffle } from './tasks'
 
@@ -371,7 +371,7 @@ export function examParts(parts = EXAM_PARTS): ExamBlock[][] {
     const ids = FORM_RULES.map(r => r.id)
     for (let i = 0; i < points; i++) {
       const rule = nextRule(ids)
-      const c = verbs.find(v => !usedVerbs.has(v.k) && (rule !== 'future_my' || !!futureForm(v.k)))
+      const c = verbs.find(v => !usedVerbs.has(v.k) && (rule !== 'future_my' || !!futureForm(v.k)) && (rule !== 'an' || hasAn(v)))
       if (!c) break
       usedVerbs.add(c.k)
       const answer = rule === 'ayo' ? c.present : rule === 'past' ? c.past : rule === 'an' ? c.neg : futureForm(c.k)!

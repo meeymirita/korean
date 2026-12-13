@@ -11,9 +11,23 @@ export interface Conjugation {
   /** вежливое настоящее */
   present: string
   past: string
-  /** отрицание с 안 */
+  /** отрицание с 안; у 있다 и 없다 пара 없어요 / 있어요; пустая строка там, где «안 + форма» не говорят (모르다, 재미없다, 맛없다) */
   neg: string
 }
+
+/** Отрицание не «안 + форма»: у 있다 и 없다 свои слова-противоположности (있다 → 없어요, 없다 → 있어요) */
+const NEG_OWN: Record<string, string> = { 있다: '없어요', 없다: '있어요' }
+/** «안 몰라요», «안 재미없어요», «안 맛없어요» так не говорят, а форма с -지 않아요 ещё не пройдена: отрицания в таблице нет */
+const NEG_NONE = new Set(['모르다', '재미없다', '맛없다'])
+
+/** Отрицание слова таблицы форм: обычное с «안», своя пара (있다, 없다) или пустая строка (нет такой формы) */
+export function negFor(k: string, present: string): string {
+  if (NEG_NONE.has(k)) return ''
+  return NEG_OWN[k] ?? negate(k, present)
+}
+
+/** Отрицание этого слова строится как «안 + форма» (для заданий на правило «안»: у 있다, 없다, 모르다и др. оно другое или его нет) */
+export const hasAn = (c: Conjugation): boolean => /(^| )안 /.test(c.neg)
 
 /** Глаголы на 하다, где 하다 не отдельное слово: отрицание ставится перед самим глаголом («안 좋아해요»), а не после существительного. */
 const WHOLE = new Set(['좋아하다', '싫어하다'])
@@ -44,7 +58,7 @@ export function futureForm(k: string): string | null {
 
 const conj = (w: TWord, kind: Conjugation['kind']): Conjugation | null =>
   w.form && w.past
-    ? { k: w.k, r: w.r, t: w.t, kind, present: w.form, past: w.past, neg: negate(w.k, w.form), future: TENSES[w.k]?.f[2] ?? (kind === 'verb' ? futureForm(w.k) ?? undefined : undefined) }
+    ? { k: w.k, r: w.r, t: w.t, kind, present: w.form, past: w.past, neg: negFor(w.k, w.form), future: TENSES[w.k]?.f[2] ?? (kind === 'verb' ? futureForm(w.k) ?? undefined : undefined) }
     : null
 
 /** Все глаголы и прилагательные с тремя формами. */

@@ -1,4 +1,4 @@
-import { CONJUGATIONS, type Conjugation } from './conjugation'
+import { CONJUGATIONS, hasAn, type Conjugation } from './conjugation'
 import { G } from './grammar'
 import { ruleTasks } from './rule-tasks'
 import { shuffle, type Task } from './tasks'
@@ -28,10 +28,10 @@ function formTasks(id: string, n: number): Task[] {
   const rule = FORM_RULES[id]
   if (!rule) return []
   const out: Task[] = []
-  for (const c of shuffle(CONJUGATIONS.filter(x => !rule.kind || x.kind === rule.kind))) {
+  for (const c of shuffle(CONJUGATIONS.filter(x => (!rule.kind || x.kind === rule.kind) && (rule.ask !== 'neg' || hasAn(x))))) {
     if (out.length >= n) break
     const answer = c[rule.ask]
-    const wrong = [c.present, c.past, c.neg, `안 ${c.past}`, c.k].filter(o => o !== answer)
+    const wrong = [c.present, c.past, c.neg, `안 ${c.past}`, c.k].filter(o => o && o !== answer)
     const options = shuffle([answer, ...shuffle([...new Set(wrong)]).slice(0, 3)])
     if (options.length < 3) continue
     const prompt = rule.ask === 'neg' ? `${c.k} («${c.t}») → не…: ＿＿＿` : `${c.k} («${c.t}») → ＿＿＿`

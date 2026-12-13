@@ -92,15 +92,15 @@ describe('формы на странице «Слова»', () => {
     w.unmount()
   })
 
-  it('предложения с отрицанием: корейское собрано из настоящего, у шести слов их нет, лишних записей нет', () => {
+  it('предложения с отрицанием: корейское собрано из настоящего, у трёх слов их нет, лишних записей нет', () => {
     const skipped = CONJUGATIONS.filter(c => !negSentence(c)).map(c => c.k).sort()
-    expect(skipped).toEqual(['모르다', '시원하다', '없다', '있다', '재미없다', '맛없다'].sort())
+    expect(skipped).toEqual(['모르다', '재미없다', '맛없다'].sort())
     expect(NEG_KEYS.length).toBe(CONJUGATIONS.length - skipped.length)
     for (const c of CONJUGATIONS) {
       const n = negSentence(c)
       if (!n) continue
       expect(n[0], c.k).toContain(c.neg)
-      expect(n[1], c.k).toMatch(/[Нн]е/)
+      if (!['있다', '없다'].includes(c.k)) expect(n[1], c.k).toMatch(/[Нн]е/)
     }
   })
 
