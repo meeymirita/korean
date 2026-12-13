@@ -18,6 +18,35 @@ export interface Word {
 const W2C: Record<string, string[]> = {}
 Object.entries(CAT).forEach(([c, list]) => list.forEach(w => (W2C[w] = W2C[w] || []).push(c)))
 
+/**
+ * Однокоренные и близкие слова: общая основа (먹다 и 먹이, 학교 и 학교생활), общее начало из двух слогов, общее слово в переводе.
+ * Общей темы и одного общего слога мало: так в список попадали бы случайные слова (아이 и 아침).
+ * Само слово в список не входит, самые близкие первыми.
+ */
+export function relatedWords(w: Word, limit = 6): Word[] {
+  const stem = (k: string) => k.replace(/다$/, '')
+  const mine = stem(w.k)
+  const tr = new Set(tokens(w.ft))
+  return D.filter(d => d.n !== w.n)
+    .map(d => {
+      const other = stem(d.k)
+      const [short, long] = mine.length <= other.length ? [mine, other] : [other, mine]
+      let s = 0
+      if (short.length >= 2 && long.includes(short)) s += 6
+      else if (short.length === 1 && long.startsWith(short)) s += 3
+      let p = 0
+      while (p < mine.length && p < other.length && mine[p] === other[p]) p++
+      if (p >= 2 && s < 6) s += 5
+      s += 3 * tokens(d.ft).filter(t => tr.has(t)).length
+      if (s && d.c.some(c => w.c.includes(c))) s += 1
+      return [s, d] as const
+    })
+    .filter(([s]) => s >= 5)
+    .sort((a, b) => b[0] - a[0] || a[1].n - b[1].n)
+    .slice(0, limit)
+    .map(([, d]) => d)
+}
+
 export const D: Word[] = RAW.map(d => ({
   ...d,
   ft: norm(d.t),
@@ -35,7 +64,12 @@ export const parseQuery = (raw: string) =>
     .filter(Boolean)
     .map(w => SYN[w] || w)
 
-export function score(d: Word, qs: string[]) {
+/**
+ * Насколько слово подходит запросу. `strict` (страница «Слова») убирает случайные совпадения: слово в середине перевода, чтения и
+ * в предложении считается только для запроса от трёх знаков (одна-две буквы есть в сотне слов случайно), а слово, найденное лишь
+ * в чужом примере, не считается совсем («школа» не тянет все слова, в чьём примере есть «школа»).
+ */
+export function score(d: Word, qs: string[], strict = false) {
   let tot = 0
   for (const q of qs) {
     let s = 0
@@ -47,9 +81,9 @@ export function score(d: Word, qs: string[]) {
     else if (d.k.includes(q)) s = 50
     else if (d.fr === q) s = 90
     else if (d.fr.startsWith(q)) s = 60
-    else if (d.ft.includes(q)) s = 40
-    else if (d.fr.includes(q)) s = 30
-    else if (d.fs.includes(q) || d.s.includes(q)) s = 10
+    else if ((!strict || q.length >= 3) && d.ft.includes(q)) s = 40
+    else if ((!strict || q.length >= 3) && d.fr.includes(q)) s = 30
+    else if (!strict && (d.fs.includes(q) || d.s.includes(q))) s = 10
     if (!s) return 0
     tot += s
   }

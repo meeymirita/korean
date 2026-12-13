@@ -6,10 +6,13 @@ import { RouterLink, useRoute } from 'vue-router'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import MarkStar from '@/components/korean/MarkStar.vue'
 import WordWindows from '@/components/korean/WordWindows.vue'
+import WordsSuggest from '@/components/korean/WordsSuggest.vue'
 import SyllableSheet from '@/components/korean/SyllableSheet.vue'
-import { CATN, D, parseQuery, score, type Word } from '@/data/korean/words'
+import { CATN, D, parseQuery, relatedWords, score, type Word } from '@/data/korean/words'
 import { esc, hl } from '@/data/korean/render'
 import { usePersisted } from '@/composables/usePersisted'
+import { useWordSearches } from '@/composables/useWordSearches'
+import { buildSuggest, type Suggest } from '@/lib/wordSearches'
 import { useProgressStore } from '@/stores/progress'
 import { useWordWindows } from '@/composables/useWordWindows'
 import { EXTRA } from '@/data/korean/study'
@@ -43,6 +46,11 @@ const canImages = computed(() => progress.unlocked && !progress.isGuest)
 /** Слово или предложение открывается окном по центру; слово внутри окна открывает соседнее окно (`WordWindows.vue`) */
 const windows = useWordWindows()
 const showWord = (d: Word) => windows.open(d.n)
+/** Строка открывает карточку слова целиком, а не только корейское слово и предложение; звёздочка и кнопки внутри работают сами */
+const onRow = (e: MouseEvent, d: Word) => {
+  if ((e.target as HTMLElement).closest('button, a, .mark-star')) return
+  showWord(d)
+}
 /** Колонки «Настоящее / Прошедшее / Будущее» появляются, когда в `tenses.ts` есть слова */
 const HAS_TENSES = Object.keys(TENSES).length > 0
 const input = ref<HTMLInputElement>()
@@ -54,9 +62,10 @@ const pool = computed(() => D.filter(d => (!cat.value || d.c.includes(cat.value)
 const rows = computed(() => {
   if (picked.value) return [picked.value]
   if (!qs.value.length) return pool.value
-  return pool.value
-    .map(d => [score(d, qs.value), d] as const)
-    .filter(x => x[0] > 0)
+  /** Слово, которое только встретилось в чужом примере, в список не идёт: «школа» не тянет за собой десять случайных слов. Нашлось бы иначе ничего, тогда показываем и такие. */
+  const found = (strict: boolean) => pool.value.map(d => [score(d, qs.value, strict), d] as const).filter(x => x[0] > 0)
+  const hits = found(true)
+  return (hits.length ? hits : found(false))
     .sort((a, b) => b[0] - a[0] || a[1].n - b[1].n)
     .map(x => x[1])
 })
@@ -92,18 +101,100 @@ function onKey(e: KeyboardEvent) {
     input.value?.focus()
   }
 }
-onMounted(() => document.addEventListener('keydown', onKey))
-onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
+
+/* ---------- Подсказки в поиске: страница «поднимается», под полем частые и недавние запросы, пока печатаешь свои и слова ---------- */
+const searches = useWordSearches()
+/** историю ведёт только владелец: у гостя ничего не сохраняется (подсказки слов у него работают) */
+const canRemember = computed(() => progress.unlocked && !progress.isGuest)
+/** панель открыта с нажатия на поле и остаётся, пока не нажмёшь мимо или Esc (выбрал слово, а она не пропала) */
+const panelOpen = ref(false)
+const hiId = ref('')
+const tableView = computed(() => !apiOn.value && !(imgOn.value && canImages.value) && !sylOn.value)
+/** Заголовок и ссылки прячутся, пока ищешь: поле оказывается наверху, как в большом словаре */
+const lifted = computed(() => tableView.value && (panelOpen.value || qs.value.length > 0))
+const sections = computed(() => {
+  if (!panelOpen.value || picked.value) return []
+  const found = qs.value.length ? rows.value.slice(0, 8).map(d => ({ k: d.k, t: d.t })) : []
+  /** однокоренные только к уверенному совпадению (слово или начало слова целиком), иначе подсказка была бы случайной */
+  const top = rows.value[0]
+  const near = top && qs.value.length === 1 && score(top, qs.value, true) >= 70 ? relatedWords(top).map(d => ({ k: d.k, t: d.t })) : []
+  return buildSuggest(canRemember.value ? searches.items.value : [], q.value, found, near)
+})
+const flat = computed(() => sections.value.flatMap(s => s.items))
+function pick(s: Suggest) {
+  q.value = s.q
+  picked.value = null
+  input.value?.focus()
+}
+/** Нажатие на плитку: карточка слова (то же окно, что в таблице). Слова нет в словаре (убрали): просто ищем его */
+const byKo = computed(() => new Map(D.map(d => [d.k, d] as const)))
+function openCard(s: Suggest) {
+  const d = byKo.value.get(s.k)
+  if (!d) return pick(s)
+  showWord(d)
+}
+function forget(s: Suggest) {
+  searches.remove(s.q)
+}
+function onInputKey(e: KeyboardEvent) {
+  const items = flat.value
+  if (e.key === 'Escape') return ((panelOpen.value = false), void input.value?.blur())
+  if (!items.length || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter')) return
+  const at = items.findIndex(i => i.id === hiId.value)
+  if (e.key === 'Enter') {
+    if (at < 0) return void (panelOpen.value = false)
+    e.preventDefault()
+    return pick(items[at]!)
+  }
+  e.preventDefault()
+  const next = e.key === 'ArrowDown' ? (at + 1) % items.length : (at <= 0 ? items.length - 1 : at - 1)
+  hiId.value = items[next]!.id
+}
+watch([q, panelOpen], () => (hiId.value = ''))
+/** нажали мимо поля, панели и окон слов: панель закрывается */
+function closePanelOutside(e: MouseEvent) {
+  if (!panelOpen.value) return
+  /* путь берём из события: плитка, на которую нажали, к этому моменту уже могла исчезнуть из страницы */
+  if (e.composedPath().some(n => (n as HTMLElement).matches?.('.sb, .wsg, .ww'))) return
+  panelOpen.value = false
+}
+
+/** Запрос записывается, когда человек остановился на нём: не на каждой букве, и только если что-то нашлось */
+let rememberTimer: ReturnType<typeof setTimeout> | undefined
+function remember() {
+  const text = q.value.trim()
+  const top = rows.value[0]
+  if (!canRemember.value || !text || picked.value || !qs.value.length || !top) return
+  searches.record(text, top.k, top.t.split(/[;,]/)[0]!.trim().slice(0, 60))
+}
+watch(q, () => {
+  clearTimeout(rememberTimer)
+  rememberTimer = setTimeout(remember, 1500)
+})
+
+onMounted(() => {
+  searches.load()
+  document.addEventListener('keydown', onKey)
+  document.addEventListener('click', closePanelOutside)
+})
+onBeforeUnmount(() => {
+  clearTimeout(rememberTimer)
+  remember()
+  document.removeEventListener('keydown', onKey)
+  document.removeEventListener('click', closePanelOutside)
+})
 
 </script>
 
 <template>
   <div class="wrap words-page">
-    <SectionHead id="words" :sub="progress.unlocked ? '' : `словарь корейского · ${D.length} слов`" :big="D.length" />
-    <p v-if="!apiOn && !(imgOn && canImages)" class="wd-foot">
-      <RouterLink to="/dict">Большой словарь: 52 тысячи слов →</RouterLink>
-      <button type="button" class="wd-api inbox-btn" :aria-pressed="apiOn" title="JSON-адреса и входящие слова и материалы" @click="apiOn = true">{{ API_NAME }}</button>
-    </p>
+    <div class="wd-lift" :class="{ off: lifted }">
+      <SectionHead id="words" :sub="progress.unlocked ? '' : `словарь корейского · ${D.length} слов`" :big="D.length" />
+      <p v-if="!apiOn && !(imgOn && canImages)" class="wd-foot">
+        <RouterLink to="/dict">Большой словарь: 52 тысячи слов →</RouterLink>
+        <button type="button" class="wd-api inbox-btn" :aria-pressed="apiOn" title="JSON-адреса и входящие слова и материалы" @click="apiOn = true">{{ API_NAME }}</button>
+      </p>
+    </div>
     <section v-if="apiOn" class="api-page" :aria-label="API_NAME">
       <div class="api-actions">
         <button type="button" class="nw-add inbox-btn" :aria-pressed="apiOn" @click="apiOn = false">← К словарю</button>
@@ -132,10 +223,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
           autocomplete="off"
           placeholder="ем, есть, 먹다, мокта…"
           @input="picked = null"
+          @focus="panelOpen = true"
+          @click="panelOpen = true"
+          @keydown="onInputKey"
         />
         <button title="Очистить" aria-label="Очистить" @click="clear">✕</button>
         <button title="Случайное слово" aria-label="Случайное слово" @click="random"><Icon name="dice" /></button>
       </div>
+      <WordsSuggest v-if="sections.length" :sections="sections" :hi="hiId" :can-forget="canRemember" @pick="pick" @card="openCard" @forget="forget" @clear="searches.clear()" />
       <div class="meta">
         <span>{{ counter }}</span>
         <span>ищет по переводу, корейскому, чтению, примеру · <b>/</b> — фокус на поиск</span>
@@ -164,7 +259,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     <div v-if="rows.length" class="tb" :class="{ 'tn-on': HAS_TENSES }">
       <div class="row h"><span>№</span><span>Корейский</span><template v-if="HAS_TENSES"><span>Настоящее</span><span>Прошедшее</span><span>Будущее</span></template><span>Чтение</span><span>Перевод</span><span>Предложение</span></div>
       <template v-for="(d, i) in rows" :key="d.n">
-        <div v-show="i < limit" class="row">
+        <div v-show="i < limit" class="row" @click="onRow($event, d)">
           <span class="n"><MarkStar kind="w" :id="d.k" />{{ d.n }}</span>
           <span class="k"><button class="k-btn" type="button" title="Открыть слово" @click="showWord(d)" v-html="h(d.k)"></button></span>
           <template v-if="HAS_TENSES"><span v-for="(name, i) in TENSE_ORDER" :key="name" class="tn" :data-t="TENSE_NAMES[name]">{{ TENSES[d.k]?.f[i] }}</span></template>
@@ -190,6 +285,31 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 </template>
 
 <style>
+/* вид страницы «Слова» (вариант 9: «Таблица, но красивая»): поле-таблетка, темы в стеклянной полосе, таблица в карточке с липкой шапкой */
+.study .words-page .searchbar { padding-top: 6px; }
+.study .words-page .sb { max-width: 760px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); transition: border-color .2s, box-shadow .2s; }
+.study .words-page .sb:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(214, 77, 169, .14), var(--shadow); }
+.study .words-page .sb input { padding: 14px 8px 14px 26px; font-size: 17px; }
+.study .words-page .sb button { border-left: 0; padding: 0 14px; font-size: 15px; color: var(--muted); }
+.study .words-page .sb button:last-child { padding-right: 22px; }
+.study .words-page .sb button:hover { background: rgba(143, 124, 240, .14); color: var(--pink); }
+.study .words-page .meta { margin-top: 10px; padding: 0 8px; }
+.study .words-page .chips { gap: 2px; margin-top: 14px; padding: 4px; border: 1px solid var(--line); border-radius: 18px; background: rgba(255, 255, 255, .6); }
+.study .words-page .chips .chip { display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 13px; background: transparent; white-space: nowrap; }
+.study .words-page .chips .chip:hover { background: rgba(255, 255, 255, .85); }
+.study .words-page .chips .chip.on { background: #fff; color: #b83a92; box-shadow: 0 4px 12px rgba(100, 87, 170, .15); }
+.study .words-page .tb { margin-top: 18px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); box-shadow: var(--shadow); overflow: clip; }
+.study .words-page .tb .row { align-items: center; padding: 11px 22px; border-bottom: 1px solid rgba(111, 105, 190, .1); cursor: pointer; }
+.study .words-page .tb .row:nth-child(even):not(.h) { background: rgba(143, 124, 240, .045); }
+.study .words-page .tb .row:not(.h):hover { background: rgba(214, 77, 169, .09); }
+.study .words-page .tb .row.h { position: sticky; top: 64px; z-index: 2; padding-block: 13px; background: #f3edff; font-family: inherit; font-size: 11.5px; font-weight: 800; letter-spacing: .1em; cursor: default; }
+.study .words-page .tb .row .k { font-size: 24px; font-weight: 800; }
+.study .words-page .tb .row .tr { margin-top: 0; font-weight: 700; } /* cabinet.css даёт общему .tr отступ сверху, в таблице он сдвигал перевод вниз */
+.study .words-page .tb .row .se { font-size: 14px; }
+/* пока ищешь, заголовок и ссылки плавно уходят вверх, поле остаётся первым (как «hero» в большом словаре) */
+.study .wd-lift { max-height: 360px; overflow: hidden; transition: max-height .45s cubic-bezier(.2, .8, .2, 1), opacity .3s ease; }
+.study .wd-lift.off { max-height: 0; opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .study .wd-lift { transition: none; } }
 /* корейское слово в списке нажимается и открывает окно слова (как предложение справа) */
 .study .row .k .k-btn { padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; transition: color .15s; }
 .study .row .k .k-btn:hover { color: var(--pink); }
