@@ -5,5 +5,5 @@ export const PRIVATE_PATHS = [
   '/korean/know', '/korean/lab', '/korean/manhwa', '/korean/map', '/korean/marks', '/korean/mistakes', '/korean/ref/alphabet', '/korean/ref/cheat', '/korean/ref/expressions', '/korean/ref/hangul', '/korean/ref/numbers',
   '/korean/ref/reading', '/korean/ref/sentences', '/korean/ref/talk', '/korean/report', '/korean/review', '/korean/vlog', '/korean/vlog-study', '/korean/services', '/korean/sites', '/korean/kgu', '/korean/lesson',
   '/korean/talks', '/korean/today', '/korean/topik',
-  '/korean/translate-sets', '/korean/words', '/upload',
+  '/korean/translate-sets', '/korean/words', '/upload', '/calendar-demo',
 ]
