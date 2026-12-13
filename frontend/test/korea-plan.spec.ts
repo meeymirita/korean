@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { addMonths, ceilTo, firstSemester, forecastOf, fmtShort, liveProgress, paces, partTime, readParams, rubOf, type PlanDoc, type PlanUni } from '../src/lib/koreaPlan'
+import { addMonths, ceilTo, firstSemester, forecastOf, forecastWithout, yearsToStart, fmtShort, liveProgress, paces, partTime, readParams, rubOf, type PlanDoc, type PlanUni } from '../src/lib/koreaPlan'
 
 /** Цифры Kunsan и Kangwon сверены с расчётом из Excel «Корея 2029–2030» (публичные тарифы вузов 2026). */
 const kunsan: PlanUni = { id: 'kunsan', name: 'Kunsan', tuition_per_semester: 2_955_000, admission_fee: 178_000, tariff_year: 2026, discount_topik4: { tuition_pct: 1, fixed: 0, fee_pct: 0 }, discount_topik3: { tuition_pct: 0, fixed: 500_000, fee_pct: 0 }, discount_semesters: 1 }
 const kangwon: PlanUni = { id: 'kangwon', name: 'Kangwon (Вонджу)', tuition_per_semester: 2_729_000, admission_fee: 0, tariff_year: 2026, discount_topik4: { tuition_pct: 1, fixed: 0, fee_pct: 0 }, discount_topik3: { tuition_pct: 1, fixed: 0, fee_pct: 0 }, discount_semesters: 1 }
+const gyeongsang: PlanUni = { id: 'gyeongsang', name: 'Gyeongsang', tuition_per_semester: 3_208_000, admission_fee: 180_000, tariff_year: 2026, discount_topik4: { tuition_pct: 1, fixed: 0, fee_pct: 0 }, discount_topik3: { tuition_pct: 1, fixed: 0, fee_pct: 0 }, discount_semesters: 2, conditional: true }
 const doc = {
   params: {
     rate_plan: { value: 75 }, rate_cbr: { value: 62.7415 }, start_year: { value: 2030 }, growth_low: { value: 0.02 }, growth_base: { value: 0.04 }, growth_high: { value: 0.06 },
@@ -32,6 +33,18 @@ describe('расчёты плана «Корея»', () => {
     expect(forecastOf(kunsan, readParams(doc, { growthBase: 0 })).semesters2_4).toBe(ceilTo(2_955_000 * 3, 50_000))
   })
 
+  it('скидка с условием: рядом считается итог без неё, у остальных вузов его нет', () => {
+    const p = readParams(doc)
+    expect(forecastOf(gyeongsang, p)).toMatchObject({ semester1: 250_000, semesters2_4: 8_000_000, total: 8_250_000, totalRub: 619_000 })
+    expect(forecastWithout(gyeongsang, p)).toMatchObject({ semester1: 4_000_000, semesters2_4: 11_900_000, total: 15_900_000, totalRub: 1_193_000, withinLimit: false })
+    expect(forecastWithout(kunsan, p)).toBeNull()
+  })
+
+  it('сколько лет с диплома до осени года старта', () => {
+    expect(yearsToStart('2027-01', 2030)).toBeCloseTo(3.67, 2)
+    expect(yearsToStart('2027-01', 2032)).toBeGreaterThan(5)
+  })
+
   it('подработка: ставка × часы × недели', () => {
     expect(partTime(readParams(doc))).toEqual({ withTopik4: { krw: 1_394_745, rub: 104_606, hours: 30 }, without: { krw: 697_372, rub: 52_303, hours: 15 }, difference: { krw: 697_372, rub: 52_303 } })
     expect(rubOf(16_000_000, 75)).toBe(1_200_000)
@@ -48,8 +61,8 @@ describe('расчёты плана «Корея»', () => {
   })
 
   it('живые числа: пройденные темы по разделам и очередь', () => {
-    const live = liveProgress([{ s: 'Частицы', st: 'ok' }, { s: 'Частицы', st: 'ok' }, { s: 'Время', st: 'ok' }, { s: 'Время', st: 'soon', ahead: true }, { s: 'Связки', st: 'soon', bk: '1-1 ①' }, { s: 'Связки', st: 'soon' }], ['Частицы', 'Время', 'Связки'], 1145)
-    expect(live).toEqual({ passed: 3, queue: 2, bySection: [{ section: 'Частицы', count: 2 }, { section: 'Время', count: 1 }], words: 1145 })
+    const live = liveProgress([{ s: 'Частицы', st: 'ok', bk: '1-1 ①' }, { s: 'Частицы', st: 'ok' }, { s: 'Время', st: 'ok', bk: '2-1 ①' }, { s: 'Время', st: 'soon', ahead: true, bk: '1B 1-1 ①' }, { s: 'Связки', st: 'soon', bk: '1-1 ②' }, { s: 'Связки', st: 'soon' }], ['Частицы', 'Время', 'Связки'], 1145)
+    expect(live).toEqual({ books: [{ book: '1A', ok: 2, all: 3 }, { book: '1B', ok: 0, all: 1 }], share: 2 / 3 / 8, passed: 3, queue: 2, bySection: [{ section: 'Частицы', count: 2 }, { section: 'Время', count: 1 }], words: 1145 })
   })
 
   it('помощники: месяцы и короткие суммы', () => {

@@ -5,7 +5,7 @@ import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { AppModule } from '../src/app.module'
 import { Db } from '../src/db/db.service'
-import { cleanPlan, PLAN_KEEP } from '../src/koreaplan/koreaplan.service'
+import { cleanPlan, parseCbrRate, PLAN_KEEP } from '../src/koreaplan/koreaplan.service'
 
 const OWNER = process.env.PROGRESS_TOKEN as string
 const auth = { Authorization: `Bearer ${OWNER}` }
@@ -41,6 +41,18 @@ describe('проверка формы плана', () => {
     expect(() => cleanPlan({ ...plan(), universities: [] })).toThrow()
     expect(() => cleanPlan({ ...plan(), universities: [{ id: 'a', name: 'A', tuition_per_semester: '1' }] })).toThrow()
     expect(() => cleanPlan(plan('x', { plan: 'не список' }))).toThrow()
+  })
+})
+
+describe('курс воны от Банка России', () => {
+  const xml = '<?xml version="1.0" encoding="windows-1251"?><ValCurs Date="12.12.2026" name="Foreign Currency Market"><Valute ID="R01"><NumCode>410</NumCode><CharCode>KRW</CharCode><Nominal>1000</Nominal><Name>Вон</Name><Value>62,7415</Value></Valute><Valute ID="R02"><CharCode>USD</CharCode><Nominal>1</Nominal><Value>80,1000</Value></Valute></ValCurs>'
+  it('достаёт рубли за ₩1 000 и дату', () => {
+    expect(parseCbrRate(xml)).toEqual({ date: '12.12.2026', rub1000: 62.7415 })
+    expect(parseCbrRate(xml.replace('KRW', 'JPY'))).toBeNull()
+    expect(parseCbrRate('мусор')).toBeNull()
+  })
+  it('маршрут закрыт токеном', async () => {
+    expect((await http().get('/api/korea-plan/rate')).status).toBe(401)
   })
 })
 

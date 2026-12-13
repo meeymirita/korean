@@ -5,6 +5,13 @@
  */
 
 export interface Discount { tuition_pct: number; fixed: number; fee_pct: number }
+/** Проверка условия скидки по моему положению: true выполняется, false нет, null решаешь ты или неизвестно. */
+export interface PlanCheck { ok: boolean | null; text: string }
+export interface PlanProfile {
+  education?: { level: string; years?: number; field?: string; diploma?: string; note?: string }[]
+  achievements?: string
+  notes?: string[]
+}
 export interface PlanUni {
   id: string
   name: string
@@ -24,12 +31,16 @@ export interface PlanUni {
   guide?: string
   source_url?: string
   note?: string | null
+  /** скидка держится на условиях сверх приёма (стипендия по отбору, рекомендация, без работы): рядом считается итог без неё */
+  conditional?: boolean
+  my_check?: PlanCheck[]
 }
 export interface PlanParam { label?: string; value: number | string; source?: string }
 export interface PlanBook { book: string; level?: number; topik_after?: string | null }
 export interface PlanIntake { intake: string; apply_from: string }
 export interface PlanDoc {
   meta: { title: string; checked?: string; note?: string }
+  profile?: PlanProfile
   params: Record<string, PlanParam>
   findings?: string[]
   universities: PlanUni[]
@@ -57,7 +68,7 @@ export interface PlanDoc {
 }
 
 /** Вводные, которые можно менять на странице (остальное берётся из JSON). */
-export interface PlanOverrides { startYear?: number; ratePlan?: number; growthBase?: number; paceNow?: number }
+export interface PlanOverrides { startYear?: number; ratePlan?: number; growthBase?: number; paceNow?: number; rateCbr?: number }
 
 export interface PlanParams {
   ratePlan: number
@@ -90,7 +101,7 @@ export function readParams(doc: Pick<PlanDoc, 'params'>, o: PlanOverrides = {}):
   const p = doc.params
   return {
     ratePlan: o.ratePlan ?? val(p, 'rate_plan', 75),
-    rateCbr: val(p, 'rate_cbr', 62.7415),
+    rateCbr: o.rateCbr ?? val(p, 'rate_cbr', 62.7415),
     startYear: o.startYear ?? val(p, 'start_year', 2030),
     growthLow: val(p, 'growth_low', 0.02),
     growthBase: o.growthBase ?? val(p, 'growth_base', 0.04),
@@ -146,6 +157,18 @@ export function forecastOf(u: PlanUni, p: PlanParams): Forecast {
   return { semester1, semesters2_4, total, totalRub: ceilTo((total * p.ratePlan) / 1000, 1000), totalLow: whole(p.growthLow), totalHigh: whole(p.growthHigh), withinLimit: semester1 <= p.firstLimit }
 }
 
+/** Итог на 4 семестра, если скидка с условием не достанется (полный тариф); только у вузов с `conditional`. */
+export function forecastWithout(u: PlanUni, p: PlanParams): Forecast | null {
+  if (!u.conditional) return null
+  return forecastOf({ ...u, discount_topik4: undefined, discount_topik3: undefined, discount_semesters: 1 }, p)
+}
+
+/** Сколько лет пройдёт от диплома `ГГГГ-ММ` до осени года старта (сентябрь). */
+export function yearsToStart(diploma: string, startYear: number): number {
+  const [y, m] = diploma.split('-').map(Number) as [number, number]
+  return startYear + 8 / 12 - (y + (m - 1) / 12)
+}
+
 export const rubOf = (krw: number, rate: number): number => ceilTo((krw * rate) / 1000, 1000)
 
 /** Подработка в месяц: ставка × часы × недель в месяце; без TOPIK 4 вдвое меньше часов. */
@@ -198,9 +221,17 @@ export function paces(p: PlanParams, books: PlanBook[], intakes: PlanIntake[]): 
 
 /** Живые числа из данных сайта (карточки грамматики и словарь), не из JSON. */
 export interface LiveCard { s: string; st: string; bk?: string; ahead?: boolean }
-export function liveProgress(cards: LiveCard[], sections: readonly string[], words: number) {
+export function liveProgress(cards: LiveCard[], sections: readonly string[], words: number, totalBooks = 8) {
   const passed = cards.filter(c => c.st === 'ok')
+  /** Книги, которые есть на сайте: карточки с `bk` без префикса «1B» это книга 1A, с префиксом 1B. Остальные книги (2A–4B) на сайте ещё не заведены. */
+  const books = (['1A', '1B'] as const).map(book => {
+    const own = cards.filter(c => c.bk && (c.bk.startsWith('1B') ? '1B' : '1A') === book)
+    return { book, ok: own.filter(c => c.st === 'ok').length, all: own.length }
+  })
+  const share = totalBooks ? books.reduce((a, b) => a + (b.all ? b.ok / b.all : 0), 0) / totalBooks : 0
   return {
+    books,
+    share,
     passed: passed.length,
     queue: cards.filter(c => c.st !== 'ok' && (c.ahead || c.bk)).length,
     bySection: sections.map(s => ({ section: s, count: passed.filter(c => c.s === s).length })).filter(r => r.count > 0),

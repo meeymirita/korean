@@ -21,6 +21,13 @@ export class KoreaPlanController {
     return this.plan.save(body)
   }
 
+  /** Курс воны Банка России (₽ за ₩1 000), чтобы «курс ЦБ» на странице шёл из реального источника. */
+  @Get('rate')
+  @InboxRead()
+  rate() {
+    return this.plan.rate()
+  }
+
   @Get('versions')
   versions() {
     return this.plan.versions()

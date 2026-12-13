@@ -361,6 +361,7 @@ unmirror
 unqueue
 unwarn
 urimal
+Valute
 vkshare
 vlpop
 vremya
@@ -498,6 +499,7 @@ zxcvbnm
 выученности
 вэгук
 вэнччок
+гайдов
 ГГГГ
 глаг
 гонджан
@@ -516,6 +518,7 @@ zxcvbnm
 дожд
 долистал
 дольхарбан
+допущени
 дорама
 дораму
 дорисоваться

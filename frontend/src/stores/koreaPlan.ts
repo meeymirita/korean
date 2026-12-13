@@ -13,6 +13,8 @@ export const useKoreaPlanStore = defineStore('koreaPlan', () => {
   const at = ref<number | null>(null)
   const versions = ref<PlanVersion[]>([])
   const loaded = ref(false)
+  /** Курс воны Банка России (₽ за ₩1 000): с сервера, не из JSON. `null`, пока не получен. */
+  const rate = ref<{ date: string; rub1000: number; stale?: boolean } | null>(null)
 
   async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     let res: Response
@@ -31,6 +33,7 @@ export const useKoreaPlanStore = defineStore('koreaPlan', () => {
     at.value = r.at
     loaded.value = true
     versions.value = await call<PlanVersion[]>('/versions')
+    rate.value = await call<{ date: string; rub1000: number; stale?: boolean } | null>('/rate').catch(() => null)
   }
   /** Новая версия целиком; прежняя остаётся в истории. */
   async function save(body: unknown) {
@@ -41,5 +44,5 @@ export const useKoreaPlanStore = defineStore('koreaPlan', () => {
     await call('/restore', { method: 'POST', body: JSON.stringify({ at: version }) })
     await load()
   }
-  return { doc, at, versions, loaded, load, save, restore }
+  return { doc, at, versions, loaded, rate, load, save, restore }
 })

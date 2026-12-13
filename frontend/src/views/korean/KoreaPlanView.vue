@@ -6,6 +6,7 @@ import KpParams from '@/components/korea-plan/KpParams.vue'
 import KpPlan from '@/components/korea-plan/KpPlan.vue'
 import KpProgress from '@/components/korea-plan/KpProgress.vue'
 import KpSummary from '@/components/korea-plan/KpSummary.vue'
+import KpTrust from '@/components/korea-plan/KpTrust.vue'
 import KpUniversities from '@/components/korea-plan/KpUniversities.vue'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import { useQueryParam } from '@/composables/useQueryParam'
@@ -107,7 +108,8 @@ async function restore(at: number, title: string) {
 
       <template v-if="tab === 'brief'">
         <KpSummary :findings="doc.findings" :kpi="kpi">
-          <KpBrief :doc="doc" :rows="rows" :pace="pace" :live="live" />
+          <KpBrief :doc="doc" :rows="rows" :pace="pace" :live="live" :start-year="p.startYear" />
+          <KpTrust :doc="doc" :live="live" :rate="store.rate" />
         </KpSummary>
         <p class="kp-more">Таблицы, графики, виза, GKS и план по полугодиям: вкладка <button type="button" @click="tab = 'full'">«Подробно»</button>.</p>
       </template>

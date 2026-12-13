@@ -5,15 +5,11 @@ import { fmtNum, monthLabel } from '@/lib/koreaPlan'
 import type { Pace, PlanDoc } from '@/lib/koreaPlan'
 
 const LineChart = defineAsyncComponent(() => import('@/components/charts/LineChart.vue'))
-const props = defineProps<{ doc: PlanDoc; pace: Pace[]; live: { passed: number; queue: number; bySection: { section: string; count: number }[]; words: number } }>()
+const props = defineProps<{ doc: PlanDoc; pace: Pace[]; live: { passed: number; queue: number; bySection: { section: string; count: number }[]; words: number; books: { book: string; ok: number; all: number }[]; share: number } }>()
 
 const pr = computed(() => props.doc.progress)
 const books = computed(() => pr.value?.books ?? [])
 const colors = ['#d64da9', '#7863ff', '#2f7a52']
-const share = computed(() => {
-  const n = pr.value?.now
-  return n?.books_total ? Math.round(((n.books_done ?? 0) / n.books_total) * 100) : null
-})
 const sectionRows = computed(() => props.live.bySection.map(r => ({ label: r.section, parts: [{ value: r.count, color: '#d64da9', title: 'тем' }], text: String(r.count) })))
 const targets = computed(() => [
   { label: 'Сейчас в словаре', parts: [{ value: props.live.words, color: '#d64da9', title: 'слов' }], text: fmtNum(props.live.words) },
@@ -42,7 +38,7 @@ const timeline = computed(() => ({
     <div class="kp-live">
       <div class="kp-card"><small>Грамматик пройдено</small><b>{{ live.passed }}</b><span>впереди по книгам ещё {{ live.queue }}</span></div>
       <div class="kp-card"><small>Слов в словаре</small><b>{{ fmtNum(live.words) }}</b><span v-if="leftToMid !== null">до среднего уровня ещё {{ fmtNum(leftToMid) }}</span></div>
-      <div v-if="pr?.now" class="kp-card"><small>Книг закончено</small><b>{{ pr.now.books_done }} из {{ pr.now.books_total }}</b><span v-if="share !== null">{{ share }}% пути до TOPIK 4</span></div>
+      <div class="kp-card"><small>Книги по темам на сайте</small><b>{{ live.books.map(b => `${b.book}: ${b.ok}/${b.all}`).join(' · ') }}</b><span>≈ {{ Math.round(live.share * 100) }}% пути до TOPIK 4 ({{ pr?.now?.books_total ?? 8 }} книг)</span></div>
     </div>
 
     <div class="kp-two">
