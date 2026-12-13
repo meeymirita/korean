@@ -147,6 +147,48 @@ model Image {
   @@map("images")
 }
 
+/// Файлы кабинета (Word, Excel, PDF): текущая версия в ver, прежние в own_file_versions
+model OwnFile {
+  id      String @id
+  name    String
+  /// docx | xlsx | pdf
+  kind    String
+  ext     String
+  /// номер текущей версии
+  ver     Int    @default(1)
+  /// размер текущей версии
+  size    BigInt
+  created BigInt
+  updated BigInt
+  /// папка (own_folders.id); null: файл лежит в корне
+  folderId String? @map("folder_id")
+
+  @@index([folderId], map: "own_files_folder")
+  @@map("own_files")
+}
+
+/// Папка для группировки файлов кабинета (один уровень)
+model OwnFolder {
+  id      String @id
+  name    String
+  created BigInt
+
+  @@map("own_folders")
+}
+
+/// Одна версия файла кабинета: n с единицы, note что изменено (то, что владелец подтвердил при сохранении)
+model OwnFileVersion {
+  id      BigInt @id @default(autoincrement())
+  fileId  String @map("file_id")
+  n       Int
+  size    BigInt
+  created BigInt
+  note    String @default("")
+
+  @@unique([fileId, n], map: "own_file_versions_file_n")
+  @@map("own_file_versions")
+}
+
 model Plan {
   id      String @id
   day     String

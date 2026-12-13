@@ -43,10 +43,11 @@ import { MusicModule } from './music/music.module.js'
 import { VoiceModule } from './voice/voice.module.js'
 import { TalksModule } from './talks/talks.module.js'
 import { YaDiskModule } from './yadisk/yadisk.module.js'
+import { FilesModule } from './files/files.module.js'
 import { WordsExportModule } from './wordsexport/wordsexport.module.js'
 
 @Module({
-  imports: [CacheModule, KguModule, VideoModule, ManhwaModule, MusicModule, VoiceModule, TalksModule, YaDiskModule, NotifyModule, JobsModule, DbModule, EventsModule, AuthModule, GuestsModule, NotesModule, TrashModule, NewWordsModule, MaterialsModule, LearningModule, ProgressModule, ImagesModule, PlansModule, ChatModule, SetsModule, TranslationSetsModule, ExamsModule, PublicModule, SiteImgModule, ReminderModule, LessonModule, DigestModule, RuleModule, TopikModule, VlogModule, WordsExportModule, AdminModule, SearchModule, DictModule],
+  imports: [CacheModule, KguModule, VideoModule, ManhwaModule, MusicModule, VoiceModule, TalksModule, YaDiskModule, NotifyModule, JobsModule, DbModule, EventsModule, AuthModule, GuestsModule, NotesModule, TrashModule, NewWordsModule, MaterialsModule, LearningModule, ProgressModule, ImagesModule, FilesModule, PlansModule, ChatModule, SetsModule, TranslationSetsModule, ExamsModule, PublicModule, SiteImgModule, ReminderModule, LessonModule, DigestModule, RuleModule, TopikModule, VlogModule, WordsExportModule, AdminModule, SearchModule, DictModule],
   controllers: [HealthController, MetricsController, CspReportController],
   providers: [{ provide: APP_FILTER, useClass: ErrorFilter }, MetricsService, ContainerMetrics],
 })

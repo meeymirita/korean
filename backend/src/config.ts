@@ -59,6 +59,13 @@ export const MAX_NOTE_TEXT = 5000
 export const MAX_IMAGE = 50 * 1024 * 1024
 /** IMAGES_QUOTA_MB нужна только тестам, чтобы не заливать полгигабайта. */
 export const MAX_IMAGES_TOTAL = Number(process.env.IMAGES_QUOTA_MB || 1024) * 1024 * 1024
+/** Файлы кабинета (Word, Excel, PDF): каждая версия лежит в `FILES_DIR/<id>/<номер>.<ext>`, на Диске ещё и в `korean_files` (старые версии там не стираются). */
+export const FILES_DIR = path.join(DATA_DIR, 'files')
+/** Один файл до 20 МБ, всего (со всеми версиями) до 1 ГБ; FILES_QUOTA_MB нужна тестам. */
+export const MAX_OWN_FILE = 20 * 1024 * 1024
+export const MAX_FILES_TOTAL = Number(process.env.FILES_QUOTA_MB || 1024) * 1024 * 1024
+/** Версий на файл на сервере: первая (исходная) и последние; лишние старые стираются только с сервера, копии на Диске остаются. */
+export const MAX_FILE_VERSIONS = 50
 /** Музыка: без Яндекс.Диска песни лежат здесь; временные файлы загрузки и скачивания по ссылке во второй папке. */
 export const MUSIC_DIR = path.join(DATA_DIR, 'music')
 export const MUSIC_TMP = path.join(DATA_DIR, 'music-tmp')

@@ -303,7 +303,7 @@ export class BackupArchiveService implements OnModuleInit, OnModuleDestroy {
       if (guide) writeFileSync(path.join(stage, 'backup.md'), readFileSync(guide))
       const stack = [path.join(ROOT, '..', 'docs', 'docker.md'), path.join(ROOT, 'docs', 'docker.md')].find(existsSync)
       if (stack) writeFileSync(path.join(stage, 'docker.md'), readFileSync(stack))
-      const sizes = ['uploads', 'docs', 'thumbs', 'public', 'site'].map(d => {
+      const sizes = ['uploads', 'docs', 'files', 'thumbs', 'public', 'site'].map(d => {
         const dir = path.join(DATA_DIR, d)
         return `  ${d}: ${existsSync(dir) ? Math.round(dirSize(dir) / 1024) + ' КБ' : 'нет папки'}`
       })
@@ -330,7 +330,7 @@ export class BackupArchiveService implements OnModuleInit, OnModuleDestroy {
 
       // 2. сжатие: процент считаем по размеру готового файла относительно исходных данных
       this.set(1, 8)
-      const dirs = ['uploads', 'docs', 'thumbs', 'public', 'site'].filter(d => existsSync(path.join(DATA_DIR, d)))
+      const dirs = ['uploads', 'docs', 'files', 'thumbs', 'public', 'site'].filter(d => existsSync(path.join(DATA_DIR, d)))
       const total = dirSize(stage) + dirs.reduce((n, d) => n + dirSize(path.join(DATA_DIR, d)), 0) || 1
       const poll = setInterval(() => {
         try {
