@@ -106,7 +106,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
           <button class="x" type="button" aria-label="Закрыть" @click="emit('close')">×</button>
         </header>
 
-        <div v-if="!total" class="empty">В этом наборе нет слов для повторения: все слова убраны из повторения.</div>
+        <div v-if="!total" class="empty">В этом наборе нет слов.</div>
 
         <div v-else-if="!finished && card" class="body">
           <div class="bar"><i :style="{ width: (done / total) * 100 + '%' }" /></div>

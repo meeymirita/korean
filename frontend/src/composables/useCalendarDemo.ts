@@ -81,7 +81,18 @@ export function useCalendarDemo() {
   /** Слово считается выученным, если оно выучено в прогрессе платформы (серия верных ответов) или отмечено здесь вручную. */
   const isKnown = (w: Word) => !!state.value.known[w.n] || (progress.data.words[w.k]?.streak ?? 0) >= KNOWN_STREAK
   const countOf = (day: string) => marathonByDay.value.get(day)?.words.length ?? state.value.counts[day] ?? defaultCount(day)
-  const wordsOf = (day: string) => marathonByDay.value.get(day)?.words ?? dayWords(day, countOf(day), state.value.salts[day] ?? 0)
+  /** Набор слов дня считается один раз на (день, число слов, соль): перемешивание всего словаря на каждую клетку месяца тормозило бы. */
+  const wordsCache = new Map<string, Word[]>()
+  const wordsOf = (day: string) => {
+    const mar = marathonByDay.value.get(day)?.words
+    if (mar) return mar
+    const count = countOf(day)
+    const salt = state.value.salts[day] ?? 0
+    const key = `${day}:${count}:${salt}`
+    let list = wordsCache.get(key)
+    if (!list) wordsCache.set(key, (list = dayWords(day, count, salt)))
+    return list
+  }
   const knownOf = (day: string) => wordsOf(day).filter(isKnown).length
   function toggleKnown(n: number) {
     if (state.value.known[n]) delete state.value.known[n]
@@ -177,7 +188,7 @@ export function useCalendarDemo() {
   const marathonTotal = computed(() => marathon.value.reduce((s, m) => s + m.tasks.length, 0))
   /** Слова всех дней марафона до указанного дня включительно, которые ещё не выучены (для «Повторить всё до сегодня»). */
   function unknownUntil(day: string) {
-    return marathon.value.filter(m => m.day <= day).flatMap(m => m.words).filter(w => !state.value.known[w.n])
+    return marathon.value.filter(m => m.day <= day).flatMap(m => m.words).filter(w => !isKnown(w))
   }
   /* ---------- данные ---------- */
   function resetDemo() {

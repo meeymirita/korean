@@ -206,7 +206,7 @@ function answer(ok: boolean, hard = false) {
       hard: ok && hard,
       source: 'review',
       mode: revOn.value ? 'cards-rev' : 'cards',
-      detail: { q: front.value, a: c.word.t, y: ok ? (hard ? 'трудно' : undefined) : 'не помню', n: c.kind === 'new' ? NEW_NOTE : undefined, r: round },
+      detail: { q: front.value, a: revOn.value ? c.word.k : c.word.t, y: ok ? (hard ? 'трудно' : undefined) : 'не помню', n: c.kind === 'new' ? NEW_NOTE : undefined, r: round },
     })
   }
   const rest = queue.value.slice(1)
