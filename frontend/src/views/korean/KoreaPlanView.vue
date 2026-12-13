@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import KpBrief from '@/components/korea-plan/KpBrief.vue'
 import KpMoney from '@/components/korea-plan/KpMoney.vue'
+import KpParams from '@/components/korea-plan/KpParams.vue'
 import KpPlan from '@/components/korea-plan/KpPlan.vue'
 import KpProgress from '@/components/korea-plan/KpProgress.vue'
 import KpSummary from '@/components/korea-plan/KpSummary.vue'
 import KpUniversities from '@/components/korea-plan/KpUniversities.vue'
 import SectionHead from '@/components/korean/SectionHead.vue'
+import { useQueryParam } from '@/composables/useQueryParam'
 import { askConfirm } from '@/composables/useConfirm'
 import { useKoreaPlan } from '@/composables/useKoreaPlan'
 import { errText } from '@/lib/http'
@@ -18,7 +21,9 @@ const error = ref('')
 const showVersions = ref(false)
 const file = ref<HTMLInputElement | null>(null)
 
-const NAV = [['kp-main', 'Главное'], ['kp-unis', 'Вузы'], ['kp-money', 'Деньги'], ['kp-visa', 'Виза'], ['kp-gks', 'GKS'], ['kp-progress', 'Прогресс'], ['kp-when', 'Когда TOPIK 4'], ['kp-plan', 'План']] as const
+const tab = useQueryParam('tab', 'brief', ['brief', 'full'] as const)
+const TABS = [['brief', 'Кратко'], ['full', 'Подробно']] as const
+const NAV = [['kp-unis', 'Вузы'], ['kp-money', 'Деньги'], ['kp-visa', 'Виза'], ['kp-gks', 'GKS'], ['kp-progress', 'Прогресс'], ['kp-when', 'Когда TOPIK 4'], ['kp-plan', 'План']] as const
 const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 const checked = computed(() => (doc.value?.meta.checked ?? '').split('-').reverse().join('.'))
 const fmtAt = (t: number) => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -95,17 +100,30 @@ async function restore(at: number, title: string) {
     </div>
 
     <template v-else>
-      <nav class="kp-nav" aria-label="Разделы страницы">
-        <button v-for="[id, label] in NAV" :key="id" type="button" @click="go(id)">{{ label }}</button>
-      </nav>
-      <KpSummary :doc="doc" :p="p" :over="over" :has-over="hasOver" :kpi="kpi" @update:over="over = $event" />
-      <section id="kp-unis" class="kp-sec">
-        <h2>{{ rows.length }} вузов: что даёт TOPIK 4</h2>
-        <KpUniversities :rows="rows" />
-      </section>
-      <KpMoney v-if="work" :doc="doc" :p="p" :rows="rows" :work="work" />
-      <KpProgress :doc="doc" :pace="pace" :live="live" />
-      <KpPlan :doc="doc" :p="p" />
+      <div class="kp-tabs" role="tablist">
+        <button v-for="[id, label] in TABS" :key="id" type="button" role="tab" :aria-selected="tab === id" :class="{ on: tab === id }" @click="tab = id">{{ label }}</button>
+      </div>
+      <KpParams :p="p" :over="over" :has-over="hasOver" @update:over="over = $event" />
+
+      <template v-if="tab === 'brief'">
+        <KpSummary :findings="doc.findings" :kpi="kpi">
+          <KpBrief :doc="doc" :rows="rows" :pace="pace" :live="live" />
+        </KpSummary>
+        <p class="kp-more">Таблицы, графики, виза, GKS и план по полугодиям: вкладка <button type="button" @click="tab = 'full'">«Подробно»</button>.</p>
+      </template>
+
+      <template v-else>
+        <nav class="kp-nav" aria-label="Разделы страницы">
+          <button v-for="[id, label] in NAV" :key="id" type="button" @click="go(id)">{{ label }}</button>
+        </nav>
+        <section id="kp-unis" class="kp-sec">
+          <h2>{{ rows.length }} вузов: что даёт TOPIK 4</h2>
+          <KpUniversities :rows="rows" />
+        </section>
+        <KpMoney v-if="work" :doc="doc" :p="p" :rows="rows" :work="work" />
+        <KpProgress :doc="doc" :pace="pace" :live="live" />
+        <KpPlan :doc="doc" :p="p" />
+      </template>
     </template>
   </div>
 </template>
@@ -117,6 +135,12 @@ async function restore(at: number, title: string) {
 .kp-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .kp-acts button, .kp-acts a, .kp-nav button, .kp-vers button { padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: inherit; font: inherit; font-size: 13.5px; font-weight: 600; text-decoration: none; cursor: pointer; transition: border-color .15s; }
 .kp-acts button:hover, .kp-acts a:hover, .kp-nav button:hover, .kp-vers button:hover, .kp-acts button.on { border-color: var(--pink, #d64da9); }
+.kp-tabs { display: flex; gap: 8px; margin: 16px 0 0; }
+.kp-tabs button { padding: 8px 20px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: inherit; font: inherit; font-weight: 700; cursor: pointer; transition: border-color .15s, background .15s; }
+.kp-tabs button:hover { border-color: var(--pink, #d64da9); }
+.kp-tabs button.on { background: var(--pink, #d64da9); border-color: var(--pink, #d64da9); color: #fff; }
+.kp-more { margin: 20px 2px 0; font-size: 14px; color: var(--muted); }
+.kp-more button { padding: 0; border: 0; background: none; color: var(--gold); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .kp-vers { display: grid; gap: 6px; margin: 10px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .kp-vers div { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13.5px; }
 .kp-nav { position: sticky; top: 8px; z-index: 20; display: flex; gap: 6px; flex-wrap: wrap; width: fit-content; max-width: 100%; margin: 14px 0 18px; padding: 6px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); backdrop-filter: blur(10px); }
