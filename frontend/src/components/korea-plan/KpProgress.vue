@@ -90,7 +90,7 @@ h3 i { width: 10px; height: 10px; border-radius: 50%; }
 .kp-card span { font-size: 13px; color: var(--muted); }
 .kp-two, .kp-paces { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
 .kp-box { display: grid; gap: 8px; align-content: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
-.kp-box.wide { margin-top: 14px; }
+.kp-box.wide { margin-top: 14px; max-width: 620px; }
 .kp-box > span { font-size: 13px; color: var(--muted); }
 dl { margin: 0; display: grid; gap: 6px; }
 dl div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
