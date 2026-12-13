@@ -83,6 +83,9 @@ facebookexternalhit
 Forgejo
 gachi
 Grammatika
+Kangwon
+koreaplan
+Kunsan
 librarypics
 lkka
 fakeмодель
@@ -252,6 +255,7 @@ pdfinfo
 pdftoppm
 pfam
 PFAMS
+pgrid
 pgslot
 pickable
 pline
@@ -499,6 +503,7 @@ zxcvbnm
 гонджан
 гонса
 гонхан
+Дашборд
 ДДTЧЧ
 деплое
 деплоем
@@ -529,6 +534,7 @@ zxcvbnm
 оттохта
 самсип
 симсимхада
+средн
 суён
 сыкхи
 чхонсо

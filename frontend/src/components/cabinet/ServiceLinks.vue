@@ -12,6 +12,10 @@ defineProps<{ toPage?: boolean }>()
         <span>{{ s.desc }}</span>
         <small>{{ s.access }}</small>
       </a>
+      <NuxtLink class="svl-card svl-page" to="/korean/korea-plan">
+        <b>План: Корея 2029–2030 →</b>
+        <span>Вузы, деньги, GKS и темп учёбы одной страницей; данные приходят по API</span>
+      </NuxtLink>
       <NuxtLink v-if="toPage" class="svl-card svl-page" to="/korean/services">
         <b>Страница «Сервисы» →</b>
         <span>Состояние контейнеров, журналы и поисковый индекс на отдельной странице</span>
