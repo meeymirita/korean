@@ -112,7 +112,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
           <div class="bar"><i :style="{ width: (done / total) * 100 + '%' }" /></div>
           <p class="cnt">
             Осталось {{ left }} из {{ total }} · <em :class="card.kind">{{ KIND[card.kind] }}</em>
-            <span v-if="streakOf(card)">· верных подряд: {{ streakOf(card) }} из {{ KNOWN_STREAK }}</span>
+            <span v-if="streakOf(card)">&nbsp;· верных подряд: {{ streakOf(card) }} из {{ KNOWN_STREAK }}</span>
           </p>
           <button type="button" class="face" :class="{ on: open }" @click="open = !open">
             <img v-if="pic" :src="pic" alt="" class="pic" />

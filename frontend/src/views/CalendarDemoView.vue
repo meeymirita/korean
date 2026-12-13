@@ -4,7 +4,7 @@
  * напоминания и сводки для Telegram. Данные живут в браузере (localStorage), заполняются тестовыми при первом открытии.
  * Логика в composables/useCalendarDemo.ts и data/calendarDemo.ts, окно тренировки в components/calendar-demo/DayTrainer.vue.
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import AuthGate from '@/components/AuthGate.vue'
 import { RouterLink } from 'vue-router'
 import CalendarHelp from '@/components/calendar-demo/CalendarHelp.vue'
@@ -90,6 +90,13 @@ function pick(k: string) {
   selected.value = k
   if (view.value === 'month' && k.slice(0, 7) !== cursor.value) cursor.value = k.slice(0, 7)
   closeForm()
+}
+/** Нажатие на день в сетке: на узком экране панель дня лежит ниже сетки, поэтому к ней прокручиваем. */
+function openDay(k: string) {
+  pick(k)
+  if (import.meta.client && window.matchMedia('(max-width: 1050px)').matches) {
+    void nextTick(() => document.querySelector('aside.day')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
 }
 function goToday() {
   pick(today.value)
@@ -398,7 +405,7 @@ watch(selected, () => (wordQuery.value = ''))
               type="button"
               class="cell"
               :class="{ out: c.out, today: c.key === today, sel: c.key === selected, les: isSaturday(c.key) && info(c.key).lesson }"
-              @click="pick(c.key)"
+              @click="openDay(c.key)"
             >
               <span class="num">{{ c.d }}</span>
               <span v-if="info(c.key).mar" class="mar-b">марафон · день {{ info(c.key).mar }}</span>
@@ -418,7 +425,7 @@ watch(selected, () => (wordQuery.value = ''))
         </div>
 
         <div v-else-if="view === 'week'" class="week">
-          <button v-for="k in weekCells" :key="k" type="button" class="wcol" :class="{ today: k === today, sel: k === selected }" @click="pick(k)">
+          <button v-for="k in weekCells" :key="k" type="button" class="wcol" :class="{ today: k === today, sel: k === selected }" @click="openDay(k)">
             <b>{{ WD[(parseKey(k).getDay() + 6) % 7] }} <span>{{ parseKey(k).getDate() }}</span></b>
             <span v-if="info(k).mar" class="chip mar">Марафон · день {{ info(k).mar }}</span>
             <span v-if="info(k).lesson" class="chip les">Урок {{ info(k).lesson!.no }}: {{ info(k).lesson!.topics.map(t => t.ko).join(' · ') }}</span>
@@ -595,7 +602,7 @@ h1 em { margin-left: 8px; padding: 2px 10px; font-size: 13px; font-style: normal
 .tile span { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
 .tile.click { cursor: pointer; border-color: var(--pink); }
 .bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; max-width: 1400px; margin: 0 auto 12px; }
-.seg { display: flex; padding: 3px; background: rgba(255, 255, 255, .8); border-radius: 14px; }
+.seg { display: flex; max-width: 100%; padding: 3px; background: rgba(255, 255, 255, .8); border-radius: 14px; }
 .seg button { padding: 7px 16px; border: 0; border-radius: 11px; background: transparent; cursor: pointer; }
 .seg button.on { color: #fff; background: linear-gradient(135deg, var(--acc), var(--pink)); }
 .nav { display: flex; align-items: center; gap: 10px; }
@@ -739,6 +746,8 @@ h1 em { margin-left: 8px; padding: 2px 10px; font-size: 13px; font-style: normal
 }
 @media (max-width: 560px) {
   .top { padding-right: 96px; }
+  .seg { max-width: calc(100% - 12px); }
+  .seg button { padding: 7px 9px; font-size: 13px; }
   .cell { min-height: 70px; padding: 4px; }
   .les-t, .meta b:not(.tg) { font-size: 9.5px; }
   h1 { font-size: 24px; }

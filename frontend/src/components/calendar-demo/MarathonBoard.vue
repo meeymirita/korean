@@ -304,7 +304,7 @@ const SOURCES = [
     <section class="head">
       <div>
         <h3>День {{ m.no }} · {{ fmt(m.day, { weekday: 'long', day: 'numeric', month: 'long' }) }}</h3>
-        <p class="sub">{{ m.title }}. Слова №{{ m.range[0] }}–{{ m.range[1] }}, {{ m.topics.length }} темы грамматики.</p>
+        <p class="sub">{{ m.title }}. Слов: {{ m.words.length }}, тем грамматики: {{ m.topics.length }}.</p>
       </div>
       <div class="chips">
         <span class="chip k">выучено {{ count(dayWords, 'known') }}</span>

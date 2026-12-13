@@ -126,9 +126,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
             <button v-for="t in pool" :key="t.id" type="button" class="tile ko" @click="put(t)">{{ t.text }}</button>
           </div>
 
-          <p v-if="state === 'right'" class="fb ok">Верно. <span class="ko">{{ cur.ko }}</span></p>
+          <p v-if="state === 'right'" class="fb ok">Верно. Разбор предложения ниже.</p>
           <p v-else-if="state === 'wrong'" class="fb bad">Не совсем. Убери лишнее и проверь порядок слов: в корейском глагол стоит в конце.</p>
-          <p v-else-if="state === 'shown'" class="fb bad">Правильно так: <span class="ko">{{ cur.ko }}</span></p>
+          <p v-else-if="state === 'shown'" class="fb bad">Правильный ответ и разбор ниже.</p>
           <div v-if="state === 'right' || state === 'shown'" class="brk">
             <SentenceBreakdown :key="cur.ko" :sentence="cur.ko" :translation="cur.ru" />
           </div>
