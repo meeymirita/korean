@@ -5,12 +5,12 @@ export interface Growth { generated: string; commits: number; first: { d: string
 
 export const GROWTH: Growth = {
  "generated": "2026-12-13",
- "commits": 1477,
+ "commits": 1478,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 145229,
+ "lines": 145286,
  "days": [
   {
    "d": "2026-10-21",
@@ -315,10 +315,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-13",
-   "n": 19,
-   "cum": 1477,
-   "add": 9642,
-   "del": 341
+   "n": 20,
+   "cum": 1478,
+   "add": 9839,
+   "del": 399
   }
  ],
  "marks": [
@@ -800,10 +800,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-13",
-   "title": "Файлы в кабинете: Word, Excel и PDF",
-   "summary": "В кабинете новая вкладка «Файлы»: загружаешь docx, xlsx или pdf, открываешь прямо на сайте и правишь; каждое сохранение подтверждается и становится новой версией, старые остаются.",
+   "title": "Слова: новый вид и умный поиск",
+   "summary": "Страница «Слова» стала красивее, а под полем поиска появились подсказки: что искал чаще всего, что искал недавно и однокоренные слова.",
    "items": 6,
-   "cum": 1477
+   "cum": 1478
   }
  ]
 }

@@ -53,13 +53,10 @@ describe('картинки на «Грамматике» и «Словах»', (
     expect(w.find('.gparts-pics').exists()).toBe(false)
   })
 
-  it('«Слова»: кнопка «Картинки» в ряду тем, ?view=images открывает библиотеку сразу', async () => {
+  it('«Слова»: кнопки «Картинки» на странице нет, но ?view=images открывает библиотеку сразу', async () => {
     const w = await mountSuspended(WordsView)
     await flushPromises()
-    expect(w.findAll('.wd-topics-toggle').some(b => b.text().includes('Картинки'))).toBe(true)
-    await w.findAll('.wd-topics-toggle').find(b => b.text().includes('Картинки'))!.trigger('click')
-    await flushPromises()
-    expect(w.find('section.api-page[aria-label="Картинки"]').exists()).toBe(true)
+    expect(w.findAll('.wd-topics-toggle').some(b => b.text().includes('Картинки'))).toBe(false)
     const direct = await mountSuspended(WordsView, { route: '/korean/words?view=images' })
     await flushPromises()
     expect(direct.find('section.api-page[aria-label="Картинки"]').exists()).toBe(true)

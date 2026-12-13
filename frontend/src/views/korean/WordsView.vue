@@ -226,6 +226,7 @@ onBeforeUnmount(() => {
     <SyllableSheet v-else-if="sylOn" @back="sylOn = false" />
     <template v-else>
     <div class="searchbar">
+      <div class="wd-row">
       <div class="sb">
         <input
           ref="input"
@@ -241,6 +242,11 @@ onBeforeUnmount(() => {
         />
         <button title="Очистить" aria-label="Очистить" @click="clear">✕</button>
         <button title="Случайное слово" aria-label="Случайное слово" @click="random"><Icon name="dice" /></button>
+      </div>
+      <div class="wd-tools">
+        <RouterLink to="/korean/review" class="wd-topics-toggle" title="Повторение: выбери группу слов и повторяй только её">Закрепление по темам</RouterLink>
+        <button type="button" class="wd-topics-toggle wd-syl-btn" title="Слоги-корни со словами из словаря, с печатной версией (PDF)" @click="sylOn = true"><Icon name="book" /> Корневые слоги</button>
+      </div>
       </div>
       <WordsSuggest v-if="sections.length && !formsOn" :sections="sections" :hi="hiId" :can-forget="canRemember" @pick="pick" @card="openCard" @forget="forget" @clear="searches.clear()" />
       <div class="meta">
@@ -266,11 +272,6 @@ onBeforeUnmount(() => {
 
     <FormsPanel v-if="formsOn && progress.unlocked" :kind="formsKind" :query="q" />
     <template v-else>
-    <h2 v-if="!qs.length && !fav && !picked" class="wd-topics-h">
-      <RouterLink to="/korean/review" class="wd-topics-toggle" title="Повторение: выбери группу слов и повторяй только её"><span class="wd-topics-arrow" aria-hidden="true">▸</span>Закрепление по темам</RouterLink>
-      <button type="button" class="wd-topics-toggle wd-syl-btn" title="Слоги-корни со словами из словаря, с печатной версией (PDF)" @click="sylOn = true"><Icon name="book" /> Корневые слоги</button>
-      <button v-if="canImages" type="button" class="wd-topics-toggle wd-syl-btn" title="Библиотека картинок: загрузка, теги, описания" @click="imgOn = true"><Icon name="picture" /> Картинки</button>
-    </h2>
     <div v-if="rows.length" class="tb" :class="{ 'tn-on': HAS_TENSES }">
       <div class="row h"><span>№</span><span>Корейский</span><template v-if="HAS_TENSES"><span>Настоящее</span><span>Прошедшее</span><span>Будущее</span></template><span>Чтение</span><span>Перевод</span><span>Предложение</span></div>
       <template v-for="(d, i) in rows" :key="d.n">
@@ -344,8 +345,11 @@ onBeforeUnmount(() => {
 .words-more { display: block; margin: 18px auto 6px; padding: 12px 28px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--pink); font: inherit; font-weight: 700; cursor: pointer; transition: border-color .2s, background .2s; }
 .words-more small { color: var(--muted); font-weight: 500; }
 .words-more:hover { border-color: var(--pink); background: #fff; }
-.study .wd-topics-h { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 22px 0 10px; font-size: 18px; font-weight: 700; }
-.study .wd-topics-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 9px 20px; font: inherit; font-size: 15px; font-weight: 700; color: #fff; text-decoration: none; background: linear-gradient(100deg, #e86bc0, #d64da9); border: 0; border-radius: 99px; box-shadow: 0 6px 16px rgba(214, 77, 169, .3); cursor: pointer; }
+/* строка поиска: поле слева, две кнопки у правого края (на узком экране кнопки уходят под поле) */
+.study .words-page .wd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.study .words-page .wd-row .sb { flex: 1 1 360px; }
+.study .words-page .wd-tools { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.study .wd-topics-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; color: #fff; text-decoration: none; background: linear-gradient(100deg, #e86bc0, #d64da9); border: 0; border-radius: 99px; box-shadow: 0 6px 16px rgba(214, 77, 169, .3); cursor: pointer; }
 .study .wd-topics-toggle:hover { filter: brightness(1.06); }
 .study .wd-topics-toggle.wd-syl-btn { background: linear-gradient(100deg, #8f7cf0, #6c5bd6); box-shadow: 0 6px 16px rgba(108, 91, 214, .3); }
 /* внизу страницы: ссылка на большой словарь и «API» мелким шрифтом */
