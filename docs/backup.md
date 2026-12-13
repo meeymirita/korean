@@ -5,7 +5,7 @@
 Два слоя: **полный архив** (по кнопке и каждый день, уходит на Яндекс.Диск, запасной путь почта) и **ночная копия** на самом сервере.
 
 ## 1. Полный архив (Диск, запасом почта)
-В архиве: снимок PostgreSQL (`app.dump`, формат `pg_dump`), картинки (`uploads`, `thumbs`), файлы календаря (`docs`), обложка визитки (`public`), заменённые картинки сайта (`site`) и `.env` проекта (в Docker корневой `.env` смонтирован в контейнер).
+В архиве: снимок PostgreSQL (`app.dump`, формат `pg_dump`), картинки (`uploads`, `thumbs`), файлы календаря (`docs`), файлы кабинета (`files`), обложка визитки (`public`), заменённые картинки сайта (`site`) и `.env` проекта (в Docker корневой `.env` смонтирован в контейнер).
 Копия базы снимается целиком (`pg_dump`), поэтому новые столбцы заметок и картинок (`pinned`, `deleted_at`, `remind_at`, `remind_sent`: закрепление, корзина, напоминание) уже в `app.dump`: восстановление возвращает корзину вместе с отметками времени, отдельных шагов не нужно. Файлы картинок из корзины лежат в `uploads` и тоже попадают в архив.
 Всё сжато и **зашифровано** паролем `BACKUP_PASSPHRASE` (AES-256, `openssl`).
 
@@ -21,11 +21,11 @@
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in korean-ДАТА.tar.gz.enc -out korean.tar.gz
 tar -xzf korean.tar.gz
 ```
-Части сначала склей: `cat korean-ДАТА.tar.gz.enc.part* > korean-ДАТА.tar.gz.enc`. Неверный пароль: `bad decrypt`. Внутри `app.dump`, `server.env` (это `.env` проекта), `manifest.txt`, `backup.md`, `docker.md`, `uploads`, `docs`, `thumbs`, `site`, `public`.
+Части сначала склей: `cat korean-ДАТА.tar.gz.enc.part* > korean-ДАТА.tar.gz.enc`. Неверный пароль: `bad decrypt`. Внутри `app.dump`, `server.env` (это `.env` проекта), `manifest.txt`, `backup.md`, `docker.md`, `uploads`, `docs`, `files`, `thumbs`, `site`, `public`.
 Проверить базу, не трогая сайт: `pg_restore --list app.dump | head`.
 После проверки **удали распакованное** (в `server.env` токен и пароли).
 
-**Восстановление на новом сервере:** поставить Docker, `git clone`, вернуть `server.env` как `.env` в корне проекта, `docker compose up -d` (база создастся пустой), затем `docker compose stop frontend backend`, `docker compose exec -T postgres pg_restore --clean --if-exists --no-owner -U korean -d korean < app.dump`, файлы `uploads docs thumbs public site` положить в том `app-data` (`docker compose cp ПАПКА/uploads backend:/data/` и так для каждой, потом `docker compose exec -u root backend chown -R node:node /data`), `docker compose up -d`. Подробно: `docs/docker.md`.
+**Восстановление на новом сервере:** поставить Docker, `git clone`, вернуть `server.env` как `.env` в корне проекта, `docker compose up -d` (база создастся пустой), затем `docker compose stop frontend backend`, `docker compose exec -T postgres pg_restore --clean --if-exists --no-owner -U korean -d korean < app.dump`, файлы `uploads docs files thumbs public site` положить в том `app-data` (`docker compose cp ПАПКА/uploads backend:/data/` и так для каждой, потом `docker compose exec -u root backend chown -R node:node /data`), `docker compose up -d`. Подробно: `docs/docker.md`.
 
 ## 2. Ночная копия на сервере
 `scripts/backup-docker.sh` запускает `scripts/backup.sh` внутри контейнера `backend`: снимок PostgreSQL (`pg_dump` с проверкой `pg_restore --list`), файлы жёсткими ссылками (одинаковые за разные дни хранятся один раз), затем копирует результат и `.env` на сервер.

@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-12",
- "commits": 1458,
+ "generated": "2026-12-13",
+ "commits": 1464,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 136464,
+ "lines": 139891,
  "days": [
   {
    "d": "2026-10-21",
@@ -312,6 +312,13 @@ export const GROWTH: Growth = {
    "cum": 1458,
    "add": 3458,
    "del": 470
+  },
+  {
+   "d": "2026-12-13",
+   "n": 6,
+   "cum": 1464,
+   "add": 3561,
+   "del": 104
   }
  ],
  "marks": [
@@ -793,10 +800,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-13",
-   "title": "Календарь и праздничный марафон",
-   "summary": "Новая закрытая страница /calendar-demo: календарь с записями и напоминаниями и план на 11 дней с 30 декабря по 9 января: все слова платформы и 42 пройденные темы, у каждого дела свой материал и тренажёр.",
+   "title": "Файлы в кабинете: Word, Excel и PDF",
+   "summary": "В кабинете новая вкладка «Файлы»: загружаешь docx, xlsx или pdf, открываешь прямо на сайте и правишь; каждое сохранение подтверждается и становится новой версией, старые остаются.",
    "items": 6,
-   "cum": 1458
+   "cum": 1464
   }
  ]
 }

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import Icon from '@/components/Icon.vue'
 import { useShortcutsStore } from '@/stores/shortcuts'
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Avatar from '@/components/Avatar.vue'
 import NotesTab from '@/components/cabinet/NotesTab.vue'
+// «Файлы» грузятся только когда вкладку открыли
+const FilesTab = defineAsyncComponent(() => import('@/components/cabinet/FilesTab.vue'))
 import NotificationsTab from '@/components/cabinet/NotificationsTab.vue'
 import TelegramTab from '@/components/cabinet/TelegramTab.vue'
 import OverviewTab from '@/components/cabinet/OverviewTab.vue'
@@ -70,8 +72,8 @@ if (route.query.tab === 'report') void router.replace('/korean/report')
 if (route.query.tab === 'images') void router.replace('/korean/words?view=images')
 /** Нажатие на вкладку; «Отчёт» открывает отдельную страницу. */
 const openTab = (id: CabinetTab) => (id === 'report' ? void router.push('/korean/report') : (tab.value = id))
-const OWNER_ONLY = ['report', 'notifications', 'telegram', 'services']
-const TABS = ['repeat', 'week', 'notes', 'notifications', 'telegram', 'settings', 'services']
+const OWNER_ONLY = ['report', 'files', 'notifications', 'telegram', 'services']
+const TABS = ['repeat', 'week', 'notes', 'files', 'notifications', 'telegram', 'settings', 'services']
 const tab = ref<CabinetTab>(typeof q === 'string' && TABS.includes(q) && !(OWNER_ONLY.includes(q) && progress.isGuest) ? (q as CabinetTab) : 'overview')
 /** Вкладка записывается в адрес (?tab=…), поэтому после обновления страницы остаёмся на ней. */
 watch(tab, t => {
@@ -96,6 +98,8 @@ const tabs = computed<[CabinetTab, string][]>(() => [
   ['week', 'Неделя'],
   ...(progress.isGuest ? [] : ([['report', 'Отчёт']] as [CabinetTab, string][])),
   ['notes', 'Заметки'],
+  // файлы (Word, Excel, PDF) только у владельца: гость их не видит (сервер тоже отвечает ему 403)
+  ...(progress.isGuest ? [] : ([['files', 'Файлы']] as [CabinetTab, string][])),
   // уведомления и Telegram только у владельца: гость их не видит (сервер тоже отвечает ему 403)
   ...(progress.isGuest ? [] : ([['notifications', 'Уведомления'], ['telegram', 'Telegram']] as [CabinetTab, string][])),
   ['settings', 'Настройки'],
@@ -140,6 +144,7 @@ const tabs = computed<[CabinetTab, string][]>(() => [
     <RepeatTab v-else-if="tab === 'repeat'" />
     <WeekTab v-else-if="tab === 'week'" />
     <NotesTab v-else-if="tab === 'notes'" />
+    <FilesTab v-else-if="tab === 'files'" />
     <NotificationsTab v-else-if="tab === 'notifications'" />
     <TelegramTab v-else-if="tab === 'telegram'" />
     <section v-else-if="tab === 'services'" class="cb-services">

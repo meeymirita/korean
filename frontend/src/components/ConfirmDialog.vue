@@ -70,7 +70,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey, true))
 .cf-box { width: min(420px, 100%); padding: 26px 28px; text-align: center; background: #f6f1ff; border: 1px solid #fff; border-radius: 24px;
   box-shadow: 0 40px 80px -30px rgba(32, 38, 92, .5); }
 .cf-box h2 { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
-.cf-box p { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: #6c70a8; }
+.cf-box p { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: #6c70a8; white-space: pre-line; }
 .cf-token { margin-top: 16px; }
 .cf-token input { width: 100%; padding: 12px 16px; font: inherit; font-size: 15px; text-align: center; color: #20265c; background: #fff; border: 1px solid #e7def8; border-radius: 99px; outline: none; }
 .cf-token input.bad { border-color: #c4503f; background: #fff5f3; }

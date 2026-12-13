@@ -1,2 +1,2 @@
 /** Вкладки кабинета владельца и гостя. */
-export type CabinetTab = 'overview' | 'repeat' | 'week' | 'notes' | 'report' | 'notifications' | 'telegram' | 'settings' | 'services'
+export type CabinetTab = 'overview' | 'repeat' | 'week' | 'notes' | 'files' | 'report' | 'notifications' | 'telegram' | 'settings' | 'services'

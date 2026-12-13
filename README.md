@@ -92,6 +92,7 @@ docs/       документация по темам
 | [`docs/manhwa.md`](docs/manhwa.md) | манхва: полка, главы, читалка, как добавить манхву и загрузить на Диск, своя обложка |
 | [`docs/docs-site.md`](docs/docs-site.md) | документация сайтом на VitePress (`docs.korean.meeymirita.ru`, у себя `npm run docs`), как попасть и как устроено |
 | [`docs/translate-sets.md`](docs/translate-sets.md) | «Перевод по грамматикам»: пул предложений по грамматике и уровню, наборы, проверка через API |
+| [`docs/files.md`](docs/files.md) | Файлы кабинета (вкладка «Файлы»): Word, Excel, PDF, папки, правка в браузере, версии, Диск, API |
 | [`docs/calendar-demo.md`](docs/calendar-demo.md) | Календарь и праздничный марафон `/calendar-demo`: план 11 дней, тренажёры, статистика |
 | [`docs/music.md`](docs/music.md) | музыкальный плеер: песни на Диске, загрузка файлом и по ссылке, подписанные ссылки |
 | [`docs/chat.md`](docs/chat.md) | помощник-чат |
