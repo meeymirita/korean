@@ -119,7 +119,9 @@ async function restore(at: number, title: string) {
 .kp-acts button:hover, .kp-acts a:hover, .kp-nav button:hover, .kp-vers button:hover, .kp-acts button.on { border-color: var(--pink, #d64da9); }
 .kp-vers { display: grid; gap: 6px; margin: 10px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .kp-vers div { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13.5px; }
-.kp-nav { position: sticky; top: 0; z-index: 20; display: flex; gap: 6px; flex-wrap: wrap; margin: 14px -4px 18px; padding: 8px 4px; background: rgba(241, 234, 255, .85); backdrop-filter: blur(8px); }
+.kp-nav { position: sticky; top: 8px; z-index: 20; display: flex; gap: 6px; flex-wrap: wrap; width: fit-content; max-width: 100%; margin: 14px 0 18px; padding: 6px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); backdrop-filter: blur(10px); }
+.kp-nav button { border-color: transparent; background: transparent; }
+.kp-nav button:hover { background: var(--gold-soft); border-color: transparent; }
 .kp-sec { scroll-margin-top: 64px; margin-top: 8px; }
 .kp-sec :deep(h2) { scroll-margin-top: 64px; }
 h2 { margin: 26px 0 12px; font-size: 18px; }
