@@ -8,6 +8,7 @@ import MarkStar from '@/components/korean/MarkStar.vue'
 import WordWindows from '@/components/korean/WordWindows.vue'
 import WordsSuggest from '@/components/korean/WordsSuggest.vue'
 import FormsPanel from '@/components/korean/FormsPanel.vue'
+import { filterConjugations, type FormsKind } from '@/data/korean/forms-filter'
 import SyllableSheet from '@/components/korean/SyllableSheet.vue'
 import { CATN, D, parseQuery, relatedWords, score, type Word } from '@/data/korean/words'
 import { esc, hl } from '@/data/korean/render'
@@ -34,13 +35,15 @@ const q = usePersisted('words_q', '', v => typeof v === 'string')
 if (useRoute().query.q) q.value = String(useRoute().query.q) // ссылка с ?q= важнее запомненного поиска
 const cat = usePersisted('words_cat', '', v => typeof v === 'string')
 const picked = ref<Word | null>(null)
-/** «Формы глаголов» открываются прямо здесь, вместо таблицы слов, без перехода на другую страницу (та же таблица, что на `/korean/forms`) */
-const formsOn = usePersisted('words_forms', false, v => typeof v === 'boolean')
+/** «Формы глаголов» и «Формы прилагательных» открываются прямо здесь, вместо таблицы слов, без перехода на другую страницу; поле поиска сверху ищет по формам (та же таблица, что на `/korean/forms`) */
+const formsKind = usePersisted<FormsKind>('words_forms_kind', '', v => v === '' || v === 'verb' || v === 'adj')
+const formsOn = computed(() => formsKind.value !== '')
+const formsRows = computed(() => (formsOn.value ? filterConjugations(formsKind.value, q.value) : []))
 /** Выбор темы, «Всех» или «Важного» всегда возвращает к таблице слов */
 const topic = (c: string) => {
   cat.value = c
   picked.value = null
-  formsOn.value = false
+  formsKind.value = ''
 }
 /** Название кнопки и страницы с JSON-адресами и «Входящими» (пока рабочее) */
 const API_NAME = 'API'
@@ -173,7 +176,7 @@ let rememberTimer: ReturnType<typeof setTimeout> | undefined
 function remember() {
   const text = q.value.trim()
   const top = rows.value[0]
-  if (!canRemember.value || !text || picked.value || !qs.value.length || !top) return
+  if (formsOn.value || !canRemember.value || !text || picked.value || !qs.value.length || !top) return
   searches.record(text, top.k, top.t.split(/[;,]/)[0]!.trim().slice(0, 60))
 }
 watch(q, () => {
@@ -223,7 +226,7 @@ onBeforeUnmount(() => {
     <SyllableSheet v-else-if="sylOn" @back="sylOn = false" />
     <template v-else>
     <div class="searchbar">
-      <div v-show="!formsOn" class="sb">
+      <div class="sb">
         <input
           ref="input"
           data-page-search
@@ -240,14 +243,15 @@ onBeforeUnmount(() => {
         <button title="Случайное слово" aria-label="Случайное слово" @click="random"><Icon name="dice" /></button>
       </div>
       <WordsSuggest v-if="sections.length && !formsOn" :sections="sections" :hi="hiId" :can-forget="canRemember" @pick="pick" @card="openCard" @forget="forget" @clear="searches.clear()" />
-      <div v-if="!formsOn" class="meta">
-        <span>{{ counter }}</span>
+      <div class="meta">
+        <span>{{ formsOn ? `Форм: ${formsRows.length}` : counter }}</span>
         <span>ищет по переводу, корейскому, чтению, примеру · <b>/</b> — фокус на поиск</span>
       </div>
       <div class="chips">
         <button class="chip" :class="{ on: !cat && !formsOn }" @click="topic('')"><Icon name="dict" /> Все</button>
-        <button v-if="marked || fav" class="chip" :class="{ on: fav }" :aria-pressed="fav" title="Показать только слова со звёздочкой" @click="((fav = !fav), (picked = null), (formsOn = false))"><Icon name="goldstar" /> Важное · {{ marked }}</button>
-        <button v-if="progress.unlocked" type="button" class="chip" :class="{ on: formsOn }" :aria-pressed="formsOn" @click="((formsOn = true), (fav = false), (picked = null))"><Icon name="wrench" /> Формы глаголов</button>
+        <button v-if="marked || fav" class="chip" :class="{ on: fav }" :aria-pressed="fav" title="Показать только слова со звёздочкой" @click="((fav = !fav), (picked = null), (formsKind = ''))"><Icon name="goldstar" /> Важное · {{ marked }}</button>
+        <button v-if="progress.unlocked" type="button" class="chip" :class="{ on: formsKind === 'verb' }" :aria-pressed="formsKind === 'verb'" @click="((formsKind = 'verb'), (fav = false), (picked = null))"><Icon name="wrench" /> Формы глаголов</button>
+        <button v-if="progress.unlocked" type="button" class="chip" :class="{ on: formsKind === 'adj' }" :aria-pressed="formsKind === 'adj'" @click="((formsKind = 'adj'), (fav = false), (picked = null))"><Icon name="wrench" /> Формы прилагательных</button>
         <button
           v-for="(name, c) in CATN"
           :key="c"
@@ -260,7 +264,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <FormsPanel v-if="formsOn && progress.unlocked" />
+    <FormsPanel v-if="formsOn && progress.unlocked" :kind="formsKind" :query="q" />
     <template v-else>
     <h2 v-if="!qs.length && !fav && !picked" class="wd-topics-h">
       <RouterLink to="/korean/review" class="wd-topics-toggle" title="Повторение: выбери группу слов и повторяй только её"><span class="wd-topics-arrow" aria-hidden="true">▸</span>Закрепление по темам</RouterLink>
@@ -314,9 +318,9 @@ onBeforeUnmount(() => {
 .study .words-page .tb .row { align-items: center; padding: 11px 22px; border-bottom: 1px solid rgba(111, 105, 190, .1); cursor: pointer; }
 .study .words-page .tb .row:nth-child(even):not(.h) { background: rgba(143, 124, 240, .045); }
 .study .words-page .tb .row:not(.h):hover { background: rgba(214, 77, 169, .09); }
-.study .words-page .tb .row.h { position: sticky; top: 64px; z-index: 2; padding-block: 13px; background: #f3edff; font-family: inherit; font-size: 11.5px; font-weight: 800; letter-spacing: .1em; cursor: default; }
-.study .words-page .tb .row .k { font-size: 24px; font-weight: 800; }
-.study .words-page .tb .row .tr { margin-top: 0; font-weight: 700; } /* cabinet.css даёт общему .tr отступ сверху, в таблице он сдвигал перевод вниз */
+.study .words-page .tb .row.h { position: sticky; top: 64px; z-index: 2; padding-block: 13px; background: #f3edff; font-family: inherit; font-size: 11.5px; font-weight: 600; letter-spacing: .1em; cursor: default; }
+.study .words-page .tb .row .k { font-size: 24px; font-weight: 600; }
+.study .words-page .tb .row .tr { margin-top: 0; } /* cabinet.css даёт общему .tr отступ сверху, в таблице он сдвигал перевод вниз */
 .study .words-page .tb .row .se { font-size: 14px; }
 /* пока ищешь, заголовок и ссылки плавно уходят вверх, поле остаётся первым (как «hero» в большом словаре) */
 .study .wd-lift { max-height: 360px; overflow: hidden; transition: max-height .45s cubic-bezier(.2, .8, .2, 1), opacity .3s ease; }
