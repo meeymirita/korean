@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useModalFocus } from '@/composables/useModalFocus'
 import { shuffle } from '@/data/korean/tasks'
 import SentenceBreakdown from '@/components/korean/SentenceBreakdown.vue'
 import type { DaySentence } from '@/data/calendarMarathon'
@@ -11,6 +12,8 @@ import type { DaySentence } from '@/data/calendarMarathon'
  */
 const props = defineProps<{ sentences: DaySentence[]; title: string }>()
 const emit = defineEmits<{ close: []; result: [ko: string, ok: boolean] }>()
+const dlg = ref<HTMLElement>()
+useModalFocus(dlg)
 
 interface Tile { id: number; text: string }
 const order = ref<DaySentence[]>(shuffle(props.sentences))
@@ -102,7 +105,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 <template>
   <Teleport to="body">
     <div class="mb-back study sky study-modal" @click.self="emit('close')">
-      <div class="mbd" role="dialog" aria-modal="true" :aria-label="title">
+      <div ref="dlg" class="mbd" role="dialog" aria-modal="true" :aria-label="title">
         <header>
           <b>{{ title }}</b>
           <button class="x" type="button" aria-label="Закрыть" @click="emit('close')">×</button>
@@ -172,7 +175,7 @@ header b { font-size: 20px; }
 .body { display: grid; align-content: start; gap: 18px; padding: 10px 28px 28px; }
 .bar { height: 6px; background: #eeeaf9; border-radius: 99px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: linear-gradient(90deg, #8f7cf0, #d64da9); transition: width .25s; }
-.cnt { margin: 0; color: #8a86b5; font-size: 15px; }
+.cnt { margin: 0; color: #6f6a9c; font-size: 15px; }
 .label { margin: 4px 0 0; color: #7863ff; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
 .ru { margin: 0; font-size: clamp(28px, 4vw, 40px); font-weight: 700; line-height: 1.25; }
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 100px; padding: 16px; border: 2px dashed #d9d0f7; border-radius: 16px; background: #faf8ff; }
@@ -192,7 +195,7 @@ header b { font-size: 20px; }
 .acts .go { color: #fff; border: 0; background: linear-gradient(135deg, #8f7cf0, #d64da9); }
 .acts button:disabled { opacity: .5; cursor: default; }
 .big { margin: 0; text-align: center; font-size: 34px; font-weight: 800; }
-.big small { font-size: 15px; color: #8a86b5; font-weight: 600; }
+.big small { font-size: 15px; color: #6f6a9c; font-weight: 600; }
 .miss { display: grid; gap: 6px; font-size: 14px; }
 .miss.good { color: #2f7a52; }
 .brk { margin-top: 2px; }

@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useModalFocus } from '@/composables/useModalFocus'
 
 /** Инструкция к демо-календарю: что есть на странице и как этим пользоваться. Открывается кнопкой «Как пользоваться» и один раз сама при первом заходе. */
 const emit = defineEmits<{ close: []; marathon: [] }>()
+const dlg = ref<HTMLElement>()
+useModalFocus(dlg)
 
 const SECTIONS: { title: string; items: string[] }[] = [
   {
@@ -82,7 +85,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 <template>
   <Teleport to="body">
     <div class="hp-back" @click.self="emit('close')">
-      <div class="hp" role="dialog" aria-modal="true" aria-label="Как пользоваться календарём">
+      <div ref="dlg" class="hp" role="dialog" aria-modal="true" aria-label="Как пользоваться календарём">
         <header>
           <h2>Как пользоваться календарём</h2>
           <button class="x" type="button" aria-label="Закрыть" @click="emit('close')">×</button>

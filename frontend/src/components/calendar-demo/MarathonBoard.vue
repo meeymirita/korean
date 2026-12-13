@@ -69,26 +69,22 @@ function weakWords(d: MarathonDay): Word[] {
 const wordsFor = (d: MarathonDay, id: SetId): Word[] => (id === 'weak' ? weakWords(d) : setWords(plan.value, d, id))
 
 /* ---------- открытые окна тренажёров ---------- */
-type Modal = { taskId: string } & ({ kind: 'build'; title: string; sentences: { ko: string; ru: string }[] } | { kind: 'cards'; title: string; words: Word[]; rev?: boolean } | { kind: 'match' | 'type'; title: string; words: TWord[]; dir?: 'ko-ru' | 'ru-ko' })
+type Modal = { taskId: string } & ({ kind: 'build'; title: string; sentences: { ko: string; ru: string }[] } | { kind: 'cards'; title: string; words: Word[]; rev?: boolean } | { kind: 'match'; title: string; words: TWord[] })
 const modal = ref<Modal | null>(null)
 const busy = ref(false)
-
-const toTWords = (sentences: { ko: string; ru: string }[]): TWord[] =>
-  sentences.map((s, i) => ({ n: 13000 + i, k: s.ko, r: '', t: s.ru, s: '', ft: '', fr: '', fs: '', c: [], label: s.ru }))
 
 function run(tool: Tool, d: MarathonDay, task: MarathonTask) {
   if (tool.t === 'link') return
   if (tool.t === 'tset') return void takeSet(d, task)
   if (tool.t === 'sentences') {
     const title = `Перевод на корейский · день ${d.no}`
-    modal.value = tool.mode === 'build' ? { kind: 'build', title, sentences: d.sentences, taskId: task.id } : { kind: 'type', title, words: toTWords(d.sentences), dir: 'ru-ko', taskId: task.id }
+    modal.value = { kind: 'build', title, sentences: d.sentences, taskId: task.id }
     return
   }
   const words = wordsFor(d, tool.set)
   if (!words.length) return void toast.info('Для этого набора пока нет слов')
   if (tool.t === 'cards') modal.value = { kind: 'cards', title: `${task.title.split(':')[0]} · ${tool.label}`, words, rev: tool.rev, taskId: task.id }
-  else if (tool.t === 'match') modal.value = { kind: 'match', title: `${task.title.split(':')[0]} · найди пару`, words, taskId: task.id }
-  else modal.value = { kind: 'type', title: tool.label, words, dir: tool.dir, taskId: task.id }
+  else modal.value = { kind: 'match', title: `${task.title.split(':')[0]} · найди пару`, words, taskId: task.id }
 }
 /** Подписи для итогов: слово → перевод, предложение → русский текст. */
 const LABEL = computed(() => {
@@ -157,7 +153,7 @@ const finalStat = computed(() => {
 })
 const dayStat = computed(() => statOf([m.value]))
 const allStat = computed(() => statOf(plan.value))
-const toolCount = (tool: Tool, d: MarathonDay) => (tool.t === 'cards' || tool.t === 'match' || tool.t === 'type' ? wordsFor(d, tool.set).length : 0)
+const toolCount = (tool: Tool, d: MarathonDay) => (tool.t === 'cards' || tool.t === 'match' ? wordsFor(d, tool.set).length : 0)
 
 /** Набор «Перевод по грамматикам» на темы дня: берём свободные предложения пула и создаём настоящий набор для проверки у Claude. */
 async function takeSet(d: MarathonDay, task: MarathonTask) {
@@ -257,7 +253,7 @@ const SOURCES = [
         <div class="ftw"><table class="ft">
           <thead><tr><th>День</th><th>Минимум</th><th>Все дела</th><th>Верно</th><th>Ошибки</th><th>Точность</th></tr></thead>
           <tbody>
-            <tr v-for="r in finalStat.rows" :key="r.d.day" :class="{ sel: r.d.day === m.day }" @click="emit('pick', r.d.day)">
+            <tr v-for="r in finalStat.rows" :key="r.d.day" :class="{ sel: r.d.day === m.day }" tabindex="0" @click="emit('pick', r.d.day)" @keydown.enter="emit('pick', r.d.day)">
               <td><b>{{ r.d.no }}</b> · {{ fmt(r.d.day, { day: 'numeric', month: 'short' }) }}</td>
               <td>{{ r.core }} / {{ r.coreAll }}</td>
               <td>{{ r.done }} / {{ r.all }}</td>
@@ -324,7 +320,7 @@ const SOURCES = [
     <ol class="tl">
       <li v-for="t in m.tasks" :key="t.id" :class="[`k-${t.kind}`, { done: isDone(t), now: isNow(t), opt: !t.core }]">
         <div class="time">
-          <label class="chk"><input type="checkbox" :checked="isDone(t)" @change="cal.toggleTask(t.id, m.day)" /></label>
+          <label class="chk"><input type="checkbox" :checked="isDone(t)" :aria-label="`Сделано: ${t.title}`" @change="cal.toggleTask(t.id, m.day)" /></label>
           <b>{{ t.time }}</b>
           <small>{{ t.min }} мин</small>
         </div>
@@ -439,7 +435,7 @@ const SOURCES = [
 
     <MarathonBuild v-if="modal?.kind === 'build'" :sentences="modal.sentences" :title="modal.title" @close="modal = null" @result="(ko, ok) => onResult(modal?.taskId ?? '', [[ko, ok]])" />
     <MarathonCards v-else-if="modal?.kind === 'cards'" :words="modal.words" :title="modal.title" :rev="modal.rev" @close="modal = null" @result="(k, ok) => onResult(modal?.taskId ?? '', [[k, ok]])" />
-    <MarathonTools v-else-if="modal" :kind="modal.kind" :title="modal.title" :words="modal.words" :dir="modal.dir" @close="modal = null" @result="list => onResult(modal?.taskId ?? '', list)" />
+    <MarathonTools v-else-if="modal" :title="modal.title" :words="modal.words" @close="modal = null" @result="list => onResult(modal?.taskId ?? '', list)" />
   </div>
 </template>
 
@@ -447,7 +443,7 @@ const SOURCES = [
 .mb { display: grid; gap: 16px; color: #2f2c52; }
 .top { display: grid; gap: 10px; }
 h2 { margin: 0; font-size: 22px; }
-.top p, .sub { margin: 4px 0 0; color: #8a86b5; font-size: 14px; font-weight: 500; line-height: 1.5; }
+.top p, .sub { margin: 4px 0 0; color: #6f6a9c; font-size: 14px; font-weight: 500; line-height: 1.5; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .acts button, .btn { padding: 8px 14px; border: 1px solid #e8e4f7; border-radius: 12px; background: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; color: inherit; }
 .acts button:hover, .btn:hover { border-color: #8f7cf0; }
@@ -457,13 +453,13 @@ h2 { margin: 0; font-size: 22px; }
 .fs .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .fs .tiles div { display: grid; gap: 2px; padding: 12px 14px; background: #fff; border: 1px solid #eeeaf9; border-radius: 14px; }
 .fs .tiles b { font-size: 26px; }
-.fs .tiles small { font-size: 14px; color: #8a86b5; font-weight: 600; }
-.fs .tiles span { font-size: 12px; color: #8a86b5; font-weight: 600; }
+.fs .tiles small { font-size: 14px; color: #6f6a9c; font-weight: 600; }
+.fs .tiles span { font-size: 12px; color: #6f6a9c; font-weight: 600; }
 .fs .g { color: #2f7a52; }
 .fs .r { color: #b44634; }
 .ftw { overflow-x: auto; }
 .ft { min-width: 520px; width: 100%; border-collapse: collapse; font-size: 14px; background: #fff; border-radius: 12px; overflow: hidden; }
-.ft th { text-align: left; padding: 8px 12px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #8a86b5; background: #f4f1fd; }
+.ft th { text-align: left; padding: 8px 12px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #6f6a9c; background: #f4f1fd; }
 .ft td { padding: 8px 12px; border-top: 1px solid #f0edfa; font-weight: 600; }
 .ft tbody tr { cursor: pointer; }
 .ft tbody tr:hover, .ft tr.sel { background: #f7f4ff; }
@@ -473,12 +469,12 @@ h2 { margin: 0; font-size: 22px; }
 .wr2 .fold { justify-self: start; margin-left: 0; }
 .wr2 p { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .wr2 .ko { font-weight: 700; color: #b0368c; }
-.wr2 small { color: #8a86b5; }
-.fs .mut { margin: 0; color: #8a86b5; font-size: 13px; }
+.wr2 small { color: #6f6a9c; }
+.fs .mut { margin: 0; color: #6f6a9c; font-size: 13px; }
 .acts .hot { color: #fff; border: 0; background: linear-gradient(135deg, #8f7cf0, #d64da9); }
 .why { padding: 14px 16px; background: #faf8ff; border: 1px dashed #d9d0f7; border-radius: 16px; }
 .why ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; font-weight: 500; line-height: 1.5; }
-.src { margin: 10px 0 0; font-size: 12.5px; color: #8a86b5; }
+.src { margin: 10px 0 0; font-size: 12.5px; color: #6f6a9c; }
 .src a { color: #8f7cf0; }
 
 .strip { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 6px; }
@@ -488,9 +484,9 @@ h2 { margin: 0; font-size: 22px; }
 .strip button.check { border-color: #f0a35c; }
 .strip button.final { border-color: #d64da9; }
 .strip button.light { background: #f3fbf7; }
-.strip .no { font-size: 11px; color: #8a86b5; }
+.strip .no { font-size: 11px; color: #6f6a9c; }
 .strip b { font-size: 13px; }
-.strip small { font-size: 11px; color: #8a86b5; }
+.strip small { font-size: 11px; color: #6f6a9c; }
 .strip i { position: absolute; left: 0; bottom: 0; height: 4px; width: var(--p); background: linear-gradient(90deg, #8f7cf0, #d64da9); }
 
 .head { display: grid; gap: 8px; padding: 14px 16px; background: rgba(255, 255, 255, .85); border: 1px solid #fff; border-radius: 18px; }
@@ -507,7 +503,7 @@ h2 { margin: 0; font-size: 22px; }
 .tl > li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; }
 .time { display: grid; gap: 2px; justify-items: center; align-content: start; padding-top: 12px; }
 .time b { font-size: 15px; }
-.time small { color: #8a86b5; font-size: 11.5px; }
+.time small { color: #6f6a9c; font-size: 11.5px; }
 .chk input { width: 20px; height: 20px; accent-color: #d64da9; }
 .card { display: grid; gap: 8px; padding: 12px 14px; background: #fff; border: 1.5px solid #e8e4f7; border-radius: 16px; }
 .tl > li.now .card { border-color: #d64da9; box-shadow: 0 0 0 3px rgba(214, 77, 169, .14); }
@@ -520,7 +516,7 @@ h2 { margin: 0; font-size: 22px; }
 .ct h4 { margin: 0; font-size: 16px; }
 .b { padding: 1px 9px; font-size: 11px; font-style: normal; color: #fff; border-radius: 99px; }
 .b.now { background: #d64da9; }
-.b.opt { color: #8a86b5; background: #eeeaf9; }
+.b.opt { color: #6f6a9c; background: #eeeaf9; }
 .b.ok { background: #3d8b5f; }
 .fold { margin-left: auto; padding: 4px 12px; border: 1px solid #e8e4f7; border-radius: 10px; background: #fff; font: inherit; font-size: 12px; cursor: pointer; }
 .tx { margin: 0; font-size: 13.5px; font-weight: 500; line-height: 1.5; color: #4a4775; }
@@ -538,10 +534,10 @@ h2 { margin: 0; font-size: 22px; }
 .learning .dot { background: #e0a526; }
 .wl li > .ko { font-size: 16px; font-weight: 700; }
 .m { grid-column: 3; }
-.rd { color: #8a86b5; font-size: 12px; }
+.rd { color: #6f6a9c; font-size: 12px; }
 .tr { font-size: 14px; font-weight: 600; }
 .ex { grid-column: 2 / -1; display: grid; font-size: 13px; color: #5b55a0; }
-.ex small { color: #8a86b5; font-weight: 500; }
+.ex small { color: #6f6a9c; font-weight: 500; }
 .hid { filter: blur(6px); }
 li:hover .hid, li:focus-within .hid, li:active .hid { filter: none; }
 
@@ -549,29 +545,29 @@ li:hover .hid, li:focus-within .hid, li:active .hid { filter: none; }
 .topics article { padding: 10px 12px; background: #fff; border: 1px solid #ece8f8; border-radius: 12px; }
 .topics h5 { margin: 0 0 4px; font-size: 16px; }
 .topics h5 .ko { color: #b0368c; }
-.topics h5 small { margin-left: 6px; color: #8a86b5; font-weight: 500; }
+.topics h5 small { margin-left: 6px; color: #6f6a9c; font-weight: 500; }
 .fm { margin: 4px 0; padding: 6px 10px; background: #f1effa; border-radius: 8px; font-family: 'Noto Sans KR', sans-serif; font-size: 13.5px; }
 .ru { margin: 4px 0; font-size: 13px; font-weight: 500; line-height: 1.5; }
 .topics ul { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 3px; }
 .topics li, .sl li { display: grid; font-size: 14px; }
-.topics li small, .sl li small { color: #8a86b5; font-weight: 500; }
+.topics li small, .sl li small { color: #6f6a9c; font-weight: 500; }
 .sl { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
 .res { display: grid; gap: 8px; margin-top: 10px; padding: 12px 14px; border: 1px solid #e8e4f7; border-radius: 14px; background: #faf8ff; }
 .rh { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .rl { display: grid; gap: 4px; }
 .rl em { font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .04em; }
 .rl p { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: 15px; }
-.rl small { color: #8a86b5; }
+.rl small { color: #6f6a9c; }
 .rl.bad em, .rl.bad .ko { color: #b44634; }
 .rl.ok summary { color: #2f7a52; font-size: 12px; font-weight: 700; letter-spacing: .04em; cursor: pointer; }
 .rl.ok p { margin-top: 4px; }
 .stat p { margin: 4px 0; font-size: 14px; }
 .stat .g { color: #2f7a52; }
 .stat .r { color: #b44634; }
-.stat .mut { color: #8a86b5; }
+.stat .mut { color: #6f6a9c; }
 .stat .wr { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 14px; }
 .stat .wr em { flex-basis: 100%; font-style: normal; font-size: 12px; font-weight: 700; color: #b44634; }
-.stat .wr small { color: #8a86b5; }
+.stat .wr small { color: #6f6a9c; }
 
 .assign .items { margin: 0; padding-left: 22px; columns: 2; column-gap: 40px; font-size: 14px; font-family: 'Noto Sans KR', Archivo, sans-serif; }
 .assign .items li { break-inside: avoid; margin-bottom: 4px; }
@@ -579,7 +575,7 @@ li:hover .hid, li:focus-within .hid, li:active .hid { filter: none; }
 
 .foot { display: grid; gap: 4px; padding: 14px 16px; background: rgba(255, 255, 255, .85); border-radius: 16px; font-size: 14px; font-weight: 500; }
 .foot .ko { font-weight: 700; color: #b0368c; }
-.foot small { color: #8a86b5; }
+.foot small { color: #6f6a9c; }
 
 @media (max-width: 760px) {
   .topics { grid-template-columns: 1fr; }

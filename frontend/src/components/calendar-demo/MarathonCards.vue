@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useModalFocus } from '@/composables/useModalFocus'
 import { NEW_NOTE, pickSession, type SessionCard } from '@/data/review'
 import { TRANSLATIONS } from '@/data/korean/translations'
 import { picUrl } from '@/data/korean/word-pics'
@@ -13,6 +14,8 @@ import { KNOWN_STREAK, newRound, useProgressStore } from '@/stores/progress'
  */
 const props = defineProps<{ words: Word[]; title: string; rev?: boolean }>()
 const emit = defineEmits<{ close: []; result: [word: string, ok: boolean] }>()
+const dlg = ref<HTMLElement>()
+useModalFocus(dlg)
 
 const progress = useProgressStore()
 const queue = ref<SessionCard[]>([])
@@ -75,7 +78,7 @@ function answer(ok: boolean, hard = false) {
 
 function onKey(e: KeyboardEvent) {
   const tag = (e.target as HTMLElement).tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ((e.key === ' ' || e.key === 'Enter') && tag === 'BUTTON') || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.key === 'Escape') return emit('close')
   if (finished.value) return
   if (e.key === ' ' || e.key === 'Enter') {
@@ -96,7 +99,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 <template>
   <Teleport to="body">
     <div class="mc-back" @click.self="emit('close')">
-      <div class="mc" role="dialog" aria-modal="true" :aria-label="title">
+      <div ref="dlg" class="mc" role="dialog" aria-modal="true" :aria-label="title">
         <header>
           <b>{{ title }}</b>
           <label class="rev"><input v-model="reverse" type="checkbox" /> русский → корейский</label>
@@ -153,13 +156,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .mc { display: flex; flex-direction: column; width: min(1000px, calc(100vw - 24px)); height: calc(100dvh - 24px); overflow: auto; background: #fff; border-radius: 22px; box-shadow: 0 24px 60px rgba(80, 70, 150, .3); color: #2f2c52; font-weight: 600; }
 header { display: flex; align-items: center; gap: 10px; padding: 20px 28px 8px; }
 header b { font-size: 20px; }
-.rev { margin-left: auto; display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: #8a86b5; }
+.rev { margin-left: auto; display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: #6f6a9c; }
 .x { width: 34px; height: 34px; border: 0; border-radius: 99px; background: #f1effa; font-size: 22px; line-height: 1; cursor: pointer; }
 .body { flex: 1; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 14px; padding: 10px 28px 26px; }
-.empty { padding: 30px 18px; color: #8a86b5; }
+.empty { padding: 30px 18px; color: #6f6a9c; }
 .bar { height: 6px; background: #eeeaf9; border-radius: 99px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: linear-gradient(90deg, #8f7cf0, #d64da9); transition: width .25s; }
-.cnt { margin: 0; color: #8a86b5; font-size: 15px; }
+.cnt { margin: 0; color: #6f6a9c; font-size: 15px; }
 .cnt em { font-style: normal; color: #d64da9; }
 .cnt em.new { color: #3d8b5f; }
 .face { display: grid; gap: 12px; place-items: center; align-content: center; min-height: 300px; padding: 28px; border: 1.5px solid #e6e2f7; border-radius: 22px; background: #fbfaff; font: inherit; cursor: pointer; text-align: center; }
@@ -168,20 +171,20 @@ header b { font-size: 20px; }
 .front { font-size: clamp(40px, 7vw, 68px); font-weight: 700; }
 .front.ko, .ko { font-family: 'Noto Sans KR', sans-serif; }
 .front.small { font-size: 30px; color: #5b55a0; }
-.r { color: #8a86b5; font-size: 20px; }
+.r { color: #6f6a9c; font-size: 20px; }
 .t { font-size: clamp(26px, 4vw, 38px); font-weight: 700; }
 .s { font-family: 'Noto Sans KR', sans-serif; color: #5b55a0; font-size: 22px; }
-.sr { color: #8a86b5; font-size: 17px; font-weight: 500; }
-.face small { color: #8a86b5; }
+.sr { color: #6f6a9c; font-size: 17px; font-weight: 500; }
+.face small { color: #6f6a9c; }
 .three { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .three button { padding: 18px 10px; font-size: 17px; border: 0; border-radius: 14px; font: inherit; font-weight: 700; cursor: pointer; }
 .three kbd { margin-left: 4px; padding: 0 5px; font-size: 11px; background: rgba(255, 255, 255, .6); border-radius: 5px; }
 .yes { color: #fff; background: linear-gradient(135deg, #8f7cf0, #d64da9); }
 .hard { color: #7a5200; background: #fbeccb; }
 .no { color: #a32a46; background: #fde6ea; }
-.hint { margin: 0; color: #8a86b5; font-size: 13px; font-weight: 500; line-height: 1.45; }
+.hint { margin: 0; color: #6f6a9c; font-size: 13px; font-weight: 500; line-height: 1.45; }
 .big { margin: 0; text-align: center; font-size: 34px; font-weight: 800; }
-.big small { font-size: 15px; color: #8a86b5; font-weight: 600; }
+.big small { font-size: 15px; color: #6f6a9c; font-weight: 600; }
 .miss { display: grid; gap: 4px; max-height: 220px; overflow: auto; font-size: 14px; }
 .miss span { color: #5b55a0; }
 </style>

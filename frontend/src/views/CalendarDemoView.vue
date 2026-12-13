@@ -103,8 +103,8 @@ const nextLesson = () => {
   }
 }
 
-/** Что показать в клетке дня. */
-function info(k: string) {
+/** Что показать в клетке дня. Считается один раз на день и пересчитывается только при изменении данных, а не при каждой отрисовке. */
+function buildInfo(k: string) {
   const notes = (cal.notesByDay.value.get(k) ?? []).filter(n => !tagFilter.value || n.tag === tagFilter.value)
   const marks = state.value.marks[k] ?? []
   const words = cal.countOf(k)
@@ -119,6 +119,14 @@ function info(k: string) {
     done: notes.length > 0 && notes.every(n => n.done),
   }
 }
+
+const infoMap = computed(() => {
+  const m = new Map<string, ReturnType<typeof buildInfo>>()
+  for (const c of monthCells.value) m.set(c.key, buildInfo(c.key))
+  for (const k of weekCells.value) m.set(k, buildInfo(k))
+  return m
+})
+const info = (k: string) => infoMap.value.get(k) ?? buildInfo(k)
 
 /* ---------- записи дня ---------- */
 const dayNotes = computed(() => (cal.notesByDay.value.get(selected.value) ?? []).filter(n => !tagFilter.value || n.tag === tagFilter.value))
@@ -274,6 +282,7 @@ function download() {
   a.click()
   URL.revokeObjectURL(url)
 }
+const fileInput = ref<HTMLInputElement>()
 async function upload(e: Event) {
   const input = e.target as HTMLInputElement
   const f = input.files?.[0]
@@ -323,7 +332,8 @@ watch(selected, () => (wordQuery.value = ''))
       <div class="tools">
         <button type="button" class="help-b" @click="help = true">Как пользоваться</button>
         <button type="button" @click="download">Выгрузить</button>
-        <label class="btn">Загрузить<input type="file" accept="application/json" hidden @change="upload" /></label>
+        <button type="button" @click="fileInput?.click()">Загрузить</button>
+        <input ref="fileInput" type="file" accept="application/json" hidden @change="upload" />
         <button type="button" @click="reset">Тестовые данные</button>
       </div>
     </header>
@@ -422,7 +432,7 @@ watch(selected, () => (wordQuery.value = ''))
 
         <div v-else class="agenda">
           <template v-for="d in agendaDays" :key="d">
-            <h3 :class="{ sel: d === selected }" @click="pick(d)">{{ cap(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })) }} <small>{{ rel(d) }}</small></h3>
+            <h3 :class="{ sel: d === selected }" role="button" tabindex="0" @click="pick(d)" @keydown.enter="pick(d)">{{ cap(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })) }} <small>{{ rel(d) }}</small></h3>
             <button v-for="(a, i) in agenda.filter(x => x.day === d)" :key="d + i" type="button" class="ag" :class="[a.kind, { done: a.done }]" @click="pick(d)">
               <span class="t">{{ a.time || (a.kind === 'lesson' ? 'урок' : a.kind === 'mar' ? 'марафон' : '') }}</span>
               <b>{{ a.title }}</b>
@@ -456,11 +466,11 @@ watch(selected, () => (wordQuery.value = ''))
         </div>
 
         <div class="marks">
-          <button v-for="m in MARKS" :key="m.id" type="button" :class="{ on: (state.marks[selected] ?? []).includes(m.id) }" :style="{ '--c': m.color }" @click="cal.toggleMark(selected, m.id)">{{ m.label }}</button>
+          <button v-for="m in MARKS" :key="m.id" type="button" :aria-pressed="(state.marks[selected] ?? []).includes(m.id)" :class="{ on: (state.marks[selected] ?? []).includes(m.id) }" :style="{ '--c': m.color }" @click="cal.toggleMark(selected, m.id)">{{ m.label }}</button>
         </div>
         <div class="mood">
           <span>Как прошёл день:</span>
-          <button v-for="n in 5" :key="n" type="button" :class="{ on: (state.mood[selected] ?? 0) >= n }" :title="MOODS[n - 1]" @click="cal.setMood(selected, n)">✳︎</button>
+          <button v-for="n in 5" :key="n" type="button" :aria-label="`Оценка дня ${n}: ${MOODS[n - 1]}`" :aria-pressed="(state.mood[selected] ?? 0) >= n" :class="{ on: (state.mood[selected] ?? 0) >= n }" :title="MOODS[n - 1]" @click="cal.setMood(selected, n)">✳︎</button>
           <small>{{ MOODS[(state.mood[selected] ?? 0) - 1] ?? 'не отмечено' }}</small>
         </div>
 
@@ -485,7 +495,7 @@ watch(selected, () => (wordQuery.value = ''))
         <div v-else-if="curTab === 'notes'" class="pane">
           <ul class="notes">
             <li v-for="n in dayNotes" :key="n.id" :class="{ done: n.done }">
-              <label class="chk"><input type="checkbox" :checked="n.done" @change="cal.updateNote(n.id, { done: !n.done })" /></label>
+              <label class="chk"><input type="checkbox" :checked="n.done" :aria-label="`Сделано: ${n.title}`" @change="cal.updateNote(n.id, { done: !n.done })" /></label>
               <div class="nb">
                 <b>{{ n.time }} {{ n.title }}</b>
                 <p v-if="n.text">{{ n.text }}</p>
@@ -522,7 +532,7 @@ watch(selected, () => (wordQuery.value = ''))
             <label class="inl"><input v-model="hideT" type="checkbox" /> скрыть перевод</label>
           </div>
           <ul class="words">
-            <li v-for="w in shownWords" :key="w.n" :class="{ known: state.known[w.n] }" @click="cal.toggleKnown(w.n)">
+            <li v-for="w in shownWords" :key="w.n" :class="{ known: state.known[w.n] }" role="button" tabindex="0" :aria-pressed="!!state.known[w.n]" @click="cal.toggleKnown(w.n)" @keydown.enter.prevent="cal.toggleKnown(w.n)" @keydown.space.prevent="cal.toggleKnown(w.n)">
               <span class="wk">{{ w.k }}</span>
               <span class="wr">{{ w.r }}</span>
               <span class="wt" :class="{ hid: hideT }">{{ w.t }}</span>
@@ -569,7 +579,7 @@ watch(selected, () => (wordQuery.value = ''))
 </template>
 
 <style scoped>
-.cd { --ink: #2f2c52; --muted: #8a86b5; --line: #e8e4f7; --acc: #8f7cf0; --pink: #d64da9; min-height: 100dvh; padding: 22px clamp(12px, 3vw, 36px) 60px; color: var(--ink); background: linear-gradient(160deg, #fbeaf5 0%, #f1effc 45%, #e6f1fc 100%); font-family: Archivo, 'Noto Sans KR', sans-serif; font-weight: 600; }
+.cd { --ink: #2f2c52; --muted: #6f6a9c; --line: #e8e4f7; --acc: #8f7cf0; --pink: #d64da9; min-height: 100dvh; padding: 22px clamp(12px, 3vw, 36px) 60px; color: var(--ink); background: linear-gradient(160deg, #fbeaf5 0%, #f1effc 45%, #e6f1fc 100%); font-family: Archivo, 'Noto Sans KR', sans-serif; font-weight: 600; }
 .cd button, .cd select, .cd input, .cd textarea { font: inherit; color: inherit; }
 .top { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; align-items: end; max-width: 1400px; margin: 0 auto 16px; }
 h1 { margin: 0; font-size: 30px; font-weight: 700; }

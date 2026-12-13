@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useModalFocus } from '@/composables/useModalFocus'
 import { STUDY } from '@/data/korean/study'
 import type { Word } from '@/data/korean/words'
 
 /** Тренировка слов дня в окне: карточки, «корейский → перевод», «перевод → корейский». Результат отдаёт наружу, сама ничего не хранит. */
 const props = defineProps<{ words: Word[]; known: Record<number, true>; day: string }>()
 const emit = defineEmits<{ close: []; done: [r: { total: number; ok: number; right: number[]; wrong: number[] }] }>()
+const dlg = ref<HTMLElement>()
+useModalFocus(dlg)
 
 type Mode = 'cards' | 'ko' | 'ru'
 const MODES: { id: Mode; title: string; hint: string }[] = [
@@ -108,7 +111,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 <template>
   <Teleport to="body">
     <div class="tr-back" @click.self="emit('close')">
-      <div class="tr" role="dialog" aria-modal="true" aria-label="Тренировка слов">
+      <div ref="dlg" class="tr" role="dialog" aria-modal="true" aria-label="Тренировка слов">
         <header>
           <b>Тренировка слов</b>
           <span>{{ day }}</span>
@@ -193,14 +196,15 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .tr { width: min(520px, 100%); max-height: calc(100dvh - 32px); overflow: auto; background: #fff; border-radius: 22px; box-shadow: 0 24px 60px rgba(80, 70, 150, .3); }
 header { display: flex; align-items: center; gap: 10px; padding: 16px 18px 6px; }
 header b { font-size: 17px; }
-header span { color: #8a86b5; font-size: 13px; }
+header span { color: #6f6a9c; font-size: 13px; }
 .x { margin-left: auto; width: 34px; height: 34px; border: 0; border-radius: 99px; background: #f1effa; font-size: 22px; line-height: 1; cursor: pointer; }
 .body { display: grid; gap: 14px; padding: 12px 18px 20px; }
 .modes { display: grid; gap: 8px; }
 .modes label { display: grid; gap: 2px; padding: 10px 14px; border: 1.5px solid #e6e2f7; border-radius: 14px; cursor: pointer; }
 .modes label.on { border-color: #d64da9; background: #fff4fa; }
 .modes input { position: absolute; opacity: 0; pointer-events: none; }
-.modes small { color: #8a86b5; }
+.modes label:focus-within { outline: 2px solid #8f7cf0; outline-offset: 2px; }
+.modes small { color: #6f6a9c; }
 .row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .row.col { flex-direction: column; align-items: stretch; }
 .go, .yes, .no { padding: 12px 18px; border: 0; border-radius: 14px; font: inherit; font-weight: 700; cursor: pointer; }
@@ -209,10 +213,10 @@ header span { color: #8a86b5; font-size: 13px; }
 .go:disabled { opacity: .5; cursor: default; }
 .bar { height: 6px; background: #eeeaf9; border-radius: 99px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: linear-gradient(90deg, #8f7cf0, #d64da9); transition: width .25s; }
-.cnt { margin: 0; color: #8a86b5; font-size: 13px; }
+.cnt { margin: 0; color: #6f6a9c; font-size: 13px; }
 .card { display: grid; gap: 8px; place-items: center; min-height: 190px; padding: 22px; border: 1.5px solid #e6e2f7; border-radius: 20px; background: #fbfaff; font: inherit; cursor: pointer; text-align: center; }
 .card .ko { font-family: 'Noto Sans KR', sans-serif; font-size: 40px; font-weight: 700; }
-.card .r { color: #8a86b5; }
+.card .r { color: #6f6a9c; }
 .card .t { font-size: 20px; font-weight: 700; }
 .card .s { font-family: 'Noto Sans KR', sans-serif; color: #5b55a0; font-size: 14px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -225,7 +229,7 @@ header span { color: #8a86b5; font-size: 13px; }
 .after { display: grid; gap: 10px; }
 .after span { color: #5b55a0; font-size: 14px; }
 .big { margin: 0; font-size: 34px; font-weight: 800; text-align: center; }
-.big small { font-size: 16px; color: #8a86b5; font-weight: 600; }
+.big small { font-size: 16px; color: #6f6a9c; font-weight: 600; }
 .miss { display: grid; gap: 4px; max-height: 200px; overflow: auto; font-size: 14px; }
 .miss span { color: #5b55a0; }
 </style>

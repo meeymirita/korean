@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useModalFocus } from '@/composables/useModalFocus'
 import MatchGame from '@/components/korean/MatchGame.vue'
-import TypingQuiz from '@/components/korean/TypingQuiz.vue'
 import { shuffle } from '@/data/korean/tasks'
 import type { TWord } from '@/data/korean/trainer'
 import { splitEven } from '@/data/calendarMarathon'
 
 /**
- * Окно с готовыми тренажёрами платформы на словах и предложениях марафона: «Найди пару» (`MatchGame`, по 8 слов за раз)
- * и «Напиши перевод» (`TypingQuiz`). Оба сами пишут ответы в прогресс; предложения идут без ключа слова (`n` от 13000).
+ * Окно с готовым тренажёром платформы на словах марафона: «Найди пару» (`MatchGame`, по 8 слов за раз). Ответы сам пишет в прогресс,
+ * итог каждой части уходит наружу (`result`) и сохраняется в деле. Ввода с клавиатуры нет (решение владельца 2026-12-13).
  */
-const props = defineProps<{ kind: 'match' | 'type'; title: string; words: TWord[]; dir?: 'ko-ru' | 'ru-ko' }>()
+const props = defineProps<{ title: string; words: TWord[] }>()
 const emit = defineEmits<{ close: []; result: [list: [word: string, ok: boolean][]] }>()
+const dlg = ref<HTMLElement>()
+useModalFocus(dlg)
 
 const ROUND = 8
 const round = ref(0)
@@ -50,13 +52,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 <template>
   <Teleport to="body">
     <div class="mt-back study sky study-modal" @click.self="emit('close')">
-      <div class="mt" role="dialog" aria-modal="true" :aria-label="title">
+      <div ref="dlg" class="mt" role="dialog" aria-modal="true" :aria-label="title">
         <header>
           <b>{{ title }}</b>
           <button class="x" type="button" aria-label="Закрыть" @click="emit('close')">×</button>
         </header>
         <div class="body">
-          <template v-if="kind === 'match'">
             <div v-if="!finished && parts[idx]">
               <p class="step">Часть {{ idx + 1 }} из {{ parts.length }}</p>
               <MatchGame :key="`${round}-${idx}`" :words="parts[idx]!" :show-reading="true" skippable :step-label="last ? 'Показать итог' : 'Дальше →'" @next="onNext" />
@@ -77,8 +78,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
                 <button type="button" class="go" @click="emit('close')">Готово</button>
               </div>
             </div>
-          </template>
-          <TypingQuiz v-else :key="round" :words="words" :dir="dir ?? 'ru-ko'" @again="restart(props.words)" @retry="restart($event)" />
         </div>
       </div>
     </div>
@@ -92,10 +91,10 @@ header { display: flex; align-items: center; padding: 20px 28px 8px; }
 header b { font-size: 20px; }
 .x { margin-left: auto; width: 34px; height: 34px; border: 0; border-radius: 99px; background: #f1effa; font-size: 22px; line-height: 1; cursor: pointer; }
 .body { padding: 6px 24px 26px; font-size: 18px; }
-.step { margin: 0 0 6px 4px; color: #8a86b5; font-size: 13px; }
+.step { margin: 0 0 6px 4px; color: #6f6a9c; font-size: 13px; }
 .end { display: grid; gap: 12px; padding: 8px 6px; }
 .big { margin: 0; font-size: 34px; font-weight: 800; text-align: center; }
-.hint { margin: 0; text-align: center; color: #8a86b5; font-size: 13px; }
+.hint { margin: 0; text-align: center; color: #6f6a9c; font-size: 13px; }
 .miss { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 14px; font-size: 14px; }
 .miss b { grid-column: 1 / -1; }
 .miss.ok { color: #2f7d5b; }

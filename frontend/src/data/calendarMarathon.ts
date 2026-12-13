@@ -22,13 +22,12 @@ export const MARATHON_END = '2027-01-09'
 export const MARATHON_DAYS = daysBetween(MARATHON_START, MARATHON_END) + 1
 
 export type TaskKind = 'review' | 'words' | 'grammar' | 'practice' | 'write' | 'rest' | 'exam'
-/** Какие слова брать в карточки, пару и ввод: блок дня, весь день, вчера, 3 и 7 дней назад, слабые слова. */
+/** Какие слова брать в карточки и пару: блок дня, весь день, вчера, 3 и 7 дней назад, слабые слова. */
 export type SetId = 'A' | 'B' | 'C' | 'day' | 'yesterday' | 'd3' | 'd7' | 'weak'
 export type Tool =
   | { t: 'cards'; set: SetId; label: string; rev?: boolean }
   | { t: 'match'; set: SetId; label: string }
-  | { t: 'type'; set: SetId; dir: 'ko-ru' | 'ru-ko'; label: string }
-  | { t: 'sentences'; mode: 'build' | 'type'; label: string }
+  | { t: 'sentences'; mode: 'build'; label: string }
   | { t: 'tset'; label: string }
   | { t: 'link'; href: string; label: string }
 /** Что показать прямо в деле: слова блока, темы грамматики, предложения. */
@@ -392,7 +391,7 @@ function draftTasks(no: number, day: string, type: MarathonDay['type'], words: W
     const big: Draft = { key: 'big', min: 90, kind: 'exam', core: true, title: 'Большой экзамен на платформе', text: 'Вкладка «Большой»: всё пройденное частями.', tools: [{ t: 'link', href: '/korean/exam?tab=big', label: 'Экзамены' }] }
     const topik: Draft = { key: 'topik', min: 60, kind: 'exam', core: false, title: 'Пробник TOPIK I', text: 'Пробный вариант на время.', tools: [{ t: 'link', href: '/korean/exam?tab=topik', label: 'TOPIK' }] }
     const mistakes: Draft = { key: 'mistakes', min: 45, kind: 'review', core: false, title: 'Разбор ошибок марафона', text: 'Всё, что накопилось за 11 дней.', tools: [{ t: 'link', href: '/korean/mistakes', label: 'Мои ошибки' }] }
-    return [...warm, wordTask(0, ''), grammar('g1', 0, half, 30), wordTask(1, ''), walk, wordTask(2, ''), grammar('g2', half, topics.length, 30), sentencesTask, big, upTo('Итоговый экзамен', 30), mistakes, topik, evening]
+    return [...warm, wordTask(0, ''), grammar('g1', 0, half, 30), wordTask(1, ''), walk, wordTask(2, ''), grammar('g2', half, topics.length, 30), sentencesTask, big, { ...upTo('Итоговый экзамен', 30), core: false }, mistakes, topik, evening]
   }
   if (light) {
     return [...warm, wordTask(0, ''), wordTask(1, ''), wordTask(2, ''), grammar('g1', 0, topics.length, 40), sentencesTask, evening]
@@ -408,7 +407,7 @@ function draftTasks(no: number, day: string, type: MarathonDay['type'], words: W
   }
   const alt = no % 2 ? story : dialog
   if (type === 'check') {
-    return [...warm, wordTask(0, ''), grammar('g1', 0, half, 30), wordTask(1, ''), walk, wordTask(2, ''), grammar('g2', half, topics.length, 30), sentencesTask, { ...tset, core: false }, checkpoint, upTo('Контрольная', 20), evening]
+    return [...warm, wordTask(0, ''), grammar('g1', 0, half, 30), wordTask(1, ''), walk, wordTask(2, ''), grammar('g2', half, topics.length, 30), sentencesTask, { ...tset, core: false }, checkpoint, { ...upTo('Контрольная', 20), core: false }, evening]
   }
   return [...warm, wordTask(0, ''), grammar('g1', 0, half, 30), wordTask(1, ''), walk, wordTask(2, ''), grammar('g2', half, topics.length, 30), sentencesTask, tset, match, reverse, alt, evening]
 }
