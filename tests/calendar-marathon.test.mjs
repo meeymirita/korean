@@ -30,10 +30,10 @@ describe('праздничный марафон: план на 11 дней (docs
     for (const d of plan) assert.ok(d.words.length >= lo && d.words.length <= lo + 1, `день ${d.no}: ${d.words.length}`)
   })
 
-  test('грамматика только из вкладки «1A + Мои карточки»: 42 темы, каждая в одном дне, без книг 1B и 2A', () => {
+  test('грамматика только из вкладки «1A + Мои карточки»: 44 темы, каждая в одном дне, без книг 1B и 2A', () => {
     const ids = plan.flatMap(d => d.topics.map(t => t.id))
-    assert.equal(ids.length, 42)
-    assert.equal(new Set(ids).size, 42)
+    assert.equal(ids.length, 44)
+    assert.equal(new Set(ids).size, 44)
     for (const id of ids) {
       const g = G.find(x => x.id === id)
       assert.equal(g.st, 'ok', id)
