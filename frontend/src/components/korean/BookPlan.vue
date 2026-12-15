@@ -3,6 +3,7 @@
 import { computed } from 'vue'
 import BookNotes from '@/components/korean/BookNotes.vue'
 import Icon from '@/components/Icon.vue'
+import { usePersisted } from '@/composables/usePersisted'
 import { useQueryParam } from '@/composables/useQueryParam'
 import { G } from '@/data/korean/grammar'
 import { BOOKS, buildPlan, fmtShort, PLAN_START, type BookId } from '@/data/korean/lessonPlan'
@@ -10,6 +11,9 @@ import { BOOKS, buildPlan, fmtShort, PLAN_START, type BookId } from '@/data/kore
 const plan = computed(() => buildPlan(G))
 /** книга в адресе (`?book=2A`); по умолчанию 1B, ближайшая после пройденной 1A */
 const book = useQueryParam<BookId>('book', '1B', BOOKS.map(b => b.id))
+/** книги, которые по умолчанию скрыты (данных по ним пока мало, «по аналогии»); кнопка в ряду вкладок показывает их */
+const LATER: BookId[] = ['2B', '3A', '3B', '4A', '4B']
+const showLater = usePersisted('book-plan-later', false, v => typeof v === 'boolean')
 const year = (d: string) => d.slice(0, 4)
 const fmtFull = (d: string) => (d ? `${fmtShort(d)}.${year(d)}` : '')
 const fmtMonth = (d: string) => (d ? `${d.slice(5, 7)}.${year(d)}` : '')
@@ -28,6 +32,9 @@ const books = computed(() =>
     ].sort((x, y) => x.date.localeCompare(y.date)),
   })),
 )
+/** открытая по адресу скрытая книга сама раскрывает ряд, чтобы вкладка была видна */
+const laterOpen = computed(() => showLater.value || LATER.includes(book.value))
+const shown = computed(() => books.value.filter(b => laterOpen.value || !LATER.includes(b.book)))
 const cur = computed(() => books.value.find(b => b.book === book.value) ?? books.value[0]!)
 const total = computed(() => books.value.reduce((n, b) => n + b.lessons.length, 0))
 const end = computed(() => books.value.at(-1)?.last ?? '')
@@ -87,9 +94,9 @@ const nextKey = computed(() => {
       </span>
     </div>
 
-    <div class="bp-road" role="tablist" aria-label="Книги">
+    <div class="bp-road" role="tablist" aria-label="Книги" :style="{ '--cols': shown.length + 1 }">
       <button
-        v-for="b in books"
+        v-for="b in shown"
         :key="b.book"
         type="button"
         role="tab"
@@ -102,6 +109,9 @@ const nextKey = computed(() => {
         <small>{{ fmtMonth(b.first) }} — {{ fmtMonth(b.last) }}</small>
         <span class="bp-bar" aria-hidden="true"><i :style="{ width: (b.done / b.lessons.length) * 100 + '%' }"></i></span>
         <small>{{ b.done }} из {{ b.lessons.length }}{{ b.est ? ' · по аналогии' : '' }}</small>
+      </button>
+      <button type="button" class="bp-more" :aria-expanded="laterOpen" @click="laterOpen ? (showLater = false, LATER.includes(book) && (book = '1B')) : (showLater = true)">
+        {{ laterOpen ? 'Скрыть 2B–4B' : 'Показать 2B–4B' }}
       </button>
     </div>
 
@@ -168,7 +178,7 @@ const nextKey = computed(() => {
       </div>
       <div class="bp-card">
         <b>Путь по книгам</b>
-        <button v-for="b in books" :key="b.book" type="button" class="bp-route" :class="{ on: b.book === cur.book, est: b.est }" @click="book = b.book">
+        <button v-for="b in shown" :key="b.book" type="button" class="bp-route" :class="{ on: b.book === cur.book, est: b.est }" @click="book = b.book">
           <span class="bp-route-id">{{ b.book }}</span>
           <span class="bp-route-bar"><span :style="{ width: Math.round((b.done / (b.lessons.length || 1)) * 100) + '%' }"></span></span>
           <small>{{ b.done }}/{{ b.lessons.length }}</small>
@@ -210,7 +220,7 @@ const nextKey = computed(() => {
 .bp-pill.skip, .bp-pill.est { background: rgba(255, 255, 255, .75); border-style: dashed; }
 .bp-pill.warn { background: rgba(255, 233, 226, .9); border-color: rgba(180, 69, 47, .35); }
 .bp-pill.warn b { color: #b4452f; font-size: 13px; }
-.bp-road { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.bp-road { display: grid; grid-template-columns: repeat(var(--cols, 8), minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
 @media (max-width: 900px) { .bp-road { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .bp-book { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .bp-book b { font-size: 16px; }
@@ -240,6 +250,8 @@ const nextKey = computed(() => {
 .bp-ring { flex: none; display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; background: conic-gradient(var(--pink, #d64da9) var(--p), rgba(143, 180, 255, .35) 0); position: relative; }
 .bp-ring::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: rgba(255, 255, 255, .92); }
 .bp-ring b { position: relative; font-size: 16px; font-variant-numeric: tabular-nums; }
+.bp-more { flex: none; align-self: stretch; padding: 0 14px; border: 1px dashed rgba(91, 127, 224, .5); border-radius: 14px; background: rgba(255, 255, 255, .5); color: #3d5bb8; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.bp-more:hover { background: rgba(226, 238, 255, .9); }
 .bp-big { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .bp-big i { font-style: normal; font-size: 14px; font-weight: 600; color: var(--muted); }
 .bp-next-card { gap: 8px; }
