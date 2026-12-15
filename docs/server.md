@@ -31,6 +31,7 @@
 | `manhwa/` | манхва: список, главы, картинки с Диска и файловый кэш, состояние читалки (`/api/manhwa/_state`, `_prefs`), `docs/manhwa.md` |
 | `kgu/` | страницы купленного учебника Korean Grammar in Use (`/api/kgu/pages`, `PUT/GET /api/kgu/pages/<номер страницы книги>`, только владелец; файлы `DATA_DIR/kgu/<номер>.webp`, в git их нет) и отметки «пройдено» с историей закрепления тем (`GET/PUT /api/kgu/state`, `meta.kgu_v1`; `docs/data.md`) |
 | `topik/` | результаты теста слов и пробников TOPIK I (`/api/topik`, только владелец) |
+| `booknotes/` | заметки под графиком уроков (`/api/book-notes`, по одной на книгу 1A–4B, только владелец; `docs/data.md`) |
 | `keyboard/` | статистика тренажёра «Печать на корейском» (`/api/keyboard-stats`, только владелец; `docs/trainers/keyboard.md`) |
 | `translation-sets/` | «Перевод по грамматикам»: пул предложений (`pool.data.ts` создаёт `scripts/build-translation-pool.mjs`), наборы, проверка Claude, случайный набор (`/api/translation-sets`, `docs/translate-sets.md`) |
 | `jobs/`, `search/` | фоновые задачи (BullMQ или таймер: письма, копия, `trash.purge` раз в сутки в 03:40, `notes.remind` раз в минуту), поиск Meilisearch (корзина в индекс не попадает) |

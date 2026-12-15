@@ -21,6 +21,7 @@ import { PublicModule } from './public/public.module.js'
 import { DigestModule } from './digest/digest.module.js'
 import { RuleModule } from './rule/rule.module.js'
 import { TopikModule } from './topik/topik.module.js'
+import { BookNotesModule } from './booknotes/booknotes.module.js'
 import { KeyboardModule } from './keyboard/keyboard.module.js'
 import { CacheModule } from './cache/cache.module.js'
 import { VlogModule } from './vlog/vlog.module.js'
@@ -49,7 +50,7 @@ import { KoreaPlanModule } from './koreaplan/koreaplan.module.js'
 import { WordsExportModule } from './wordsexport/wordsexport.module.js'
 
 @Module({
-  imports: [CacheModule, KguModule, VideoModule, ManhwaModule, MusicModule, VoiceModule, TalksModule, YaDiskModule, NotifyModule, JobsModule, DbModule, EventsModule, AuthModule, GuestsModule, NotesModule, TrashModule, NewWordsModule, MaterialsModule, LearningModule, ProgressModule, ImagesModule, FilesModule, PlansModule, ChatModule, SetsModule, TranslationSetsModule, ExamsModule, PublicModule, SiteImgModule, ReminderModule, LessonModule, DigestModule, RuleModule, TopikModule, KeyboardModule, KoreaPlanModule, VlogModule, WordsExportModule, AdminModule, SearchModule, DictModule],
+  imports: [CacheModule, KguModule, VideoModule, ManhwaModule, MusicModule, VoiceModule, TalksModule, YaDiskModule, NotifyModule, JobsModule, DbModule, EventsModule, AuthModule, GuestsModule, NotesModule, TrashModule, NewWordsModule, MaterialsModule, LearningModule, ProgressModule, ImagesModule, FilesModule, PlansModule, ChatModule, SetsModule, TranslationSetsModule, ExamsModule, PublicModule, SiteImgModule, ReminderModule, LessonModule, DigestModule, RuleModule, TopikModule, BookNotesModule, KeyboardModule, KoreaPlanModule, VlogModule, WordsExportModule, AdminModule, SearchModule, DictModule],
   controllers: [HealthController, MetricsController, CspReportController],
   providers: [{ provide: APP_FILTER, useClass: ErrorFilter }, MetricsService, ContainerMetrics],
 })

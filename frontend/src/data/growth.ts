@@ -5,12 +5,12 @@ export interface Growth { generated: string; commits: number; first: { d: string
 
 export const GROWTH: Growth = {
  "generated": "2026-12-15",
- "commits": 1491,
+ "commits": 1492,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 148360,
+ "lines": 148483,
  "days": [
   {
    "d": "2026-10-21",
@@ -322,10 +322,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-15",
-   "n": 11,
-   "cum": 1491,
-   "add": 3388,
-   "del": 371
+   "n": 12,
+   "cum": 1492,
+   "add": 3528,
+   "del": 434
   }
  ],
  "marks": [
@@ -814,10 +814,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-15",
-   "title": "Урок 8-2: 6 новых слов, ㅂ 불규칙 и 못",
-   "summary": "Слова урока 8-2 из «Входящих» внесены в словарь, а две заглушки «впереди» стали полными карточками.",
+   "title": "График уроков с Лерой",
+   "summary": "Новая закрытая страница «График уроков»: все уроки по книгам 1A и 1B лесенкой по субботам, снизу старт, вверх идут уроки.",
    "items": 5,
-   "cum": 1491
+   "cum": 1492
   }
  ]
 }

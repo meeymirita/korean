@@ -1,3 +1,5 @@
+booknotes
+BookNotes
 Kyobo
 accessibilitybot
 ADJS
