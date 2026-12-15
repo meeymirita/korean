@@ -3,43 +3,111 @@
  * Порядок, который назвал владелец (2026-12-15): на уроке две грамматики (x-1 ①②, потом x-2 ③④), после двух уроков единицы идёт ещё один, «закрепление»
  * всего раздела. Уроки по субботам. Даты считаются от конца: закрепление 8-й единицы 1A выпало на 2026-12-26, до него по одной субботе на урок;
  * следующие книги идут дальше по плану (по субботе на урок, без пропусков и каникул). Темы 1A и 1B берутся из карточек (`bk` у `grammar.ts`), сам график ничего не хранит.
- * 2A: названия уроков с сайта издательства (`TITLES_2A`), числа единиц взяты из оглавления; 2B, 3A, 3B, 4A, 4B: оглавлений не нашли, число единиц и порядок
- * уроков взяты по аналогии с 1A, 1B и 2A (поле `est`), когда будут оглавления, поправь `BOOKS`.
+ * 2A–4B: единицы и названия уроков из оглавлений издательства (`TOC`); грамматику по урокам издательство не пишет, поэтому «две грамматики на урок» принято
+ * по аналогии с 1A и 1B (поле `est`). Лера оглавления пока не даёт (слова владельца 2026-12-15): когда даст темы, заменяй названия уроков на грамматики.
  */
 export type BookId = '1A' | '1B' | '2A' | '2B' | '3A' | '3B' | '4A' | '4B'
 
+/** Единица книги из оглавления: название единицы и названия её уроков (как на сайте издательства) */
+export interface TocUnit {
+  unit: number
+  title: string
+  lessons: string[]
+}
+
 export interface BookInfo {
   id: BookId
-  /** единицы по порядку: у 1A и 1B берутся из карточек, у остальных заданы здесь */
-  units?: number[]
-  /** есть ли оглавление: нет, значит расчёт по аналогии */
+  /** оглавление (у 1A и 1B его нет: единицы и темы берутся из карточек) */
+  toc?: TocUnit[]
+  /** число грамматик на урок в книге неизвестно (издательство его не пишет), принято по аналогии с 1A и 1B: две на урок */
   est: boolean
 }
 
-/** Книги по порядку занятий. Нумерация единиц у 2B, 3B и 4B продолжает А-часть (10–18) по аналогии с 1A и 1B (9–16). */
+/**
+ * Оглавления 2A–4B: названия единиц и уроков с сайтов SNU Press и Kyobo (проверено 2026-12-15). Грамматику по урокам издательство не публикует:
+ * она в книжке «문법 설명» внутри учебника. Поэтому в графике названия уроков настоящие, а «две грамматики на урок» (`est`) принято по аналогии с 1A и 1B.
+ */
+const TOC: Record<'2A' | '2B' | '3A' | '3B' | '4A' | '4B', TocUnit[]> = {
+  '2A': [
+    { unit: 1, title: '소개', lessons: ['한국어를 배우려고 한국에 왔어요', '제 고향은 춘천인데 닭갈비가 유명합니다'] },
+    { unit: 2, title: '취미', lessons: ['저는 요리하는 걸 좋아해요', '매주 금요일이나 토요일에 모입니다'] },
+    { unit: 3, title: '여행 경험', lessons: ['부산에 가 봤어요?', '1박 2일 동안 전주에 갔다 왔어요'] },
+    { unit: 4, title: '쇼핑', lessons: ['이거보다 더 긴 거 있어요?', '지난주에 산 운동화를 교환하고 싶습니다'] },
+    { unit: 5, title: '우체국과 은행', lessons: ['소포를 보내려고 왔는데요', '비밀번호를 눌러 주세요'] },
+    { unit: 6, title: '하루 일과', lessons: ['토요일마다 청소를 해요', '수업이 끝난 후에 인사동에 갔어요'] },
+    { unit: 7, title: '길 찾기', lessons: ['서울대학교까지 얼마나 걸릴까요?', '영화관이 어디에 있는지 아세요?'] },
+    { unit: 8, title: '모임', lessons: ['축하 파티를 하기로 했어요', '제가 먹을 것을 준비할게요'] },
+    { unit: 9, title: '건강한 생활', lessons: ['약을 먹는 게 어때요?', '목이 부은 것 같아요'] },
+  ],
+  '2B': [
+    { unit: 10, title: '학교생활', lessons: ['우리 같이 시험공부를 하자', '기숙사를 신청하려면 어떻게 해야 하나요?'] },
+    { unit: 11, title: '음식', lessons: ['난 순두부찌개 먹을래', '제가 먹어 본 냉면 중에서 제일 맛있었어요'] },
+    { unit: 12, title: '외모와 성격', lessons: ['까만 스웨터를 입고 있어요', '제 친구는 바다처럼 마음이 넓습니다'] },
+    { unit: 13, title: '감정', lessons: ['너무 속상하겠어요', '친구들과 친해지고 싶습니다'] },
+    { unit: 14, title: '인생', lessons: ['대학교에 입학하게 됐어요', '고마운 사람을 만난 적이 있습니다'] },
+    { unit: 15, title: '집', lessons: ['방이 넓어서 살기 좋아요', '벽에 가족사진이 걸려 있습니다'] },
+    { unit: 16, title: '예절', lessons: ['반말을 해도 돼요?', '공연 중에 사진을 찍으면 안 됩니다'] },
+    { unit: 17, title: '문화', lessons: ['콘서트를 보기 위해서 표를 사 놓았어요', '추석은 한국의 큰 명절 중 하나다'] },
+    { unit: 18, title: '추억과 꿈', lessons: ['이번 학기가 끝나서 좋기는 하지만 아쉬워요', '한국에 온 지 벌써 6개월이나 됐다'] },
+  ],
+  '3A': [
+    { unit: 1, title: '새로운 출발', lessons: ['시작과 만남', '학교생활'] },
+    { unit: 2, title: '날씨와 여행', lessons: ['날씨 정보', '휴가 계획'] },
+    { unit: 3, title: '인터넷 콘텐츠', lessons: ['재미있는 콘텐츠', '흥미로운 뉴스'] },
+    { unit: 4, title: '약속과 만남', lessons: ['약속', '모임 장소'] },
+    { unit: 5, title: '음식과 조리법', lessons: ['좋아하는 음식', '조리법'] },
+    { unit: 6, title: '여가 생활', lessons: ['함께 하는 운동', '색다른 취미'] },
+    { unit: 7, title: '소비와 절약', lessons: ['소비 성향', '중고 거래'] },
+    { unit: 8, title: '한국 생활', lessons: ['문제와 해결', '문화 차이'] },
+    { unit: 9, title: '사건과 사고', lessons: ['사고와 부상', '분실'] },
+  ],
+  '3B': [
+    { unit: 10, title: '고장과 수리', lessons: ['고장 상황', '수리 요청'] },
+    { unit: 11, title: '실수와 고민', lessons: ['실수와 후회', '고민과 조언'] },
+    { unit: 12, title: '습관의 중요성', lessons: ['습관과 버릇', '계획과 실천'] },
+    { unit: 13, title: '연애와 결혼', lessons: ['연애의 조건', '사랑 이야기'] },
+    { unit: 14, title: '고향의 어제와 오늘', lessons: ['도시와 시골', '현재와 미래'] },
+    { unit: 15, title: '건강한 몸과 마음', lessons: ['튼튼한 몸', '건강한 마음'] },
+    { unit: 16, title: '일과 직업', lessons: ['아르바이트', '일하고 싶은 곳'] },
+    { unit: 17, title: '특별한 날', lessons: ['기념일', '소중한 기억'] },
+    { unit: 18, title: '연극', lessons: ['흥부와 놀부'] },
+  ],
+  '4A': [
+    { unit: 1, title: '진로와 적성', lessons: ['진로', '능력과 자질'] },
+    { unit: 2, title: '건강한 삶', lessons: ['질병과 증상', '건강한 습관'] },
+    { unit: 3, title: '선택과 변화', lessons: ['만족과 후회', '사회 변화'] },
+    { unit: 4, title: '기후와 문화', lessons: ['날씨와 기후', '기후와 문화의 특징'] },
+    { unit: 5, title: '여행의 즐거움', lessons: ['아름다운 풍경', '여행의 기쁨'] },
+    { unit: 6, title: '공연과 축제', lessons: ['함께 즐기는 축제', '감상과 평가'] },
+    { unit: 7, title: '숫자로 보는 세상', lessons: ['조사 결과', '통계와 그래프'] },
+    { unit: 8, title: '대중문화', lessons: ['스타와 대중문화', '대중문화의 영향'] },
+    { unit: 9, title: '스포츠의 세계', lessons: ['흥미진진한 경기', '경기와 규칙'] },
+  ],
+  '4B': [
+    { unit: 10, title: '태도와 평가', lessons: ['태도', '행동 평가'] },
+    { unit: 11, title: '대인 관계', lessons: ['부탁과 거절', '사회생활'] },
+    { unit: 12, title: '옛날이야기의 교훈', lessons: ['속담과 생활', '옛날이야기'] },
+    { unit: 13, title: '논란거리', lessons: ['사회 문제', '의견과 비판'] },
+    { unit: 14, title: '언어와 생활', lessons: ['다양한 언어 사용', '흥미로운 언어'] },
+    { unit: 15, title: '소중한 환경', lessons: ['환경 문제와 원인', '환경 보호'] },
+    { unit: 16, title: '동물과 식물', lessons: ['반려동물의 의미', '멸종과 보호'] },
+    { unit: 17, title: '과학과 생활', lessons: ['일상생활 속 과학', '과학 지식의 활용'] },
+    { unit: 18, title: '잊지 못할 인연', lessons: ['소중한 인연', '추억'] },
+  ],
+}
+
+/** Книги по порядку занятий */
 export const BOOKS: BookInfo[] = [
   { id: '1A', est: false },
   { id: '1B', est: false },
-  { id: '2A', units: [1, 2, 3, 4, 5, 6, 7, 8, 9], est: false },
-  { id: '2B', units: [10, 11, 12, 13, 14, 15, 16, 17, 18], est: true },
-  { id: '3A', units: [1, 2, 3, 4, 5, 6, 7, 8, 9], est: true },
-  { id: '3B', units: [10, 11, 12, 13, 14, 15, 16, 17, 18], est: true },
-  { id: '4A', units: [1, 2, 3, 4, 5, 6, 7, 8, 9], est: true },
-  { id: '4B', units: [10, 11, 12, 13, 14, 15, 16, 17, 18], est: true },
+  { id: '2A', toc: TOC['2A'], est: true },
+  { id: '2B', toc: TOC['2B'], est: true },
+  { id: '3A', toc: TOC['3A'], est: true },
+  { id: '3B', toc: TOC['3B'], est: true },
+  { id: '4A', toc: TOC['4A'], est: true },
+  { id: '4B', toc: TOC['4B'], est: true },
 ]
 
-/** Названия уроков книги 2A с сайта издательства (SNU Press, Kyobo), как написаны там */
-export const TITLES_2A: Record<string, string> = {
-  '1-1': '한국어를 배우려고 한국에 왔어요', '1-2': '제 고향은 춘천인데 닭갈비가 유명합니다',
-  '2-1': '저는 요리하는 걸 좋아해요', '2-2': '매주 금요일이나 토요일에 모입니다',
-  '3-1': '부산에 가 봤어요?', '3-2': '1박 2일 동안 전주에 갔다 왔어요',
-  '4-1': '이거보다 더 긴 거 있어요?', '4-2': '지난주에 산 운동화를 교환하고 싶습니다',
-  '5-1': '소포를 보내려고 왔는데요', '5-2': '비밀번호를 눌러 주세요',
-  '6-1': '토요일마다 청소를 해요', '6-2': '수업이 끝난 후에 인사동에 갔어요',
-  '7-1': '서울대학교까지 얼마나 걸릴까요?', '7-2': '영화관이 어디에 있는지 아세요?',
-  '8-1': '축하 파티를 하기로 했어요', '8-2': '제가 먹을 것을 준비할게요',
-  '9-1': '약을 먹는 게 어때요?', '9-2': '목이 부은 것 같아요',
-}
 export interface PlanCard {
   id: string
   ko: string
@@ -137,26 +205,34 @@ export function buildPlan(cards: BkCard[]): LessonPlan {
 
   const raw = (info: BookInfo): Omit<PlanLesson, 'date' | 'no'>[] => {
     const have = byBook.get(info.id)!
-    const unitList = info.units ?? [...have.keys()].sort((a, b) => a - b)
     const out: Omit<PlanLesson, 'date' | 'no'>[] = []
-    for (const unit of unitList) {
-      const sections = have.get(unit) ?? new Map<string, PlanCard[]>()
-      const all: PlanCard[] = []
-      const names = info.units ? [`${unit}-1`, `${unit}-2`] : [...sections.keys()].sort()
-      for (const section of names) {
-        const found = sections.get(section) ?? []
-        const cs = [...found].sort((a, b) => a.item.localeCompare(b.item))
-        all.push(...cs)
-        const noCards = cs.length === 0
-        out.push({
-          book: info.id, kind: 'pair', unit, section, cards: cs,
-          planned: noCards || cs.some(c => !c.ok),
-          note: !info.units && cs.length < 2 ? (MERGED[section] ?? 'в данных одна карточка из двух') : undefined,
-          title: info.id === '2A' ? TITLES_2A[section] : undefined,
-          est: info.est || noCards,
+    const pushPair = (unit: number, section: string, title: string | undefined, found: PlanCard[], note?: string) => {
+      const cs = [...found].sort((a, b) => a.item.localeCompare(b.item))
+      out.push({ book: info.id, kind: 'pair', unit, section, cards: cs, planned: cs.length === 0 || cs.some(c => !c.ok), note, title, est: info.est && cs.length === 0 })
+    }
+    if (info.toc) {
+      for (const u of info.toc) {
+        const sections = have.get(u.unit) ?? new Map<string, PlanCard[]>()
+        const all: PlanCard[] = []
+        u.lessons.forEach((title, i) => {
+          const section = `${u.unit}-${i + 1}`
+          const found = sections.get(section) ?? []
+          all.push(...found)
+          pushPair(u.unit, section, title, found)
         })
+        out.push({ book: info.id, kind: 'review', unit: u.unit, section: '', cards: [], planned: all.length === 0 || all.some(c => !c.ok), title: u.title, est: info.est && all.length === 0 })
       }
-      out.push({ book: info.id, kind: 'review', unit, section: '', cards: [], planned: info.est || all.length === 0 || all.some(c => !c.ok), est: info.est })
+      return out
+    }
+    for (const unit of [...have.keys()].sort((a, b) => a - b)) {
+      const sections = have.get(unit)!
+      const all: PlanCard[] = []
+      for (const section of [...sections.keys()].sort()) {
+        const found = sections.get(section)!
+        all.push(...found)
+        pushPair(unit, section, undefined, found, found.length < 2 ? (MERGED[section] ?? 'в данных одна карточка из двух') : undefined)
+      }
+      out.push({ book: info.id, kind: 'review', unit, section: '', cards: [], planned: all.some(c => !c.ok), est: false })
     }
     return out
   }
