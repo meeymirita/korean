@@ -70,9 +70,11 @@ const wordLink = computed(() => (word.k ? { path: '/korean/words', query: { q: w
           <span class="sub">korean space</span>
         </div>
         <nav class="nav">
-          <RouterLink to="/about">О платформе</RouterLink>
-          <RouterLink to="/history" class="hide-sm">История изменений</RouterLink>
-          <RouterLink to="/growth" class="hide-sm">Рост платформы</RouterLink>
+          <template v-if="progress.unlocked">
+            <RouterLink to="/about">О платформе</RouterLink>
+            <RouterLink to="/history" class="hide-sm">История изменений</RouterLink>
+            <RouterLink to="/growth" class="hide-sm">Рост платформы</RouterLink>
+          </template>
           <RouterLink v-for="l in homeLinks" :key="l.to" :to="l.to" class="hide-sm">{{ l.title }}</RouterLink>
           <RouterLink to="/korean/home" class="enter">{{ progress.unlocked ? 'Платформа →' : 'Войти →' }}</RouterLink>
         </nav>
@@ -90,7 +92,7 @@ const wordLink = computed(() => (word.k ? { path: '/korean/words', query: { q: w
         <div class="kick-row">
           <div class="kicker">личное пространство · с 1 июня</div>
           <button v-if="SHOW_DEMO" type="button" class="demo-link" aria-haspopup="dialog" @click="demo = true">▶ посмотреть видео-демонстрацию</button>
-          <RouterLink v-else to="/about" class="demo-link">о платформе →</RouterLink>
+          <RouterLink v-else-if="progress.unlocked" to="/about" class="demo-link">о платформе →</RouterLink>
         </div>
 
         <h1 class="title">
@@ -107,8 +109,10 @@ const wordLink = computed(() => (word.k ? { path: '/korean/words', query: { q: w
 
         <div class="actions">
           <RouterLink to="/korean/home" class="btn-main">Продолжить <span class="arrow">→</span></RouterLink>
-          <button class="link" aria-haspopup="dialog" @click="guide = true">что здесь есть</button>
-          <RouterLink to="/korean/cabinet" class="link"><Icon v-if="hello.locked" name="lock" /> {{ hello.title }}</RouterLink>
+          <template v-if="progress.unlocked">
+            <button class="link" aria-haspopup="dialog" @click="guide = true">что здесь есть</button>
+            <RouterLink to="/korean/cabinet" class="link">{{ hello.title }}</RouterLink>
+          </template>
         </div>
 
         <RouterLink v-if="due" to="/korean/review" class="due">
@@ -116,12 +120,14 @@ const wordLink = computed(() => (word.k ? { path: '/korean/words', query: { q: w
         </RouterLink>
 
         <div class="more">
-          <RouterLink to="/history" class="link show-sm">История изменений</RouterLink>
-          <RouterLink to="/growth" class="link show-sm">Рост платформы</RouterLink>
+          <template v-if="progress.unlocked">
+            <RouterLink to="/history" class="link show-sm">История изменений</RouterLink>
+            <RouterLink to="/growth" class="link show-sm">Рост платформы</RouterLink>
+          </template>
           <RouterLink v-for="l in homeLinks" :key="l.to" :to="l.to" class="link show-sm">{{ l.title }}</RouterLink>
-          <RouterLink v-for="m in HOME_MORE" :key="m.to" :to="m.to" class="link">
-            {{ m.title }}<span v-if="!progress.unlocked" class="lock"><Icon name="lock" /></span>
-          </RouterLink>
+          <template v-if="progress.unlocked">
+            <RouterLink v-for="m in HOME_MORE" :key="m.to" :to="m.to" class="link">{{ m.title }}</RouterLink>
+          </template>
         </div>
       </section>
 
@@ -166,7 +172,7 @@ const wordLink = computed(() => (word.k ? { path: '/korean/words', query: { q: w
       </footer>
     </div>
 
-    <HomeGuideDrawer v-model="guide" />
+    <HomeGuideDrawer v-if="progress.unlocked" v-model="guide" />
 
     <Teleport to="body">
       <div v-if="demo" class="demo-back" @click.self="demo = false">
@@ -253,7 +259,6 @@ const wordLink = computed(() => (word.k ? { path: '/korean/words', query: { q: w
 .home .link { font-size: 12px; color: var(--soft); border-bottom: 1px solid var(--line); padding-bottom: 3px; transition: .2s; }
 .home .link:hover { color: var(--ink); border-color: var(--ink); }
 .more { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 18px; }
-.lock { margin-left: 5px; font-size: 10px; }
 .show-sm { display: none; }
 
 .notes { display: flex; flex-direction: column; justify-content: center; gap: clamp(18px, 3vh, 32px); padding-left: clamp(20px, 3vw, 44px);
