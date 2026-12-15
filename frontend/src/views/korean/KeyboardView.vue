@@ -8,9 +8,11 @@ import {
 } from '@/data/korean/keyboard'
 import {
   KB_STATS_KEY, addRound, byLevel, emptyStats, fmtTime, hardKeys, keyId, parseStats, summarize,
-  type KbKeyStat, type KbStats,
+  type KbKeyStat, type KbRound, type KbStats,
 } from '@/data/korean/keyboardStats'
 import { askConfirm } from '@/composables/useConfirm'
+import { fetchT } from '@/lib/http'
+import { useToastStore } from '@/stores/toast'
 import { newRound, useProgressStore } from '@/stores/progress'
 import { KEY_LABELS, keysOfText, matches, ROWS } from '@/lib/hangulKeys'
 import UiSelect from '@/components/ui/UiSelect.vue'
@@ -76,6 +78,42 @@ const done = ref<{ text: string; ru: string; err: number }[]>([])
 /** Счётчики клавиш этого раунда: в общую статистику уходят, когда раунд закончен */
 let roundKeys: Record<string, KbKeyStat> = {}
 const stats = ref<KbStats>(emptyStats())
+const toast = useToastStore()
+/** Гость ничего не сохраняет (правило сайта), владелец хранит на сервере; кэш в браузере на случай, если сети нет */
+const canSave = computed(() => account.unlocked && !account.isGuest)
+const headers = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${account.bearer}` })
+const API = '/api/keyboard-stats'
+const cacheWrite = () => {
+  try {
+    if (!account.isGuest) localStorage.setItem(KB_STATS_KEY, JSON.stringify(stats.value))
+  } catch {
+    /* хранилище недоступно: статистика живёт до закрытия страницы */
+  }
+}
+/** Читает статистику: с сервера, а то, что копилось в браузере до переезда, один раз уходит на сервер */
+async function loadStats() {
+  let local = emptyStats()
+  try {
+    if (!account.isGuest) local = parseStats(localStorage.getItem(KB_STATS_KEY))
+  } catch {
+    /* хранилище недоступно */
+  }
+  stats.value = local
+  if (!canSave.value) return
+  try {
+    const res = await fetchT(API, { headers: headers() })
+    if (!res.ok) return
+    const remote = parseStats(JSON.stringify(await res.json()))
+    if (remote.rounds.length) stats.value = remote
+    else if (local.rounds.length) {
+      const put = await fetchT(API, { method: 'PUT', headers: headers(), body: JSON.stringify(local) })
+      if (put.ok) stats.value = parseStats(JSON.stringify(await put.json()))
+    }
+    cacheWrite()
+  } catch {
+    /* сервер не ответил: работаем с тем, что в браузере */
+  }
+}
 /** «Диктовка»: слово скрыто, видно только перевод; уже набранные буквы открываются. */
 const dictation = computed(() => level.value === 'dictation')
 const ruOfCur = computed(() => (dictation.value ? (customLabel(cur.value)?.ru ?? '') : ''))
@@ -139,16 +177,36 @@ function finish() {
     best.value = b
   }
   result.value = { cpm, acc, sec: Math.round(sec), best: isBest }
-  stats.value = addRound(stats.value, { t: Date.now(), level: level.value, cpm, acc, sec: Math.round(sec), keys: total, err: errors.value }, roundKeys)
+  const rd = { t: Date.now(), level: level.value, cpm, acc, sec: Math.round(sec), keys: total, err: errors.value }
+  stats.value = addRound(stats.value, rd, roundKeys)
+  cacheWrite()
+  void sendRound(rd, roundKeys)
+}
+
+/** Раунд уходит на сервер, там он складывается со всем прежним (с другого устройства тоже) */
+async function sendRound(rd: KbRound, keys: Record<string, KbKeyStat>) {
+  if (!canSave.value) return
   try {
-    localStorage.setItem(KB_STATS_KEY, JSON.stringify(stats.value))
+    const res = await fetchT(API, { method: 'POST', headers: headers(), body: JSON.stringify({ round: rd, keys }) })
+    if (!res.ok) throw new Error(String(res.status))
+    stats.value = parseStats(JSON.stringify(await res.json()))
+    cacheWrite()
   } catch {
-    /* хранилище недоступно: статистика не запомнится */
+    toast.error('Раунд сохранён только в этом браузере: сервер не ответил')
   }
 }
 
 async function resetStats() {
-  if (!(await askConfirm({ title: 'Сбросить статистику печати?', text: 'Раунды, скорость и клавиши с ошибками удалятся из этого браузера. Рекорды уровней останутся.', ok: 'Сбросить', danger: true }))) return
+  if (!(await askConfirm({ title: 'Сбросить статистику печати?', text: 'Раунды, скорость и клавиши с ошибками удалятся и с сервера, и из этого браузера. Рекорды уровней останутся.', ok: 'Сбросить', danger: true }))) return
+  if (canSave.value) {
+    try {
+      const res = await fetchT(API, { method: 'DELETE', headers: headers() })
+      if (!res.ok) throw new Error(String(res.status))
+    } catch {
+      toast.error('Не удалось сбросить на сервере: статистика осталась')
+      return
+    }
+  }
   stats.value = emptyStats()
   try {
     localStorage.removeItem(KB_STATS_KEY)
@@ -210,11 +268,7 @@ function onKey(e: KeyboardEvent) {
 
 onMounted(() => {
   best.value = readBest()
-  try {
-    stats.value = parseStats(localStorage.getItem(KB_STATS_KEY))
-  } catch {
-    /* хранилище недоступно */
-  }
+  void loadStats()
   start()
 })
 
@@ -335,7 +389,7 @@ const setLevel = (id: Tab) => {
         <h2>Моя статистика</h2>
         <button v-if="sum.rounds" type="button" class="link" @click="resetStats">Сбросить</button>
       </div>
-      <p v-if="!sum.rounds" class="cl-empty">Пока пусто. Закончи один раунд, и здесь появятся скорость, точность, график и клавиши, на которых ты чаще ошибаешься. Всё хранится в этом браузере.</p>
+      <p v-if="!sum.rounds" class="cl-empty">Пока пусто. Закончи один раунд, и здесь появятся скорость, точность, график и клавиши, на которых ты чаще ошибаешься. Статистика сохраняется на сервере и видна на всех твоих устройствах.</p>
       <template v-else>
         <div class="tiles">
           <div class="tile"><b>{{ sum.cpm }}</b><span>нажатий в минуту</span><em>среднее за последние {{ Math.min(10, sum.rounds) }} раундов<template v-if="trend !== null"> · {{ trend > 0 ? '+' : '' }}{{ trend }} к предыдущим 10</template></em></div>
