@@ -8,7 +8,7 @@ const { buildPlan, saturdaysBetween, PLAN_START, PLAN_LAST_1A } = await load('/s
 after(close)
 
 const plan = buildPlan(G)
-const [a, b] = plan.books
+const [a, b, c2a] = plan.books
 
 describe('график уроков с Лерой (data/korean/lessonPlan.ts)', () => {
   test('1A: на каждый раздел урок по двум грамматикам, после двух разделов единицы закрепление', () => {
@@ -22,7 +22,7 @@ describe('график уроков с Лерой (data/korean/lessonPlan.ts)', 
   test('каждая карточка с номером из книги попадает ровно в один урок', () => {
     const ids = plan.books.flatMap(x => x.lessons.flatMap(l => l.cards.map(c => c.id)))
     assert.equal(new Set(ids).size, ids.length)
-    const want = G.filter(g => g.bk && !g.bk.startsWith('2A ')).map(g => g.id)
+    const want = G.filter(g => g.bk).map(g => g.id)
     assert.deepEqual([...ids].sort(), [...want].sort())
   })
 
@@ -39,6 +39,16 @@ describe('график уроков с Лерой (data/korean/lessonPlan.ts)', 
     const slots = saturdaysBetween(PLAN_START, PLAN_LAST_1A).length
     assert.equal(slots, 25)
     assert.equal(plan.startGapWeeks, slots - a.lessons.length - plan.gaps.length)
+  })
+
+  test('все восемь книг до 4B подряд по субботам без дыр, у 2A названия уроков, у 2B–4B пометка «по аналогии»', () => {
+    assert.deepEqual(plan.books.map(x => x.book), ['1A', '1B', '2A', '2B', '3A', '3B', '4A', '4B'])
+    assert.deepEqual(plan.books.map(x => x.lessons.length), [24, 24, 27, 27, 27, 27, 27, 27])
+    const all = [a.lessons.at(-1).date, ...plan.books.slice(1).flatMap(x => x.lessons.map(l => l.date))]
+    for (let i = 1; i < all.length; i++) assert.equal((Date.parse(all[i]) - Date.parse(all[i - 1])) / 86400000, 7, all[i])
+    assert.equal(c2a.lessons.filter(l => l.kind === 'pair').every(l => l.title), true)
+    assert.ok(plan.books.slice(3).every(x => x.est && x.lessons.every(l => l.est)))
+    assert.ok(!c2a.est)
   })
 
   test('пройденное: у 1A все уроки пройдены, у 1B ни одного', () => {
