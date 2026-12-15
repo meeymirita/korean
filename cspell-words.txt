@@ -47,6 +47,7 @@ Clickables
 conv
 convs
 Cpath
+cqmin
 csearch
 Csvg
 cust
@@ -83,6 +84,7 @@ facebookexternalhit
 Forgejo
 gachi
 Grammatika
+homemode
 Kangwon
 koreaplan
 Kunsan
@@ -368,6 +370,8 @@ vremya
 vsize
 vyucheno
 wagwa
+wallt
+walltext
 wcol
 webcopier
 weekgoal
@@ -1073,6 +1077,7 @@ zxcvbnm
 ппарыда
 предзагрузки
 предпросмотра
+предпросмотре
 пройденн
 промисов
 промпты
