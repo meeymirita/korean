@@ -68,7 +68,7 @@ export class SiteImgService {
   }
 
   /** Загрузка файла: тип по содержимому, сжимается до 1600 px и сохраняется как webp (картинки с прозрачностью остаются прозрачными). */
-  async setFile(key: string, file: Express.Multer.File | undefined) {
+  async setFile(key: string, file: Express.Multer.File | undefined, side = SIDE) {
     this.check(key)
     if (!file) throw new BadRequestException({ error: 'no file' })
     if (file.size > MAX_SITE_IMAGE) throw new PayloadTooLargeException({ error: 'file too large' })
@@ -76,7 +76,7 @@ export class SiteImgService {
     await this.guardCount(key)
     let out: Buffer
     try {
-      out = await sharp(file.buffer, { failOn: 'error', limitInputPixels: 80_000_000 }).rotate().resize(SIDE, SIDE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 88 }).toBuffer()
+      out = await sharp(file.buffer, { failOn: 'error', limitInputPixels: 80_000_000 }).rotate().resize(side, side, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 88 }).toBuffer()
     } catch {
       throw new BadRequestException({ error: 'bad image' })
     }

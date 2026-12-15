@@ -11,6 +11,8 @@ import { RULES_COUNT } from '@/data/korean/grammar'
 import { useToastStore } from '@/stores/toast'
 import { HOME_LINKS, HOME_MORE, useHome, useHomePicks } from '@/composables/useHome'
 import { withSeed } from '@/lib/seeded'
+import MosaicWall from '@/components/home/MosaicWall.vue'
+import WallText from '@/components/home/WallText.vue'
 import { useHomeMode } from '@/composables/useHomeMode'
 
 const { progress, days, daysWord, hello, due, dueText } = useHome()
@@ -21,7 +23,7 @@ const guide = ref(false)
 /** Режим «только картинка и кнопка Войти» (включает владелец в «Настройках»); читается при отрисовке на сервере */
 const homeMode = await useHomeMode()
 const minimal = computed(() => homeMode.value.minimal)
-const soloSrc = computed(() => homeMode.value.src || yunaImg)
+const wall = computed(() => homeMode.value.items)
 /**
  * Кнопка видео-обзора скрыта по просьбе владельца (2026-11-14): вместо неё ссылка на «О платформе». Окно и видео оставлены:
  * чтобы вернуть кнопку, поставь `SHOW_DEMO = true`.
@@ -68,7 +70,9 @@ const wordLink = computed(() => (word.k ? { path: '/korean/words', query: { q: w
   <main v-if="minimal" class="home home-solo">
     <h1 class="sr-only">우리말 · Тихое пространство для корейского</h1>
     <RouterLink to="/korean/home" class="solo-enter">{{ progress.unlocked ? 'Платформа' : 'Войти' }}</RouterLink>
-    <img class="solo-img" :src="soloSrc" :srcset="homeMode.src ? undefined : `${yuna720} 720w, ${yunaImg} 1372w`" sizes="100vw" alt="" fetchpriority="high" draggable="false" data-si-skip />
+    <MosaicWall v-if="wall.length" :items="wall" />
+    <img v-else class="solo-img" :src="yunaImg" :srcset="`${yuna720} 720w, ${yunaImg} 1372w`" sizes="100vw" alt="" fetchpriority="high" draggable="false" data-si-skip />
+    <WallText :t="homeMode" />
   </main>
   <main v-else class="home home-light">
     <div class="frame"></div>
@@ -216,7 +220,7 @@ const wordLink = computed(() => (word.k ? { path: '/korean/words', query: { q: w
     radial-gradient(circle at 50% 50%, rgba(224, 212, 255, .35) 0, transparent 60%); }
 .home-solo { display: grid; place-items: center; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.solo-enter { position: fixed; top: 20px; right: 24px; z-index: 3; padding: 9px 20px; border: 1px solid var(--ink); border-radius: 22px; font-weight: 600; font-size: 13px; background: rgba(255, 255, 255, .6); backdrop-filter: blur(8px); transition: .22s; }
+.solo-enter { position: fixed; top: 20px; right: 24px; z-index: 5; padding: 9px 20px; border: 1px solid var(--ink); border-radius: 22px; font-weight: 600; font-size: 13px; background: rgba(255, 255, 255, .82); backdrop-filter: blur(8px); box-shadow: 0 6px 20px rgba(30, 35, 80, .18); transition: .22s; }
 .solo-enter:hover { background: var(--ink); color: #fff; }
 .solo-img { position: relative; z-index: 2; display: block; max-width: 100vw; max-height: 100vh; object-fit: contain; }
 .home :lang(ko), .home .ko { font-family: 'Noto Sans KR', 'Archivo', sans-serif; }
