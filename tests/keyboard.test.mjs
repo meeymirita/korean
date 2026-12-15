@@ -6,6 +6,7 @@ stubLocalStorage()
 
 const hk = await load('/src/lib/hangulKeys.ts')
 const kb = await load('/src/data/korean/keyboard.ts')
+const st = await load('/src/data/korean/keyboardStats.ts')
 const { normalize } = await load('/src/stores/progress.ts')
 const { D } = await load('/src/data/korean/words.ts')
 after(close)
@@ -122,5 +123,95 @@ describe('тренажёр печати: свои слова и предложе
     assert.equal(kb.customLabel(D[0].k)?.word.k, D[0].k)
     assert.equal(kb.customLabel(D[0].s)?.text, D[0].s)
     assert.equal(kb.customLabel('нет такого'), null)
+  })
+})
+
+describe('тренажёр печати: перевод у каждого предложения', () => {
+  test('у всех предложений, которые можно набрать, есть перевод', () => {
+    const sentences = kb.customPool('sentences', 'dict', { words: {}, log: [] })
+    assert.ok(sentences.length > 500)
+    for (const it of sentences) assert.ok(it.ru && it.ru !== '', it.text)
+    assert.equal(sentences.filter(it => it.ru === it.word.t).length, 0, 'вместо перевода предложения не подставлен перевод слова')
+  })
+})
+
+describe('тренажёр печати: статистика', () => {
+  const round = (over = {}) => ({ t: Date.now(), level: 'words', cpm: 100, acc: 95, sec: 30, keys: 50, err: 3, ...over })
+
+  test('пустое и битое сохранённое даёт пустую статистику', () => {
+    for (const raw of [null, '', 'не json', 'null', '[]', '{"rounds":5}']) assert.deepEqual(st.parseStats(raw), st.emptyStats(), String(raw))
+  })
+
+  test('битые раунды и клавиши пропускаются, целые остаются', () => {
+    const raw = JSON.stringify({ rounds: [round(), { level: 'x' }, { ...round(), cpm: 'много' }, { ...round(), acc: -1 }], keys: { KeyR: { hit: 3, miss: 1 }, KeyQ: { hit: 'x', miss: 0 }, KeyW: null } })
+    const s = st.parseStats(raw)
+    assert.equal(s.rounds.length, 1)
+    assert.deepEqual(s.keys, { KeyR: { hit: 3, miss: 1 } })
+  })
+
+  test('addRound копит клавиши и не меняет прежнюю статистику', () => {
+    const a = st.addRound(st.emptyStats(), round(), { KeyR: { hit: 4, miss: 1 } })
+    const b = st.addRound(a, round(), { KeyR: { hit: 2, miss: 0 }, KeyQ: { hit: 1, miss: 0 } })
+    assert.deepEqual(b.keys, { KeyR: { hit: 6, miss: 1 }, KeyQ: { hit: 1, miss: 0 } })
+    assert.equal(a.rounds.length, 1)
+    assert.deepEqual(a.keys, { KeyR: { hit: 4, miss: 1 } })
+  })
+
+  test('помнит только последние MAX_ROUNDS раундов', () => {
+    let s = st.emptyStats()
+    for (let i = 0; i < st.MAX_ROUNDS + 5; i++) s = st.addRound(s, round({ cpm: i }), {})
+    assert.equal(s.rounds.length, st.MAX_ROUNDS)
+    assert.equal(s.rounds[0].cpm, 5)
+  })
+
+  test('summarize: среднее по последним 10, сегодняшнее, сравнение с прошлыми 10', () => {
+    const now = new Date(2026, 11, 15, 12).getTime()
+    const old = new Date(2026, 11, 10, 12).getTime()
+    let s = st.emptyStats()
+    for (let i = 0; i < 10; i++) s = st.addRound(s, round({ t: old, cpm: 60 }), {})
+    for (let i = 0; i < 10; i++) s = st.addRound(s, round({ t: now, cpm: 90, acc: 90, sec: 60, keys: 100 }), {})
+    const r = st.summarize(s, now)
+    assert.deepEqual([r.rounds, r.cpm, r.prevCpm, r.acc], [20, 90, 60, 90])
+    assert.deepEqual([r.todayRounds, r.todayKeys, r.todaySec], [10, 1000, 600])
+    assert.equal(st.summarize(st.emptyStats(), now).cpm, 0)
+    assert.equal(st.summarize(st.addRound(st.emptyStats(), round(), {}), now).prevCpm, 0, 'меньше 20 раундов: сравнивать не с чем')
+  })
+
+  test('byLevel: по порядку уровней, только те, где были раунды', () => {
+    let s = st.emptyStats()
+    s = st.addRound(s, round({ level: 'words', cpm: 80 }), {})
+    s = st.addRound(s, round({ level: 'words', cpm: 120, acc: 99 }), {})
+    s = st.addRound(s, round({ level: 'letters', cpm: 50 }), {})
+    const rows = st.byLevel(s, ['letters', 'syllables', 'words'])
+    assert.deepEqual(rows.map(r => r.level), ['letters', 'words'])
+    assert.deepEqual([rows[1].rounds, rows[1].best, rows[1].cpm, rows[1].acc], [2, 120, 100, 97])
+  })
+
+  test('hardKeys: нужно 5 попыток и ошибка, худшие первыми, с корейской буквой', () => {
+    const s = { rounds: [], keys: {
+      KeyR: { hit: 8, miss: 2 }, // 20%
+      KeyQ: { hit: 3, miss: 3 }, // 50%
+      KeyW: { hit: 2, miss: 1 }, // мало попыток
+      KeyE: { hit: 50, miss: 0 }, // без ошибок
+      KeyT: { hit: 1, miss: 4 }, // 80% (ㅅ)
+    } }
+    const h = st.hardKeys(s)
+    assert.deepEqual(h.map(k => k.id), ['KeyT', 'KeyQ', 'KeyR'])
+    assert.equal(h[0].name, 'ㅅ · T')
+    assert.equal(h[0].rate, 80)
+  })
+
+  test('keyName: Shift-буквы, пробел и знаки', () => {
+    assert.equal(st.keyName('KeyQ^'), 'ㅃ · Shift+Q')
+    assert.equal(st.keyName('KeyK'), 'ㅏ · K')
+    assert.equal(st.keyName('Space'), 'пробел')
+    assert.equal(st.keyName('Digit1^'), 'знак !')
+    assert.equal(st.keyId({ code: 'KeyQ', shift: true }), 'KeyQ^')
+  })
+
+  test('fmtTime', () => {
+    assert.equal(st.fmtTime(45), '45 с')
+    assert.equal(st.fmtTime(12 * 60), '12 мин')
+    assert.equal(st.fmtTime(125 * 60), '2 ч 5 мин')
   })
 })

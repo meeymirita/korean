@@ -6,6 +6,11 @@ import {
   CUSTOM_KINDS, CUSTOM_SOURCES, KB_CUSTOM, KB_LEVELS, customLabel, customPool, kbItems, keyCount, randomCustom, searchCustom,
   type CustomItem, type CustomKind, type CustomSource, type KbLevel,
 } from '@/data/korean/keyboard'
+import {
+  KB_STATS_KEY, addRound, byLevel, emptyStats, fmtTime, hardKeys, keyId, parseStats, summarize,
+  type KbKeyStat, type KbStats,
+} from '@/data/korean/keyboardStats'
+import { askConfirm } from '@/composables/useConfirm'
 import { newRound, useProgressStore } from '@/stores/progress'
 import { KEY_LABELS, keysOfText, matches, ROWS } from '@/lib/hangulKeys'
 import UiSelect from '@/components/ui/UiSelect.vue'
@@ -61,6 +66,16 @@ const inputEl = ref<HTMLInputElement | null>(null)
 const BEST_KEY = 'kb_best'
 
 const cur = computed(() => items.value[idx.value] ?? '')
+/** Перевод (и чтение у слова) того, что набираешь; у букв и слогов перевода нет */
+const info = computed(() => (level.value === 'letters' || level.value === 'syllables' ? null : customLabel(cur.value)))
+const showTr = usePersisted<boolean>('kb_tr', true, v => typeof v === 'boolean')
+/** Чтение показываем только у слова: у предложения чтение принадлежит слову из примера */
+const reading = computed(() => (info.value && info.value.word.k === cur.value ? info.value.r : ''))
+/** Набранное в этом раунде с переводом: показывается в итоге */
+const done = ref<{ text: string; ru: string; err: number }[]>([])
+/** Счётчики клавиш этого раунда: в общую статистику уходят, когда раунд закончен */
+let roundKeys: Record<string, KbKeyStat> = {}
+const stats = ref<KbStats>(emptyStats())
 /** «Диктовка»: слово скрыто, видно только перевод; уже набранные буквы открываются. */
 const dictation = computed(() => level.value === 'dictation')
 const ruOfCur = computed(() => (dictation.value ? (customLabel(cur.value)?.ru ?? '') : ''))
@@ -99,6 +114,8 @@ function start() {
   itemErrors.value = 0
   itemStart.value = 0
   round = newRound()
+  roundKeys = {}
+  done.value = []
   startedAt.value = 0
   result.value = null
   void nextTick(() => inputEl.value?.focus())
@@ -122,6 +139,22 @@ function finish() {
     best.value = b
   }
   result.value = { cpm, acc, sec: Math.round(sec), best: isBest }
+  stats.value = addRound(stats.value, { t: Date.now(), level: level.value, cpm, acc, sec: Math.round(sec), keys: total, err: errors.value }, roundKeys)
+  try {
+    localStorage.setItem(KB_STATS_KEY, JSON.stringify(stats.value))
+  } catch {
+    /* хранилище недоступно: статистика не запомнится */
+  }
+}
+
+async function resetStats() {
+  if (!(await askConfirm({ title: 'Сбросить статистику печати?', text: 'Раунды, скорость и клавиши с ошибками удалятся из этого браузера. Рекорды уровней останутся.', ok: 'Сбросить', danger: true }))) return
+  stats.value = emptyStats()
+  try {
+    localStorage.removeItem(KB_STATS_KEY)
+  } catch {
+    /* нечего стирать */
+  }
 }
 
 /** Слово или предложение набрано: строка в журнал ответов (отчёт), без очков и цели дня (`reward: false`). «Верно» = без ошибок. */
@@ -129,6 +162,7 @@ function logItem() {
   const sec = Math.max(1, Math.round((Date.now() - itemStart.value) / 1000))
   const strokes = keys.value.length
   const ok = itemErrors.value === 0
+  done.value.push({ text: cur.value, ru: info.value?.ru ?? '', err: itemErrors.value })
   account.record({
     word: null,
     ok,
@@ -154,7 +188,10 @@ function onKey(e: KeyboardEvent) {
   if (e.code === 'Backspace' || e.repeat) return
   if (!startedAt.value) startedAt.value = Date.now()
   if (!itemStart.value) itemStart.value = Date.now()
+  const id = keyId(next.value.key)
+  const ks = (roundKeys[id] ??= { hit: 0, miss: 0 })
   if (matches(next.value.key, e)) {
+    ks.hit++
     pos.value++
     if (pos.value >= keys.value.length) {
       logItem()
@@ -163,6 +200,7 @@ function onKey(e: KeyboardEvent) {
       if (idx.value >= items.value.length) finish()
     }
   } else {
+    ks.miss++
     errors.value++
     itemErrors.value++
     flash.value = true
@@ -172,7 +210,24 @@ function onKey(e: KeyboardEvent) {
 
 onMounted(() => {
   best.value = readBest()
+  try {
+    stats.value = parseStats(localStorage.getItem(KB_STATS_KEY))
+  } catch {
+    /* хранилище недоступно */
+  }
   start()
+})
+
+/* ---------- статистика ---------- */
+const sum = computed(() => summarize(stats.value))
+const trend = computed(() => (sum.value.prevCpm ? sum.value.cpm - sum.value.prevCpm : null))
+const levelName = (id: string) => TABS.find(t => t.id === id)?.label ?? id
+const levelRows = computed(() => byLevel(stats.value, TABS.map(t => t.id)))
+const hard = computed(() => hardKeys(stats.value))
+const recent = computed(() => {
+  const r = stats.value.rounds.slice(-20)
+  const max = Math.max(1, ...r.map(x => x.cpm))
+  return r.map(x => ({ ...x, h: Math.max(6, Math.round((x.cpm / max) * 100)), title: `${new Date(x.t).toLocaleDateString('ru-RU')} · ${levelName(x.level)} · ${x.cpm} в минуту · точность ${x.acc}%` }))
 })
 const setLevel = (id: Tab) => {
   level.value = id
@@ -244,11 +299,20 @@ const setLevel = (id: Tab) => {
         </div>
         <div v-if="dictation" class="need">Переведи на корейский: <b>{{ ruOfCur }}</b></div>
         <div v-else class="need">Нажми: <b>{{ nextLabel }}</b><span v-if="needShift"> вместе с Shift</span></div>
+        <div v-if="info && !dictation" class="tr" aria-live="polite">
+          <template v-if="showTr"><span class="tr-ru">{{ info.ru }}</span><small v-if="reading">[{{ reading }}]</small></template>
+          <button type="button" class="link" @click.stop="((showTr = !showTr), inputEl?.focus())">{{ showTr ? 'скрыть перевод' : 'показать перевод' }}</button>
+        </div>
       </template>
       <template v-else>
         <div class="res-title">Готово!</div>
         <div class="res-row"><b>{{ result.cpm }}</b> нажатий в минуту <span v-if="result.best" class="rec">новый рекорд</span></div>
         <div class="res-row">Точность <b>{{ result.acc }}%</b> · время <b>{{ result.sec }} с</b> · ошибок <b>{{ errors }}</b></div>
+        <ul v-if="done.some(d => d.ru)" class="res-list">
+          <li v-for="(d, i) in done" :key="i" :class="{ bad: d.err }">
+            <span class="ko">{{ d.text }}</span><small>{{ d.ru }}</small><i v-if="d.err" :title="'ошибок: ' + d.err">{{ d.err }}</i>
+          </li>
+        </ul>
         <div class="res-btns">
           <button type="button" class="chip on" @click.stop="start">Ещё раз</button>
           <button v-if="level === 'custom'" type="button" class="chip" @click.stop="((started = false), (result = null))">Изменить набор</button>
@@ -265,6 +329,44 @@ const setLevel = (id: Tab) => {
       </div>
       <div class="krow"><div class="key space" :class="{ hit: !result && !dictation && next?.key.code === 'Space' }">пробел</div></div>
     </div>
+
+    <section class="stats" aria-label="Статистика печати">
+      <div class="cl-head">
+        <h2>Моя статистика</h2>
+        <button v-if="sum.rounds" type="button" class="link" @click="resetStats">Сбросить</button>
+      </div>
+      <p v-if="!sum.rounds" class="cl-empty">Пока пусто. Закончи один раунд, и здесь появятся скорость, точность, график и клавиши, на которых ты чаще ошибаешься. Всё хранится в этом браузере.</p>
+      <template v-else>
+        <div class="tiles">
+          <div class="tile"><b>{{ sum.cpm }}</b><span>нажатий в минуту</span><em>среднее за последние {{ Math.min(10, sum.rounds) }} раундов<template v-if="trend !== null"> · {{ trend > 0 ? '+' : '' }}{{ trend }} к предыдущим 10</template></em></div>
+          <div class="tile"><b>{{ sum.acc }}%</b><span>точность</span><em>среднее за последние {{ Math.min(10, sum.rounds) }} раундов</em></div>
+          <div class="tile"><b>{{ sum.todayRounds }}</b><span>раундов сегодня</span><em>{{ sum.todayKeys }} нажатий · {{ fmtTime(sum.todaySec) }}</em></div>
+          <div class="tile"><b>{{ sum.rounds }}</b><span>раундов всего</span><em>{{ sum.keys }} нажатий · {{ fmtTime(sum.sec) }}</em></div>
+        </div>
+
+        <div v-if="recent.length > 1" class="chart">
+          <div class="chart-cap">Скорость последних {{ recent.length }} раундов, нажатий в минуту</div>
+          <div class="bars">
+            <i v-for="(r, i) in recent" :key="i" :style="{ height: r.h + '%' }" :title="r.title"><b>{{ r.cpm }}</b></i>
+          </div>
+        </div>
+
+        <table class="lv">
+          <thead><tr><th>Уровень</th><th>Раундов</th><th>Рекорд</th><th>Средняя скорость</th><th>Точность</th></tr></thead>
+          <tbody>
+            <tr v-for="l in levelRows" :key="l.level"><td>{{ levelName(l.level) }}</td><td>{{ l.rounds }}</td><td>{{ l.best }}</td><td>{{ l.cpm }}</td><td>{{ l.acc }}%</td></tr>
+          </tbody>
+        </table>
+
+        <div class="hard">
+          <div class="chart-cap">Где чаще всего ошибаешься</div>
+          <ul v-if="hard.length">
+            <li v-for="k in hard" :key="k.id"><span class="ko">{{ k.name }}</span><small>{{ k.miss }} из {{ k.tries }} · {{ k.rate }}%</small></li>
+          </ul>
+          <p v-else class="cl-empty">Пока нет клавиш с ошибками (нужно хотя бы 5 попыток на клавишу). Так держать.</p>
+        </div>
+      </template>
+    </section>
     </div>
     </div>
   </div>
@@ -313,6 +415,38 @@ const setLevel = (id: Tab) => {
 .res-row { margin-top: 8px; font-size: 15px; }
 .res-row b { font-size: 20px; }
 .rec { margin-left: 6px; padding: 2px 9px; border-radius: 99px; background: var(--ok-bg); color: var(--ok); font-size: 12px; font-weight: 700; }
+.tr { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 12px; }
+.tr-ru { font-size: 20px; font-weight: 600; color: var(--ink); }
+.tr small { color: var(--muted); font-size: 14px; }
+.tr .link { position: relative; z-index: 1; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
+.res-list { list-style: none; margin: 16px auto 0; padding: 0; max-width: 520px; max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; text-align: left; }
+.res-list li { display: flex; align-items: baseline; gap: 10px; padding: 6px 10px; border-radius: 10px; background: var(--gold-soft); }
+.res-list li.bad { background: var(--bad-bg); }
+.res-list .ko { font-family: var(--ko); font-weight: 600; }
+.res-list small { flex: 1; min-width: 0; color: var(--muted); }
+.res-list i { font-style: normal; font-size: 12px; font-weight: 700; color: var(--bad); }
+.stats { margin-top: 26px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.stats h2 { margin: 0; font-size: 18px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 12px; }
+.tile { padding: 12px 14px; border-radius: 14px; background: var(--gold-soft); display: flex; flex-direction: column; gap: 2px; }
+.tile b { font-size: 26px; line-height: 1.1; }
+.tile span { font-size: 14px; }
+.tile em { font-style: normal; font-size: 12px; color: var(--muted); line-height: 1.35; }
+.chart, .hard { margin-top: 18px; }
+.chart-cap { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.bars { display: flex; align-items: flex-end; gap: 4px; height: 130px; padding-top: 18px; }
+.bars i { position: relative; flex: 1; min-width: 6px; max-width: 34px; border-radius: 6px 6px 2px 2px; background: var(--gold); opacity: .85; }
+.bars i:hover { opacity: 1; }
+.bars b { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 10.5px; font-weight: 600; color: var(--muted); }
+.lv { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: 14px; }
+.lv th, .lv td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--line); }
+.lv th:first-child, .lv td:first-child { text-align: left; }
+.lv th { font-size: 12px; font-weight: 600; color: var(--muted); }
+.hard ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.hard li { display: flex; align-items: baseline; gap: 8px; padding: 6px 12px; border-radius: 99px; background: var(--bad-bg); }
+.hard .ko { font-family: var(--ko); font-weight: 700; }
+.hard small { color: var(--muted); font-size: 12.5px; }
+@media (max-width: 560px) { .bars b { display: none; } .lv th:nth-child(4), .lv td:nth-child(4) { display: none; } .tile b { font-size: 22px; } }
 .res-btns { position: relative; z-index: 1; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .kb { margin-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .krow { display: flex; gap: 6px; }

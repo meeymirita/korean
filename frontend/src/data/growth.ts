@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-13",
- "commits": 1479,
+ "generated": "2026-12-15",
+ "commits": 1481,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 145320,
+ "lines": 145818,
  "days": [
   {
    "d": "2026-10-21",
@@ -315,10 +315,17 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-13",
-   "n": 21,
-   "cum": 1479,
-   "add": 9865,
-   "del": 421
+   "n": 22,
+   "cum": 1480,
+   "add": 9927,
+   "del": 448
+  },
+  {
+   "d": "2026-12-15",
+   "n": 1,
+   "cum": 1481,
+   "add": 524,
+   "del": 10
   }
  ],
  "marks": [
@@ -803,7 +810,14 @@ export const GROWTH: Growth = {
    "title": "Слова: новый вид и умный поиск",
    "summary": "Страница «Слова» стала красивее, а под полем поиска появились подсказки: что искал чаще всего, что искал недавно и однокоренные слова.",
    "items": 7,
-   "cum": 1479
+   "cum": 1480
+  },
+  {
+   "d": "2026-12-15",
+   "title": "Печать на корейском: перевод и статистика",
+   "summary": "В тренажёре печати под словом и предложением теперь виден перевод, а внизу ведётся статистика: скорость, точность и клавиши, на которых чаще ошибаешься.",
+   "items": 5,
+   "cum": 1481
   }
  ]
 }
