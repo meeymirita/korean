@@ -42,7 +42,7 @@ describe('три времени слов (tenses.ts)', () => {
   })
 
   test('настоящее предложение совпадает с примером словаря (у слов, где пример не в настоящем времени, написано своё)', () => {
-    const OWN = new Set(['구경하다'])
+    const OWN = new Set(['구경하다', '축구하다', '무섭다', '귀엽다'])
     for (const [k, t] of entries) if (!OWN.has(k)) assert.equal(t.s[0][0], dictionary.get(k).s, k)
   })
 

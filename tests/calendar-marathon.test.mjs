@@ -22,11 +22,12 @@ describe('праздничный марафон: план на 11 дней (docs
     assert.ok(ms < 3000, `план считался ${ms} мс`)
   })
 
-  test('каждое слово STUDY ровно в одном дне, дни по 98–99 слов', () => {
+  test('каждое слово STUDY ровно в одном дне, дни поровну (разница не больше одного слова)', () => {
     const all = plan.flatMap(d => d.words.map(w => w.n))
     assert.equal(all.length, STUDY.length)
     assert.equal(new Set(all).size, STUDY.length)
-    for (const d of plan) assert.ok(d.words.length >= 98 && d.words.length <= 99, `день ${d.no}: ${d.words.length}`)
+    const lo = Math.floor(STUDY.length / plan.length)
+    for (const d of plan) assert.ok(d.words.length >= lo && d.words.length <= lo + 1, `день ${d.no}: ${d.words.length}`)
   })
 
   test('грамматика только из вкладки «1A + Мои карточки»: 42 темы, каждая в одном дне, без книг 1B и 2A', () => {
