@@ -7,6 +7,7 @@ import GuestAccess from '@/components/cabinet/GuestAccess.vue'
 import StorageBlock from '@/components/cabinet/StorageBlock.vue'
 import BackupBlock from '@/components/cabinet/BackupBlock.vue'
 import TwoFaBlock from '@/components/cabinet/TwoFaBlock.vue'
+import HomeModeBlock from '@/components/cabinet/HomeModeBlock.vue'
 import { GOAL_OPTIONS, WEEK_DAYS_RANGE, WEEK_OK_OPTIONS } from '@/data/levels'
 import { weekGoalSettings } from '@/data/weekgoal'
 import { CATN } from '@/data/korean/words'
@@ -271,6 +272,8 @@ async function refreshPublic() {
         <div v-for="j in journey" :key="j.t"><b>{{ j.n }}</b><small>{{ j.t }}</small></div>
       </div>
     </div>
+
+    <HomeModeBlock v-if="progress.unlocked && !progress.isGuest" />
 
     <div class="st-block">
       <h3>Цель дня</h3>
