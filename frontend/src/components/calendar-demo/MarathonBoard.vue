@@ -233,7 +233,7 @@ const SOURCES = [
       <div>
         <h2>Праздничный марафон: 30 декабря — 9 января</h2>
         <p>
-          Все слова платформы ({{ allMarathonWords }}) и вся пройденная грамматика вкладки «1A + Мои карточки» ({{ plan.reduce((n, d) => n + d.topics.length, 0) }} темы) поровну на {{ MARATHON_DAYS }} дней.
+          Все слова платформы ({{ allMarathonWords }}) и вся пройденная грамматика вкладки «1A» ({{ plan.reduce((n, d) => n + d.topics.length, 0) }} темы) поровну на {{ MARATHON_DAYS }} дней.
           Выучено слов: <b>{{ allMarathonKnown }}</b> из {{ allMarathonWords }}. Дел сделано: <b>{{ cal.marathonDone.value }}</b> из {{ cal.marathonTotal.value }}.
         </p>
       </div>

@@ -5,12 +5,12 @@ export interface Growth { generated: string; commits: number; first: { d: string
 
 export const GROWTH: Growth = {
  "generated": "2026-12-15",
- "commits": 1487,
+ "commits": 1488,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 147801,
+ "lines": 147834,
  "days": [
   {
    "d": "2026-10-21",
@@ -322,10 +322,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-15",
-   "n": 7,
-   "cum": 1487,
-   "add": 2676,
-   "del": 239
+   "n": 8,
+   "cum": 1488,
+   "add": 2796,
+   "del": 269
   }
  ],
  "marks": [
@@ -817,7 +817,7 @@ export const GROWTH: Growth = {
    "title": "Урок 8-2: 6 новых слов, ㅂ 불규칙 и 못",
    "summary": "Слова урока 8-2 из «Входящих» внесены в словарь, а две заглушки «впереди» стали полными карточками.",
    "items": 5,
-   "cum": 1487
+   "cum": 1488
   }
  ]
 }

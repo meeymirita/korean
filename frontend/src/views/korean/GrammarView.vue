@@ -40,7 +40,7 @@ const siteImages = useSiteImagesStore()
 const isOk = (g: { id: string; st: string }) => g.st === 'ok'
 /** Вкладка 0: свои карточки (без номера урока: с Лерой и сам, книга 1A); 3: то же по книге 1B; 4: по книге 2A; 1 и 2: карточки уроков видеокурса */
 const PARTS = [
-  { id: 0, label: '1A + Мои карточки', sub: 'С Лерой и свои' },
+  { id: 0, label: '1A', sub: 'С Лерой и свои' },
   { id: 3, label: '1B', sub: 'Книга 1B · 9–16' },
   { id: 4, label: '2A', sub: 'Книга 2A' },
   { id: 1, label: 'Часть 1', sub: 'Видеокурс · уроки 1–30' },
@@ -193,6 +193,17 @@ onMounted(() => {
         <option v-for="v in VIEWS" :key="v.id" :value="v.id">{{ v.label }}</option>
       </UiSelect>
     </div>
+    <div v-if="cur === 0" class="gbook" role="note">
+      <div class="gbook-head">
+        <span class="gbook-star" aria-hidden="true">✳︎</span>
+        <div class="gbook-text">
+          <b>Книга 서울대 한국어+ 1A пройдена</b>
+          <small>Все темы книги разобраны с Лерой и закреплены</small>
+        </div>
+        <NuxtLink class="gbook-link" to="/korean/book-plan">График уроков →</NuxtLink>
+        <span class="gbook-date" aria-label="Дата: 26 декабря 2026">26.12.2026</span>
+      </div>
+    </div>
     <p v-if="!shown.length" class="gempty">Ничего не найдено.</p>
     <GrammarShelf v-if="view === 'shelf'" :cards="shown" :no-book-label="cur === 0 ? 'Мои карточки · Книга 1A' : 'Карточки уроков'" @open="id => open(id, cur === 0 || cur === 3 || cur === 4)" />
     <ol v-else-if="view === 'list'" class="glist">
@@ -251,6 +262,16 @@ onMounted(() => {
 .glr .gk { flex: none; font-weight: 700; }
 .glr .gt { flex: 1; min-width: 0; color: var(--muted); font-size: 14px; }
 .gempty { color: var(--muted); margin: 20px 0 0; }
+.gbook-head { display: flex; align-items: center; gap: 14px; }
+.gbook { margin: 16px 0 0; padding: 14px 18px; border: 1px solid rgba(214, 77, 169, .25); border-radius: 18px; background: linear-gradient(100deg, rgba(255, 224, 240, .85), rgba(222, 236, 255, .85)); }
+.gbook-star { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, .8); color: var(--pink, #d64da9); font-size: 20px; }
+.gbook-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gbook-text b { font-size: 16px; font-weight: 700; }
+.gbook-text small { color: var(--muted); font-size: 13px; }
+.gbook-link { flex: none; color: #5b7fe0; font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.gbook-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.gbook-date { flex: none; padding: 6px 14px; border-radius: 99px; background: rgba(255, 255, 255, .85); color: var(--pink, #d64da9); font-weight: 700; font-size: 14px; letter-spacing: .02em; }
+@media (max-width: 640px) { .gbook-date { display: none; } .gbook-head { flex-wrap: wrap; } }
 .pill.ph { cursor: pointer; color: #fff; background: var(--pink, #d64da9); border-color: transparent; }
 .pill.ph:hover { opacity: .85; }
 </style>
