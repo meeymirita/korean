@@ -1,6 +1,6 @@
 # Покрытие тестами (только цифры, без порога): раз в неделю и по кнопке «Run workflow».
 # Отдельно от CI, чтобы не удлинять проверку каждого коммита. Итог виден на странице запуска (Summary).
-# Считаются тесты сервера без базы (backend/test) и тесты сайта (frontend/test); тесты из tests/ сюда не входят.
+# Считаются тесты сервера с временной PostgreSQL (backend/test) и тесты сайта (frontend/test); тесты из tests/ сюда не входят.
 name: Coverage
 
 on:
@@ -16,6 +16,23 @@ jobs:
     name: Покрытие (сервер и сайт)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/korean_test
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/korean_test
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: korean_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d korean_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -32,7 +49,11 @@ jobs:
         run: |
           npm --prefix frontend ci
           npm --prefix backend ci
+
+      - name: Клиент и схема Prisma
+        run: |
           npm --prefix backend run db:generate
+          npm --prefix backend run db:migrate
 
       - name: Покрытие сервера
         run: |
