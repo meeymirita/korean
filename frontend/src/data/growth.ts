@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-15",
- "commits": 1495,
+ "generated": "2026-12-22",
+ "commits": 1505,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 148797,
+ "lines": 148845,
  "days": [
   {
    "d": "2026-10-21",
@@ -322,10 +322,24 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-15",
-   "n": 15,
-   "cum": 1495,
-   "add": 3997,
-   "del": 487
+   "n": 16,
+   "cum": 1496,
+   "add": 4046,
+   "del": 505
+  },
+  {
+   "d": "2026-12-21",
+   "n": 4,
+   "cum": 1500,
+   "add": 330,
+   "del": 20
+  },
+  {
+   "d": "2026-12-22",
+   "n": 5,
+   "cum": 1505,
+   "add": 54,
+   "del": 27
   }
  ],
  "marks": [
@@ -817,7 +831,14 @@ export const GROWTH: Growth = {
    "title": "График уроков с Лерой",
    "summary": "Новая закрытая страница «График уроков»: все уроки по книгам 1A и 1B лесенкой по субботам, снизу старт, вверх идут уроки.",
    "items": 5,
-   "cum": 1495
+   "cum": 1496
+  },
+  {
+   "d": "2026-12-22",
+   "title": "Повторение уроков 7 и 8",
+   "summary": "В словаре появились шесть слов и восемь примеров из рабочей тетради.",
+   "items": 2,
+   "cum": 1505
   }
  ]
 }

@@ -11,8 +11,26 @@ design/
 .output
 .data
 
-# Claude Code skills (npx skills add), локально для инструмента, не для проекта
-.agents/
+# Личные материалы и записи о занятиях остаются на этом компьютере
+/материалы/
+/plan-and-fixes/
+
+# В Git идут только инструкции проекта
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/new-lesson/
+!/.agents/skills/korean-api/
+!/.agents/skills/homework-pdf/
+!/.agents/skills/new-words/
+!/.agents/skills/grammar-card/
+!/.agents/skills/check-sentences/
+!/.agents/skills/new-page/
+!/.agents/skills/new-trainer/
+!/.agents/skills/after-change/
+/.agents/skills/*/*
+!/.agents/skills/*/SKILL.md
+!/.agents/skills/new-lesson/continuation.md
 .claude/*
 !.claude/skills/
 skills-lock.json
