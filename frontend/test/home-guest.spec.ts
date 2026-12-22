@@ -33,6 +33,21 @@ describe('главная: без входа и со входом', () => {
     w.unmount()
   })
 
+  it('закат, пауза и смена фразы работают независимо', async () => {
+    const w = await mountSuspended(HomeLightView, { route: '/' })
+    const first = w.get('.pair').text()
+    await w.get('.sun').trigger('click')
+    await w.get('.pause').trigger('click')
+    expect(w.get('main').classes()).toEqual(expect.arrayContaining(['evening', 'paused']))
+    expect(w.get('.pair').text()).toBe(first)
+    await w.get('.phrase').trigger('click')
+    expect(w.get('.pair').text()).not.toBe(first)
+    await w.get('.sun').trigger('click')
+    expect(w.get('main').classes()).not.toContain('evening')
+    expect(w.get('main').classes()).toContain('paused')
+    w.unmount()
+  })
+
   it('со входом всё на месте', async () => {
     who.unlocked = true
     const w = await mountSuspended(HomeLightView, { route: '/' })
