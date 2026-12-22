@@ -39,6 +39,7 @@
 
 Gitleaks ищет ключи и токены во всей истории git (репозиторий открытый). OSV-Scanner сверяет три `package-lock.json` с базой osv.dev;
 шаг информационный (команда кончается `|| true`, чтобы PR не краснел), блокирует только `npm audit --audit-level=high` в `ci.yml`. Запуск: push в `main`, pull request, раз в неделю.
+В `backend/package.json` для Prisma 7.10.1 закреплён `mysql2` 3.25.0 через `overrides` ([исправление GHSA-f763-mv98-7rv9](https://github.com/advisories/GHSA-f763-mv98-7rv9)). При обновлении Prisma проверь, можно ли убрать это ограничение без возврата уязвимости. Проект использует PostgreSQL.
 Исключения в `.gitleaks.toml`: два ложных срабатывания (имя ключа `PREFS_KEY` в `manhwa.state.ts`, тест `shortcuts.test.mjs`); новое срабатывание сначала проверь, настоящий секрет перевыпусти.
 Локально: `docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 detect --source /repo --redact` (на этой истории идёт несколько минут).
 
