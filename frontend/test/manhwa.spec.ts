@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
+import StoryShelf from '@/views/korean/StoryShelf.vue'
 import ManhwaView from '@/views/korean/ManhwaView.vue'
 
 // Манхва: полка книг, список глав открытой книги, отметки «прочитано» и пустая полка без папки на Диске.
@@ -46,13 +47,13 @@ describe('ManhwaView', () => {
     const w = await mountSuspended(ManhwaView, { route: '/korean/manhwa?tab=stories' })
     await flushPromises()
     expect(w.get('.story').text()).toContain('История')
-    expect(w.get('.story').attributes('href')).toContain('story=demo')
+    expect(w.get('.story').attributes('href')).toContain('/korean/story?id=demo')
     expect(calls).not.toContain('GET /api/manhwa/_stories/demo')
     w.unmount()
   })
 
   it('открывает историю без скриптов и меняет ширину с клавиатуры', async () => {
-    const w = await mountSuspended(ManhwaView, { route: '/korean/manhwa?tab=stories&story=demo' })
+    const w = await mountSuspended(StoryShelf, { route: '/korean/story?id=demo' })
     await flushPromises()
     expect(w.get('iframe').attributes('sandbox')).toBe('allow-same-origin')
     expect(w.get('aside').text()).toContain('Где?')

@@ -28,8 +28,9 @@ watch(() => route.path, visit, { immediate: true })
 watch(() => route.fullPath, () => (peek.value = false))
 
 /** Режим «только задание»: боковое меню спрятано, страница на всю ширину. Выбор помнится на устройстве; клавиша F переключает. */
-/** Страница без бокового меню, на всю ширину (отчёт): назад ведёт кнопка на самой странице. */
-const bare = computed(() => route.path === '/korean/report')
+/** Страница без бокового меню, на всю ширину (отчёт или отдельное дело): назад ведёт кнопка на самой странице. */
+const readingStory = computed(() => route.path === '/korean/story')
+const bare = computed(() => readingStory.value || route.path === '/korean/report')
 const FOCUS_KEY = 'focus_mode'
 const focus = ref(false)
 try {
@@ -118,12 +119,12 @@ onBeforeUnmount(() => {
     </aside>
     <button v-if="focus && !bare" class="side-show" title="Наведи, чтобы открыть меню; нажми, чтобы закрепить (клавиша F)" aria-label="Показать меню" @mouseenter="peekOpen" @mouseleave="peekClose()" @focus="peekOpen" @click="setFocus(false)">☰ Меню</button>
     <main class="study-main">
-      <Breadcrumbs />
+      <Breadcrumbs v-if="!readingStory" />
       <AuthGate v-if="route.meta.private && !progress.unlocked" />
       <GuestBlocked v-else-if="guestBlocked" />
       <NuxtPage v-else />
     </main>
-    <div class="topbar-fixed">
+    <div v-if="!readingStory" class="topbar-fixed">
       <ClientOnly><VoiceButton /></ClientOnly>
       <ClientOnly><MusicButton /></ClientOnly>
       <NotificationsBell v-if="progress.unlocked" />

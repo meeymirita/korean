@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { fetchT, LONG_TIMEOUT } from '@/lib/http'
+import { askConfirm } from '@/composables/useConfirm'
+import { useToastStore } from '@/stores/toast'
 import { useProgressStore } from '@/stores/progress'
 
 interface Story {
@@ -18,15 +20,19 @@ interface Story {
 
 const route = useRoute()
 const progress = useProgressStore()
+const toast = useToastStore()
 const catalog = ref<Story[]>()
-const current = computed(() => catalog.value?.find(item => item.slug === route.query.story))
+const reading = computed(() => route.path === '/korean/story')
+const current = computed(() => reading.value ? catalog.value?.find(item => item.slug === route.query.id) : undefined)
 const source = ref('')
+const notes = ref('')
 const error = ref(false)
 const storageError = ref(false)
 const split = ref(62)
 const reader = ref<HTMLElement>()
 const dragging = ref(false)
 const frame = ref<HTMLIFrameElement>()
+const help = ref<HTMLDialogElement>()
 const page = ref(1)
 const prefix = 'manhwa_stories_'
 const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">`
@@ -55,6 +61,7 @@ async function openStory(story?: Story) {
   error.value = false
   page.value = 1
   if (!story) return
+  notes.value = recall(story.slug + '_notes') ?? ''
   try {
     const data = await load(story.slug)
     if (!data.html) throw new Error()
@@ -79,6 +86,31 @@ function recall(key: string) {
     return null
   }
 }
+async function clearWriting() {
+  const story = current.value
+  const doc = frame.value?.contentDocument
+  if (!story || !doc) return
+  const confirmed = await askConfirm({
+    title: 'Очистить ответы и заметки?',
+    text: `Все записи в деле «${story.title}» исчезнут из этого браузера. Восстановить их не получится.`,
+    ok: 'Очистить',
+    danger: true,
+  })
+  if (!confirmed || current.value !== story || frame.value?.contentDocument !== doc) return
+
+  const key = prefix + story.slug + '_'
+  try {
+    for (const name of Object.keys(localStorage)) {
+      if (name.startsWith(key) && /^(notes|q\d+)$/.test(name.slice(key.length))) localStorage.removeItem(name)
+    }
+  } catch {
+    return toast.error('Не удалось очистить записи в браузере')
+  }
+  notes.value = ''
+  for (const field of doc.querySelectorAll('textarea')) field.value = ''
+  toast.ok('Ответы и заметки очищены')
+}
+
 function resize(value: number) {
   split.value = Math.max(35, Math.min(78, Math.round(value)))
 }
@@ -105,6 +137,16 @@ function ready() {
   const doc = frame.value?.contentDocument
   const story = current.value
   if (!doc || !story || !doc.querySelector('#p1')) return
+  // Встроенное дело заполняет панель без серых полей печатного макета.
+  const style = doc.createElement('style')
+  style.media = 'screen'
+  style.textContent = `
+    body { background: white; }
+    main { max-width: none; }
+    main > section { margin: 0; box-shadow: none; }
+    main > section + section { border-top: 1px solid #dfe6eb; }
+  `
+  doc.head.append(style)
   const key = story.slug + '_'
   for (const field of doc.querySelectorAll<HTMLTextAreaElement>('textarea[id]')) {
     if (!/^q\d+$/.test(field.id)) continue
@@ -146,9 +188,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-if="current" class="toolbar">
-    <RouterLink :to="{ query: { tab: 'stories' } }">← К историям</RouterLink>
-    <template v-if="source">
+  <div v-if="reading" class="toolbar">
+    <RouterLink to="/korean/manhwa?tab=stories">← К историям</RouterLink>
+    <h1 v-if="current">{{ current.title }}</h1>
+    <template v-if="source && current">
+      <button class="how" aria-haspopup="dialog" @click="help?.showModal()">Как пользоваться</button>
       <button :disabled="page <= 1" aria-label="Предыдущая страница" @click="jump(page - 1)">←</button>
       <span>{{ page }} / {{ current.pages }}</span>
       <button :disabled="page >= current.pages" aria-label="Следующая страница" @click="jump(page + 1)">→</button>
@@ -171,18 +215,26 @@ onMounted(() => {
     />
     <aside>
       <small>{{ current.series }} · Дело {{ current.number }}</small>
-      <h2>{{ current.title }}</h2>
+      <h2>Описание</h2>
       <p>{{ current.description }}</p>
       <h3>Что выяснить</h3>
       <ol><li v-for="question in current.questions" :key="question">{{ question }}</li></ol>
-      <p class="hint">{{ storageError ? 'Браузер не сохраняет записи.' : 'Ответы и страница сохраняются в этом браузере.' }}</p>
+      <p class="hint">{{ storageError ? 'Браузер не сохраняет записи.' : 'Ответы, заметки и страница сохраняются в этом браузере.' }}</p>
       <button @click="jump(3)">К уликам</button>
       <button @click="jump(current.pages)">Моя версия</button>
+      <label class="notes" for="story-notes">Заметки</label>
+      <textarea
+        id="story-notes" v-model="notes" rows="6"
+        placeholder="Записывай улики, новые слова и свои догадки…"
+        @input="remember(current.slug + '_notes', ($event.target as HTMLTextAreaElement).value)"
+      />
+      <button class="clear-writing" @click="clearWriting">Очистить ответы и заметки</button>
     </aside>
   </div>
+  <p v-else-if="reading" role="status">Такой истории нет на полке.</p>
   <div v-else class="cards">
     <p v-if="!catalog.length">Здесь появятся учебные истории.</p>
-    <RouterLink v-for="item in catalog" :key="item.slug" class="story" :to="{ query: { tab: 'stories', story: item.slug } }">
+    <RouterLink v-for="item in catalog" :key="item.slug" class="story" :to="{ path: '/korean/story', query: { id: item.slug } }">
       <img :src="item.cover" alt="" />
       <div>
         <small>{{ item.series }} · Дело {{ item.number }}</small>
@@ -193,9 +245,31 @@ onMounted(() => {
       </div>
     </RouterLink>
   </div>
+  <Teleport to="body">
+    <dialog v-if="current" ref="help" class="instructions" aria-labelledby="story-help">
+      <small>{{ current.title }} · Дело {{ current.number }}</small>
+      <h2 id="story-help">Как расследовать дело</h2>
+      <ol>
+        <li><b>Прочитай завязку на странице 2.</b> Вопросы из блока «Что выяснить» помогут понять, какие детали искать.</li>
+        <li><b>Изучи улики.</b> Листай стрелками ← → или прокручивай историю. «К уликам» и «목록» открывают меню на странице 3. Нажми на улику, чтобы перейти к ней.</li>
+        <li><b>Пиши прямо на линиях под вопросами.</b> Отвечай по-корейски, сложные выводы можно записать по-русски. Ответы можно менять. Кнопка под заметками стирает все ответы и заметки этого дела после подтверждения.</li>
+        <li><b>Нажми «Моя версия».</b> На странице {{ current.pages }} запиши свои выводы. Кнопка только открывает страницу. Автоматической проверки нет. Для самопроверки открой отдельный файл «Ответы» из папки дела.</li>
+      </ol>
+      <p v-if="storageError" role="alert">Браузер не сохраняет записи. Скопируй ответы перед выходом.</p>
+      <p v-else>«К историям» вернёт на полку. Ответы, заметки и страница сохраняются автоматически только в этом браузере. На сервер они не отправляются.</p>
+      <p class="resize-tip">Потяни разделитель между панелями, чтобы изменить их ширину. Двойной щелчок вернёт исходный размер.</p>
+      <button autofocus @click="help?.close()">Вернуться к делу</button>
+    </dialog>
+  </Teleport>
 </template>
 
 <style scoped>
+.instructions { box-sizing: border-box; width: min(550px, 94vw); max-height: 88dvh; padding: clamp(18px, 4vw, 30px); border: 1px solid #dfe3ef; border-radius: 22px; background: #fff; color: #242b49; line-height: 1.5; font-size: 15px; overscroll-behavior: contain; }
+.instructions::backdrop { background: rgb(17 24 48 / 48%); }
+.instructions small { color: #50628b; }
+.instructions ol { margin: 16px 0; }
+.instructions p { font-size: 14px; }
+.instructions button { width: 100%; margin-top: 8px; background: #e6edff; color: #263d75; border: 1px solid #d0dbf5; font-weight: 700; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(345px, 100%), 1fr)); gap: 18px; }
 .story, aside { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; color: inherit; line-height: 1.55; }
 .story { text-decoration: none; transition: transform .18s; }
@@ -207,13 +281,19 @@ h2 { font-size: 23px; margin: 6px 0; line-height: 1.2; }
 p, li { margin: 10px 0; }
 ol { padding-left: 22px; }
 .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.toolbar a { margin-right: auto; color: inherit; }
+.toolbar h1 { margin: 0 auto 0 12px; font-size: clamp(18px, 2vw, 26px); line-height: 1.25; }
+.toolbar a { color: inherit; }
 button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font: inherit; cursor: pointer; color: inherit; }
 button:hover { border-color: var(--gold); }
 button:disabled { opacity: .4; }
 aside button { margin: 4px; }
-.reader { display: grid; grid-template-columns: minmax(0, var(--split)) 24px minmax(0, 1fr); height: 75dvh; }
-iframe { width: 100%; height: 100%; border: 0; border-radius: 16px; background: var(--line); }
+.clear-writing { margin: 12px 0 0; width: 100%; font-size: 14px; }
+.clear-writing:hover { border-color: #b74350; }
+.notes { display: block; margin: 18px 0 8px; font-size: 17px; font-weight: 700; }
+#story-notes { display: block; box-sizing: border-box; width: 100%; min-height: 120px; resize: vertical; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; line-height: 1.55; }
+#story-notes:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+.reader { display: grid; grid-template-columns: minmax(0, var(--split)) 24px minmax(0, 1fr); height: calc(100dvh - 92px); min-height: 380px; }
+iframe { width: 100%; height: 100%; border: 0; border-radius: 16px; background: white; }
 aside { overflow: auto; overflow-wrap: anywhere; }
 [role=separator] { display: grid; place-items: center; cursor: col-resize; touch-action: none; }
 [role=separator]::before { content: ''; width: 5px; height: 74px; border-radius: 6px; background: var(--muted); }
@@ -221,6 +301,11 @@ aside { overflow: auto; overflow-wrap: anywhere; }
 .dragging { user-select: none; }
 .dragging iframe { pointer-events: none; }
 @media (max-width: 760px) {
+  .toolbar { flex-wrap: wrap; }
+  .toolbar .how { order: 2; font-size: 14px; }
+  .resize-tip { display: none; }
+  .toolbar h1 { order: 1; width: 100%; margin: 4px 0; }
+  .toolbar a { margin-right: auto; }
   .reader { display: flex; flex-direction: column; height: auto; gap: 12px; }
   [role=separator] { display: none; }
   iframe { height: 72dvh; }

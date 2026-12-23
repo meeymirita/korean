@@ -799,7 +799,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.shelf-tabs { width: fit-content; margin: 0 0 16px; }
 .note { margin: 16px 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); grid-auto-rows: 1fr; gap: 16px; margin: 18px 0 0; padding: 0; list-style: none; }
 .shelf > li { display: flex; }
@@ -855,6 +854,8 @@ onBeforeUnmount(() => {
 .search { flex: 1 1 200px; min-width: 0; }
 .seg { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
 .seg button { padding: 5px 12px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.shelf-tabs { width: fit-content; margin: 20px 0; }
+.shelf-tabs button { padding: 9px 20px; font-size: 15px; }
 .seg button.on { background: color-mix(in srgb, var(--gold) 22%, var(--surface)); font-weight: 700; }
 .cont { display: flex; align-items: center; gap: 16px; width: 100%; margin: 16px 0 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 22px; background: linear-gradient(135deg, color-mix(in srgb, var(--gold) 14%, var(--surface)), var(--surface)); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform .15s, border-color .15s; }
 .cont:hover { transform: translateY(-2px); border-color: var(--gold); }

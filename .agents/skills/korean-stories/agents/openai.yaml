@@ -1,0 +1,4 @@
+interface:
+  display_name: "Тайны Сеула"
+  short_description: "Подготовка, проверка и выпуск корейских детективов"
+  default_prompt: "Используй $korean-stories для нового дела серии «Тайны Сеула»."

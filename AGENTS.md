@@ -16,6 +16,7 @@
 
 | Просьба | Инструкция |
 |---|---|
+| Детективы «Тайны Сеула», истории на корейском, полка историй манхвы | [korean-stories](.agents/skills/korean-stories/SKILL.md) |
 | Новый урок, файлы Леры, сверка фото или PDF | [new-lesson](.agents/skills/new-lesson/SKILL.md) |
 | Проверка тетради или набора, работа с API, картинками, материалами | [korean-api](.agents/skills/korean-api/SKILL.md) |
 | Задания для печати, лист по грамматике, таблица ошибок | [homework-pdf](.agents/skills/homework-pdf/SKILL.md) |

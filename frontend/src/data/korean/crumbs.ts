@@ -7,7 +7,7 @@ export interface Crumb {
 }
 
 /** Страницы, открывающиеся из другой страницы: id родителя. Вкладки справочника (group 'ref') родителя получают отдельно. */
-const PARENT: Record<string, string> = { particles: 'trainers', pairs: 'trainers', translate: 'trainers', syllables: 'trainers', pics: 'trainers', keyboard: 'trainers', forms: 'words', report: 'cabinet', 'vlog-study': 'vlog', kgu: 'grammar', lesson: 'grammar', 'book-plan': 'grammar', 'korea-plan': 'services' }
+const PARENT: Record<string, string> = { story: 'manhwa', particles: 'trainers', pairs: 'trainers', translate: 'trainers', syllables: 'trainers', pics: 'trainers', keyboard: 'trainers', forms: 'words', report: 'cabinet', 'vlog-study': 'vlog', kgu: 'grammar', lesson: 'grammar', 'book-plan': 'grammar', 'korea-plan': 'services' }
 
 /** Вкладки кабинета (?tab=…); «Обзор» без параметра. */
 export const CABINET_TABS: Record<string, string> = {
@@ -22,6 +22,7 @@ export const CABINET_TABS: Record<string, string> = {
 
 /** Вкладки и режимы страниц, которые переключаются на месте, но записаны в адрес: id страницы → параметр и подписи значений. */
 const PAGE_TABS: Record<string, { param: string; labels: Record<string, string> }> = {
+  manhwa: { param: 'tab', labels: { stories: 'Истории' } },
   cabinet: { param: 'tab', labels: CABINET_TABS },
   today: { param: 'tab', labels: { list: 'Чек-лист', history: 'История' } },
   trainers: { param: 'mode', labels: { type: 'Напиши перевод' } },
