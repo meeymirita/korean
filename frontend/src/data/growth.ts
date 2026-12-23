@@ -5,12 +5,12 @@ export interface Growth { generated: string; commits: number; first: { d: string
 
 export const GROWTH: Growth = {
  "generated": "2026-12-22",
- "commits": 1511,
+ "commits": 1512,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 148918,
+ "lines": 148935,
  "days": [
   {
    "d": "2026-10-21",
@@ -336,10 +336,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-22",
-   "n": 10,
-   "cum": 1511,
-   "add": 200,
-   "del": 81
+   "n": 11,
+   "cum": 1512,
+   "add": 406,
+   "del": 228
   }
  ],
  "marks": [
@@ -838,7 +838,14 @@ export const GROWTH: Growth = {
    "title": "Сеул на главной странице",
    "summary": "На главной можно переключаться между дневным видом Сеула и закатом.",
    "items": 2,
-   "cum": 1511
+   "cum": 1512
+  },
+  {
+   "d": "2026-12-23",
+   "title": "Новый вид главной раздела корейского языка",
+   "summary": "Правило дня теперь на фоне дневного Сеула, а под календарём виден город на закате.",
+   "items": 2,
+   "cum": 1512
   }
  ]
 }

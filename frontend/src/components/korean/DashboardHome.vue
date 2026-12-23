@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import Icon from '@/components/Icon.vue'
 import { themed } from '@/lib/themed'
+import day from '@/assets/home/seoul-day.webp'
+import sunset from '@/assets/home/seoul-sunset.webp'
 import catWave from '@/assets/home/dash/cat-wave.webp'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -41,8 +43,7 @@ const words = withSeed('home-words:' + dayKey(), () => shuffle(D).slice(0, 5))
 
 /** Фоны трёх блоков меняются в режиме редактирования (шестерёнка в углу блока): подмена хранится на сервере и видна всем. */
 const siteImages = useSiteImagesStore()
-/** Положение стандартного фона: лицо Юны в верхней трети картинки, поэтому y = 28% */
-const PLACE = { hero: { x: 62, y: 28, zoom: 1 }, words: { x: 50, y: 50, zoom: 1 }, quote: { x: 55, y: 28, zoom: 1 } }
+const PLACE = { hero: { x: 50, y: 53, zoom: 1 }, words: { x: 50, y: 50, zoom: 1 }, quote: { x: 50, y: 50, zoom: 1 } }
 const editBlock = (id: keyof typeof PLACE) => window.dispatchEvent(new CustomEvent('site-image-edit', { detail: { key: 'block-' + id, place: PLACE[id] } }))
 
 const rule = HOME_RULE
@@ -79,7 +80,7 @@ const openDay = useQueryParam('day', '', week.value.map(c => c.key))
   <div class="dash">
     <div class="dcol">
       <section class="hero">
-        <BlockBgLayer id="hero" :place="PLACE.hero" veil />
+        <BlockBgLayer id="hero" :place="PLACE.hero" :fallback="day" />
         <button v-if="siteImages.editMode" class="gear" title="Фон блока" aria-label="Настроить фон блока" @click="editBlock('hero')">⚙︎</button>
         <div class="hero-in">
           <span class="eyebrow">СЕЙЧАС ИЗУЧАЕМ · УРОВЕНЬ 1A</span>
@@ -103,7 +104,6 @@ const openDay = useQueryParam('day', '', week.value.map(c => c.key))
 
       <section class="panel wpanel" :class="{ pic: siteImages.items['block-words']?.src }">
         <BlockBgLayer id="words" />
-        <span class="spark s1" aria-hidden="true">✦</span><span class="spark s2" aria-hidden="true">✧</span><span class="spark s3" aria-hidden="true">✦</span>
         <div class="sh"><h3>▤ Слова на сегодня</h3><span class="shr"><RouterLink to="/korean/words" class="tbtn">Все слова →</RouterLink><button v-if="siteImages.editMode" class="gear in" title="Фон блока" aria-label="Настроить фон блока" @click="editBlock('words')">⚙︎</button></span></div>
         <div class="words">
           <RouterLink v-for="(w, i) in words" :key="w.n" :to="{ path: '/korean/words', query: { q: w.k } }" class="word" :class="'c' + (i % 5)">
@@ -163,7 +163,7 @@ const openDay = useQueryParam('day', '', week.value.map(c => c.key))
       </section>
 
       <section class="panel quote">
-        <BlockBgLayer id="quote" :place="PLACE.quote" veil />
+        <BlockBgLayer id="quote" :place="PLACE.quote" :fallback="sunset" />
         <button v-if="siteImages.editMode" class="gear" title="Фон блока" aria-label="Настроить фон блока" @click="editBlock('quote')">⚙︎</button>
         <p>Корея — это не только язык, но и новые возможности, люди и мечты. ♡</p>
         <RouterLink to="/korean/today">Всё получится →</RouterLink>
@@ -175,8 +175,8 @@ const openDay = useQueryParam('day', '', week.value.map(c => c.key))
 </template>
 
 <style scoped>
-.dash { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(285px, 1fr); gap: 18px; margin-top: 8px; }
-.dcol { display: grid; align-content: start; gap: 16px; min-width: 0; }
+.dash { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(285px, 1fr); gap: 14px; margin-top: 8px; }
+.dcol { display: grid; align-content: start; gap: 14px; min-width: 0; }
 /* левая колонка короче правой: лишняя высота делится поровну между «Сейчас изучаем» и «Слова на сегодня», чтобы обе колонки заканчивались на одной линии с «Всё получится» (пустого места снизу нет) */
 .dcol:first-child { display: flex; flex-direction: column; }
 .dcol:first-child > .hero, .dcol:first-child > .wpanel { flex: 1 1 auto; }
@@ -187,25 +187,21 @@ const openDay = useQueryParam('day', '', week.value.map(c => c.key))
   box-shadow: var(--shadow); min-width: 0; }
 .sh { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 15px; }
 .sh h3 { margin: 0; font-size: 16px; }
-.tbtn { color: #7371ed; font-size: 12px; padding: 4px; }
+.tbtn { color: #6054bb; font-size: 13px; padding: 4px; }
 .tbtn:hover { color: var(--pink); }
 
-/* ===== «Сейчас изучаем» (котика `assets/home/dash/cat-sleep.webp` убрали временно) ===== */
-.hero { min-height: 290px; position: relative; overflow: hidden; border-radius: 22px; color: #fff; padding: 28px;
-  background: radial-gradient(circle at 78% 30%, rgba(255, 214, 244, .55), transparent 45%),
-    linear-gradient(115deg, #6a5bc0, #8c78da 55%, #b7a2ee);
-  box-shadow: var(--shadow); }
-.hero::before { content: "✦      ✧         ✦"; position: absolute; right: 20px; top: 16px; color: #ffe3f6;
-  font-size: 22px; letter-spacing: 14px; opacity: .85; }
-.hero-in { position: relative; z-index: 2; max-width: 52%; }
-.eyebrow { display: inline-block; background: rgba(255, 255, 255, .88); color: #5b4fb3; border-radius: 30px; padding: 7px 12px; font-size: 12px; font-weight: 600; }
-.hero h2 { font-size: 34px; margin: 17px 0 2px; }
-.hero h3 { font-size: 17px; font-weight: 600; margin: 0 0 12px; }
-.hero p { max-width: 300px; line-height: 1.55; font-size: 14px; color: #f0edff; margin: 0 0 14px; }
-.primary { display: inline-block; padding: 13px 19px; border-radius: 28px; background: #fff;
-  color: #5b4fb3; font-weight: 700; transition: .2s; }
-.primary:hover { filter: brightness(1.04); transform: translateY(-1px); }
-
+.hero { min-height: 270px; position: relative; overflow: hidden; border-radius: 22px; padding: 26px 30px;
+  display: flex; align-items: center; background: #fffbff; border: 1px solid white; box-shadow: var(--shadow); }
+.hero::before, .quote::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.hero::before { background: linear-gradient(90deg, #fffbff 1%, #fffbffed 30%, #fffbffad 50%, transparent 78%); }
+.hero-in { position: relative; z-index: 2; width: 60%; overflow-wrap: anywhere; }
+.eyebrow { color: #ae4073; font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+.hero h2 { font-size: clamp(32px, 4vw, 54px); line-height: 1.2; margin: 13px 0 6px; }
+.hero h3 { font-size: 18px; font-weight: 600; margin: 0 0 12px; }
+.hero p { max-width: min(300px, 90%); line-height: 1.55; font-size: 15px; margin: 0 0 14px; }
+.primary { display: inline-block; padding: 13px 19px; border-radius: 28px; background: var(--ink);
+  color: white; font-size: 15px; font-weight: 700; transition: .2s; }
+.primary:hover { background: #554488; transform: translateY(-1px); }
 
 /* шестерёнка настройки фона */
 .gear { position: absolute; z-index: 4; top: 12px; right: 12px; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
@@ -215,49 +211,42 @@ const openDay = useQueryParam('day', '', week.value.map(c => c.key))
 .shr { display: inline-flex; align-items: center; gap: 8px; }
 .hero .gear { top: 14px; right: 14px; }
 .quote .gear { top: 10px; right: 10px; }
-.hero::before { z-index: 1; }
 
-/* ===== «Слова на сегодня»: пастельная подложка и цветные карточки ===== */
-.wpanel { position: relative; overflow: hidden; border-color: #fff;
-  background: radial-gradient(circle at 12% 0%, rgba(255, 214, 244, .75), transparent 42%), radial-gradient(circle at 92% 100%, rgba(173, 224, 255, .75), transparent 45%),
-    linear-gradient(135deg, #f6efff, #eef3ff 60%, #fdf1fb); }
+.wpanel { position: relative; overflow: hidden; background: #ffffffdb; }
 .wpanel.pic { background: none; }
-.wpanel > :not(.bgl):not(.spark) { position: relative; z-index: 1; }
-.spark { position: absolute; z-index: 0; color: #c9b8f5; opacity: .7; pointer-events: none; user-select: none; }
-.spark.s1 { top: 14px; left: 46%; font-size: 14px; }
-.spark.s2 { bottom: 12px; left: 8px; font-size: 18px; color: #f2b6e3; }
-.spark.s3 { bottom: 20px; right: 20px; font-size: 13px; color: #a9d3f5; }
+.wpanel > :not(.bgl) { position: relative; z-index: 1; }
 .words { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-.word { --a: #c3a7ff; --b: #a8c7ff; position: relative; overflow: hidden; background: rgba(255, 255, 255, .82); border: 1px solid #fff; border-radius: 18px; padding: 16px 11px 12px;
-  box-shadow: 0 6px 16px rgba(124, 108, 200, .12); transition: transform .2s, box-shadow .2s; min-width: 0; }
-.word::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: linear-gradient(90deg, var(--a), var(--b)); }
-.word:hover { transform: translateY(-4px); box-shadow: 0 12px 24px rgba(124, 108, 200, .22); }
-.word.c1 { --a: #f8b9e9; --b: #c3a7ff; }
-.word.c2 { --a: #9de4ff; --b: #a8c7ff; }
-.word.c3 { --a: #ffd6a8; --b: #f8b9e9; }
-.word.c4 { --a: #b8f0d2; --b: #9de4ff; }
-.wn { position: absolute; top: 12px; right: 9px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, var(--a), var(--b));
-  color: #fff; font-size: 10px; font-style: normal; font-weight: 700; }
-.word strong { display: block; font-size: 20px; margin-bottom: 6px; padding-right: 18px; overflow-wrap: anywhere; }
-.word small { display: block; color: var(--muted); font-size: 11px; line-height: 1.6; }
-.word small:nth-of-type(2) { margin-top: 4px; padding-top: 5px; border-top: 1px dashed #ddd6f7; color: #4d4a86; font-size: 12px; font-weight: 600; }
+.word { --tint: #c3a7ff; background: linear-gradient(145deg, #fff, var(--tint) 240%); border: 1px solid #fff; border-radius: 18px;
+  padding: 13px; overflow-wrap: anywhere; transition: transform .2s, box-shadow .2s; min-width: 0; }
+.word:hover { transform: translateY(-4px); box-shadow: 0 12px 24px rgba(124, 108, 200, .15); }
+.word.c1 { --tint: #f8b9e9; }
+.word.c2 { --tint: #9de4ff; }
+.word.c3 { --tint: #ffd6a8; }
+.word.c4 { --tint: #b8f0d2; }
+.wn { display: block; height: 20px; color: #655791; font-size: 12px; font-style: normal; font-weight: 700; }
+.word strong { display: block; font-size: 20px; margin-bottom: 6px; }
+.word small { display: block; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.word small:nth-of-type(2) { margin-top: 4px; padding-top: 5px; border-top: 1px dashed #ddd6f7; color: #4d4a86; font-size: 13px; font-weight: 600; }
 
 /* ===== Быстрый доступ: стикеры ===== */
 .quick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-.quick a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px 6px 12px; border-radius: 22px;
-  background: rgba(255, 255, 255, .6); border: 1px solid #fff; font-size: 12px; text-align: center; transition: .2s; }
-.quick a:hover { background: rgba(255, 255, 255, .95); }
-.quick .qi { width: 54px; height: 54px; object-fit: contain; }
+.quick a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 8px 4px; border-radius: 16px;
+  background: #f6f3ff; border: 1px solid #fff; font-size: 12px; text-align: center; transition: .2s; overflow-wrap: anywhere; }
+.quick a:nth-child(3n+1) { background: #fff0f5; }
+.quick a:nth-child(3n+2) { background: #eaf5ff; }
+.quick a:hover { transform: translateY(-3px); }
+.quick .qi { width: 46px; height: 46px; object-fit: contain; }
 .quick b { font-weight: 600; line-height: 1.25; }
 .quick .qlock { position: absolute; top: 8px; right: 8px; width: 14px; height: 14px; opacity: .7; }
 
-.phrase { position: relative; overflow: hidden; }
-.phrase-cat { position: absolute; right: 8px; top: 6px; width: 104px; height: auto; pointer-events: none; user-select: none; }
+.phrase { position: relative; overflow: hidden; background: linear-gradient(120deg, #fffbfd, #ffeaf3); }
+.phrase-cat { position: absolute; right: 15px; top: 15px; width: 86px; height: auto; pointer-events: none; user-select: none; }
 .phrase .label, .phrase .ph { padding-right: 96px; }
-.phrase .label { font-size: 12px; color: #7771d4; }
-.phrase .ph { margin-top: 16px; }
+.phrase .label { font-size: 16px; font-weight: 700; color: #ae4073; }
+.phrase .ph { margin-top: 12px; }
+.phrase .ph:last-child { padding-right: 0; }
 .phrase .ph + .ph { padding-top: 14px; border-top: 1px solid var(--line-soft); }
-.phrase .kr { font-size: 23px; font-weight: 700; margin: 0 0 4px; }
+.phrase .kr { font-size: 21px; font-weight: 700; margin: 0 0 4px; }
 .phrase .tr { color: var(--muted); font-size: 13px; }
 
 .pline { height: 10px; background: #eeeafd; border-radius: 10px; overflow: hidden; margin: 15px 0; }
@@ -272,29 +261,36 @@ const openDay = useQueryParam('day', '', week.value.map(c => c.key))
 .locked { display: block; font-size: 13px; color: var(--muted); }
 
 .month { font-size: 11px; color: var(--muted); margin-bottom: 10px; text-transform: capitalize; }
-.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 9px 7px; text-align: center; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; text-align: center; }
 .cal span { font-size: 10px; color: var(--muted); padding: 4px 0; }
-.cal .cell { display: grid; place-items: center; aspect-ratio: 1; border: 0; border-radius: 50%; background: #f3efff; color: #8a83c8; font: inherit; font-size: 11px; cursor: pointer; transition: transform .15s; }
+.cal .cell { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; width: 100%; max-width: 44px; justify-self: center; border: 0; border-radius: 50%; background: #f3efff; color: #514789; font: inherit; font-size: 13px; cursor: pointer; transition: transform .15s; }
 .cal .cell:hover, .cal .cell:focus-visible { transform: scale(1.1); }
-.cal .cell:hover:not(.done), .cal .cell:focus-visible:not(.done) { background: #e7defb; }
-.cal .cell.done { background: linear-gradient(135deg, #a8c7ff, #c3a7ff); color: #fff; }
-.cal .cell.today { outline: 2px solid #ed9fe1; outline-offset: 2px; }
+.cal .cell:hover:not(.done, .today), .cal .cell:focus-visible:not(.done, .today) { background: #e7defb; }
+.cal .cell.done { background: linear-gradient(135deg, #6851b4, #7655bf); color: #fff; }
+.cal .cell.today { background: var(--ink); color: white; }
+.cal .cell.today.done { outline: 2px solid #ed9fe1; outline-offset: 1px; }
 
 /* ===== «Корея — это не только язык…» ===== */
-.quote { min-height: 150px; background: linear-gradient(120deg, #7f78d8, #a8a0ee 55%, #e3b4ea); color: #fff; position: relative; overflow: hidden; }
-.quote p { max-width: 90%; line-height: 1.65; font-size: 14px; position: relative; z-index: 1; margin: 0 0 14px; }
+.quote { min-height: 150px; background: #433964; color: #fff; position: relative; overflow: hidden; }
+.quote::before { background: linear-gradient(90deg, #282044ed, #3420519e 60%, transparent); }
+.quote p { max-width: 72%; line-height: 1.65; font-size: 14px; position: relative; z-index: 1; margin: 0 0 14px; }
 .quote a { display: inline-block; background: #fff; color: #5c60b5; border-radius: 25px; padding: 10px 15px; font-size: 12px; position: relative; z-index: 1; font-weight: 600; }
 
-@media (max-width: 1100px) {
-  .words { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
-  .dash { grid-template-columns: 1fr; }
+@container (max-width: 960px) {
+  .dash { grid-template-columns: minmax(0, 1fr); }
   .dcol:last-child { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 760px) {
-    .quick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .dcol:last-child { grid-template-columns: 1fr; }
-  .hero-in { max-width: 100%; }
-  .hero { min-height: 280px; padding: 23px; }
-  .hero h2 { font-size: 30px; }
+@container (max-width: 650px) {
+  .quick { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .dcol:last-child { grid-template-columns: minmax(0, 1fr); }
+  .hero-in { width: 100%; }
+  .hero { padding: 20px; }
+  .hero::before { background: linear-gradient(90deg, #fffbff, #fffbffbd 65%, #fffbff30); }
+  .words { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .word:last-child { grid-column: 1 / -1; }
+  .panel { padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quick a, .primary, .word, .cal .cell { transition: none; }
 }
 </style>
