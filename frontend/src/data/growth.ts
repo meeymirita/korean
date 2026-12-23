@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-22",
- "commits": 1512,
+ "generated": "2026-12-23",
+ "commits": 1513,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 148935,
+ "lines": 149000,
  "days": [
   {
    "d": "2026-10-21",
@@ -340,6 +340,13 @@ export const GROWTH: Growth = {
    "cum": 1512,
    "add": 406,
    "del": 228
+  },
+  {
+   "d": "2026-12-23",
+   "n": 1,
+   "cum": 1513,
+   "add": 157,
+   "del": 103
   }
  ],
  "marks": [
@@ -842,10 +849,10 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-23",
-   "title": "Новый вид главной раздела корейского языка",
-   "summary": "Правило дня теперь на фоне дневного Сеула, а под календарём виден город на закате.",
+   "title": "Истории на полке манхвы",
+   "summary": "Вкладка «Истории» открывает учебные детективы на корейском.",
    "items": 2,
-   "cum": 1512
+   "cum": 1513
   }
  ]
 }

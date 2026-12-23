@@ -31,6 +31,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     calls.push(`${init?.method ?? 'GET'} ${url}`)
+    if (url === '/api/manhwa/_stories/catalog') return Response.json({ stories: [{ slug: 'demo', title: 'История', questions: ['Где?'], pages: 5 }] })
+    if (url === '/api/manhwa/_stories/demo') return Response.json({ html: '<section id="p1">Улика</section>' })
     if (url === '/api/manhwa') return new Response(JSON.stringify({ books: shelfEmpty ? [] : BOOKS }))
     if (url === '/api/manhwa/love-quest') return new Response(JSON.stringify({ chapters: CHAPTERS }))
     if (url.startsWith('/api/manhwa/_state') || url.startsWith('/api/manhwa/_prefs')) return new Response('{}')
@@ -40,6 +42,28 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('ManhwaView', () => {
+  it('показывает карточку истории без загрузки её текста', async () => {
+    const w = await mountSuspended(ManhwaView, { route: '/korean/manhwa?tab=stories' })
+    await flushPromises()
+    expect(w.get('.story').text()).toContain('История')
+    expect(w.get('.story').attributes('href')).toContain('story=demo')
+    expect(calls).not.toContain('GET /api/manhwa/_stories/demo')
+    w.unmount()
+  })
+
+  it('открывает историю без скриптов и меняет ширину с клавиатуры', async () => {
+    const w = await mountSuspended(ManhwaView, { route: '/korean/manhwa?tab=stories&story=demo' })
+    await flushPromises()
+    expect(w.get('iframe').attributes('sandbox')).toBe('allow-same-origin')
+    expect(w.get('aside').text()).toContain('Где?')
+    const handle = w.get('[role="separator"]')
+    await handle.trigger('keydown', { key: 'ArrowRight' })
+    expect(handle.attributes('aria-valuenow')).toBe('65')
+    await handle.trigger('keydown', { key: 'Home' })
+    expect(handle.attributes('aria-valuenow')).toBe('35')
+    w.unmount()
+  })
+
   it('полка: книги с числом глав, поиск по названию', async () => {
     const w = await mountSuspended(ManhwaView, { route: '/korean/manhwa' })
     await flushPromises()

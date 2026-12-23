@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import StoryShelf from './StoryShelf.vue'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import { fetchT } from '@/lib/http'
 import { swrRead, swrWrite } from '@/lib/swr'
@@ -26,6 +27,7 @@ const route = useRoute()
 const router = useRouter()
 const headers = () => ({ Authorization: `Bearer ${progress.bearer}` })
 
+const stories = computed(() => route.query.tab === 'stories')
 const books = ref<Book[]>([])
 const chapters = ref<Chapter[]>([])
 const loaded = ref(false)
@@ -615,8 +617,13 @@ onBeforeUnmount(() => {
 
 <template>
   <div v-if="!slug" class="wrap mh">
-    <SectionHead id="manhwa" sub="выбери манхву: внутри главы, отметки «прочитано» и продолжение с того места, где остановился" />
-    <p v-if="!loaded" class="note">Загружаю…</p>
+    <SectionHead id="manhwa" :sub="stories ? 'Учебные истории на корейском языке' : 'выбери манхву: внутри главы, отметки «прочитано» и продолжение с того места, где остановился'" />
+    <div class="seg shelf-tabs" role="group" aria-label="Раздел полки">
+      <button :class="{ on: !stories }" :aria-pressed="!stories" @click="router.push({ query: {} })">Манхва</button>
+      <button :class="{ on: stories }" :aria-pressed="stories" @click="router.push({ query: { tab: 'stories' } })">Истории</button>
+    </div>
+    <StoryShelf v-if="stories" />
+    <p v-else-if="!loaded" class="note">Загружаю…</p>
     <p v-else-if="failed" class="note">Манхвы пока нет: на Яндекс.Диске нет папки <code>korean_manhwa</code> с манхвой внутри (или сервер её не видит). Положи туда главы: <code>node scripts/manhwa-import.mjs &lt;папка&gt; love-quest "Love Quest"</code>, потом <code>node scripts/manhwa-upload.mjs love-quest</code>.</p>
     <template v-else>
     <button v-if="continueBook" class="cont" @click="openAt(continueBook.slug, summary(continueBook).nextN!)">
@@ -792,6 +799,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.shelf-tabs { width: fit-content; margin: 0 0 16px; }
 .note { margin: 16px 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); grid-auto-rows: 1fr; gap: 16px; margin: 18px 0 0; padding: 0; list-style: none; }
 .shelf > li { display: flex; }

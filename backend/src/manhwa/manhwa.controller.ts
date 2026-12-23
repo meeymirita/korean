@@ -144,6 +144,25 @@ export class ManhwaController {
     return { books }
   }
 
+  /** Закрытая полка историй. Даже документ с разметкой передаётся только внутри JSON. */
+  @Owner()
+  @Get('_stories/:id')
+  async story(@Param('id') id: string) {
+    if (!SLUG.test(id)) throw new NotFoundException()
+    const file = id + '.json'
+    try {
+      if (!this.disk.configured()) {
+        return JSON.parse(readFileSync(path.join(DATA_DIR, 'stories', file), 'utf8')) as object
+      }
+      const link = await this.diskLink(DISK_DIRS.stories + '/' + file)
+      const res = await fetch(link, { signal: AbortSignal.timeout(30_000) })
+      if (!res.ok) throw new Error(String(res.status))
+      return await res.json() as object
+    } catch {
+      throw new ServiceUnavailableException('История временно недоступна')
+    }
+  }
+
   /** Главы одной манхвы со страницами. */
   @Owner()
   @Get(':slug')

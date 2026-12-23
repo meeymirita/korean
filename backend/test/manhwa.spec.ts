@@ -26,6 +26,20 @@ function book(slug: string, chapters: unknown) {
 }
 
 describe('манхва', () => {
+  it('истории читаются из отдельной папки, без произвольных путей', async () => {
+    const link = vi.fn(async () => 'https://example.test/story')
+    const c = new ManhwaController({ configured: () => true, cachedLink: link } as never)
+    await expect(c.story('../other')).rejects.toThrow()
+    expect(link).not.toHaveBeenCalled()
+    const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ html: 'Текст' }))
+    try {
+      await expect(c.story('demo')).resolves.toEqual({ html: 'Текст' })
+      expect(link).toHaveBeenCalledWith('korean_stories/demo.json')
+    } finally {
+      request.mockRestore()
+    }
+  })
+
   it('полка: обложка главы подписана, список глав отдаёт ссылки на страницы', async () => {
     book('shelf-a', [{ n: 1, cv: 'cover.jpg', pages: [{ f: '001.jpg', w: 10, h: 20 }] }])
     const c = new ManhwaController(disk as never)
