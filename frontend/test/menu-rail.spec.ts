@@ -26,13 +26,20 @@ describe('меню-рейка: данные', () => {
     expect(inGroups.has('game')).toBe(true)
   })
 
+  it('переход к историям открывает полку, а в деле остаётся активной Манхва', () => {
+    expect(menuKidsFlat('manhwa').map(k => k.to)).toEqual(['/korean/manhwa', '/korean/manhwa?tab=stories'])
+    expect(menuActive('story', '/korean/manhwa', { tab: 'stories' })).toBe(true)
+    expect(menuActive('manhwa', '/korean/manhwa', { tab: 'stories' })).toBe(false)
+    expect(pageActive('manhwa', '/korean/story', { id: 'demo' })).toBe(true)
+  })
+
   it('рейка заполнена прежними пятнадцатью страницами', () => {
     expect(MENU_MAIN).toHaveLength(15)
     for (const id of MENU_MAIN) expect(menuItem(id), id).toBeTruthy()
   })
 
   it('подстраницы: только у страниц, где они есть («Карта», «Слова», «Сегодня» без панели), у каждой строки адрес и значок', () => {
-    for (const id of ['map', 'words', 'today', 'translate-sets', 'garden', 'manhwa', 'home']) expect(MENU_KIDS[id], id).toBeUndefined()
+    for (const id of ['map', 'words', 'today', 'translate-sets', 'garden', 'home']) expect(MENU_KIDS[id], id).toBeUndefined()
     for (const id of Object.keys(MENU_KIDS)) {
       expect(MENU_MAIN, `${id} не в рейке`).toContain(id)
       const kids = menuKidsFlat(id)

@@ -18,7 +18,7 @@ export const MENU_GROUPS: MenuGroup[] = [
   { id: 'learn', name: 'Учёба сегодня', icon: 'sun', ids: ['today', 'game', 'review', 'quick', 'mistakes', 'marks', 'trainers'] },
   { id: 'words', name: 'Слова и правила', icon: 'dict', ids: ['words', 'grammar', 'translate-sets', 'map', 'forms', 'kgu', 'lesson', 'book-plan', 'lab', 'know', 'particles', 'pairs', 'translate', 'syllables', 'pics', 'keyboard'] },
   { id: 'ref', name: 'Справочник', icon: 'book', ids: ['cheat', 'talk', 'expressions', 'hangul', 'alphabet', 'reading', 'sentences', 'numbers'] },
-  { id: 'live', name: 'Живая речь', icon: 'picture', ids: ['vlog', 'vlog-study', 'manhwa', 'clip', 'culture', 'sites'] },
+  { id: 'live', name: 'Живая речь', icon: 'picture', ids: ['vlog', 'vlog-study', 'manhwa', 'story', 'clip', 'culture', 'sites'] },
   { id: 'check', name: 'Помощь и проверка', icon: 'speech', ids: ['chat', 'talks', 'exam', 'garden'] },
   { id: 'me', name: 'Я и сервис', icon: 'heart', ids: ['cabinet', 'report', 'services', 'korea-plan'] },
 ]
@@ -56,6 +56,7 @@ const isRefTab = (id: string) => sections.some(s => s.id === id && s.group === '
 
 /** Адрес страницы меню. */
 export function menuTo(id: string): string {
+  if (id === 'story') return '/korean/manhwa?tab=stories'
   if (id === 'game') return '/game/home'
   if (id === 'trainers') return '/game/home?game=match'
   if (GAME_MODES.has(id)) return `/game/home?game=${id}`
@@ -65,6 +66,8 @@ export function menuTo(id: string): string {
 
 /** Совпадает ли страница меню с открытым адресом (режим игры сверяется по `?game=`). */
 export function menuActive(id: string, path: string, query: Record<string, unknown> = {}): boolean {
+  if (id === 'story') return path === '/korean/story' || (path === '/korean/manhwa' && query.tab === 'stories')
+  if (id === 'manhwa') return path === '/korean/manhwa' && query.tab !== 'stories'
   const [p, qs] = menuTo(id).split('?')
   if (qs) return path === p && query.game === qs.split('=')[1]
   if (id === 'game') return path.startsWith('/game') && !query.game
@@ -138,6 +141,7 @@ export const MENU_KIDS: Record<string, () => MenuKidSection[]> = {
   review: () => [{ items: pages(['mistakes', 'marks']) }],
   grammar: () => [{ items: pages(['forms', 'kgu', 'lesson', 'book-plan', 'lab', 'know']) }],
   chat: () => [{ items: pages(['talks']) }],
+  manhwa: () => [{ items: pages(['manhwa', 'story']) }],
   vlog: () => [{ items: pages(['vlog-study', 'clip', 'culture', 'sites']) }],
 }
 
@@ -157,6 +161,7 @@ export function kidActive(to: string, path: string, query: Record<string, unknow
 
 /** Значок рейки подсвечен, когда открыта сама страница или одна из её подстраниц (режим игры, вкладка, «Отчёт»). */
 export function pageActive(id: string, path: string, query: Record<string, unknown> = {}): boolean {
+  if (id === 'manhwa' && path === '/korean/story') return true
   if (id === 'game') return path.startsWith('/game')
   return menuActive(id, path, query) || menuKidsFlat(id).some(k => kidActive(k.to, path, query))
 }
