@@ -85,7 +85,7 @@ watch(lesson, openLesson)
     <SectionHead id="course" />
     <nav aria-label="Части курса">
       <button v-for="p in parts" :key="p.part" :aria-pressed="current === p" @click="part = String(p.part) as '1' | '2'">
-        Часть {{ p.part }} <small>{{ p.lessons.length }}</small>
+        <span>Часть {{ p.part }}</span> <small>{{ p.lessons.length }}</small>
       </button>
       <a v-for="doc in parts.flatMap(p => p.docs)" :key="doc.url" :href="doc.url" download>{{ doc.name }} · DOCX</a>
     </nav>
@@ -127,13 +127,14 @@ watch(lesson, openLesson)
 <style scoped>
 .course { --tint: color-mix(in srgb, var(--gold) 12%, var(--surface)); }
 nav, button { display: flex; align-items: center; gap: 10px; }
-nav { flex-wrap: wrap; margin-bottom: 18px; }
+nav { flex-wrap: wrap; gap: 16px; margin: 20px 0; }
 button, summary { cursor: pointer; color: inherit; font: inherit; }
 button { border: 0; background: transparent; padding: 12px; text-align: left; border-radius: 12px; font-size: 14px; line-height: 1.45; }
 button:hover, button[aria-current], button[aria-pressed=true] { background: var(--tint); }
 button[aria-current], button[aria-pressed=true] { font-weight: 700; }
-nav button { padding: 9px 16px; border-radius: 24px; border: 1px solid var(--line); background: var(--surface); }
+nav button { gap: 14px; white-space: nowrap; padding: 8px 14px; border-radius: 24px; border: 1px solid var(--line); background: var(--surface); }
 nav button[aria-pressed=true] { border-color: var(--gold); }
+nav small { min-width: 24px; padding: 3px 6px; border-radius: 20px; text-align: center; background: color-mix(in srgb, var(--gold) 15%, transparent); }
 nav a { margin-left: auto; }
 a, b, small { color: var(--gold); font-weight: 700; }
 a { font-size: 14px; }
@@ -150,6 +151,10 @@ section small { min-width: 50px; }
 video, iframe, audio { display: block; width: 100%; border: 0; border-radius: 12px; }
 video { background: #141525; aspect-ratio: 16/9; max-height: 60vh; }
 iframe { height: 65vh; margin-bottom: 10px; }
+@media (max-width: 480px) {
+  nav { gap: 12px; margin: 16px 0; }
+  nav button { gap: 8px; padding: 7px 9px; }
+}
 @media (max-width: 799px) {
   .desk { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   nav a { margin-left: 0; }
