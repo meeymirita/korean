@@ -120,7 +120,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="pe">
+  <div ref="host" class="pe">
     <p v-if="state.error" class="err" role="alert">{{ state.error }}</p>
     <p v-else-if="state.loading" class="muted">Открываю PDF…</p>
     <template v-else>
@@ -133,7 +133,7 @@ defineExpose({
           <template v-else>Текст самого PDF не меняется: пометки и выделения ложатся поверх страницы и сохраняются новой версией.</template>
         </span>
       </div>
-      <div ref="host" class="pe-pages" :class="{ pick: tool !== 'none' }">
+      <div class="pe-pages" :class="{ pick: tool !== 'none' }">
         <div v-for="pg in pages" :key="pg.n" class="pg" :data-n="pg.n" :style="{ width: `${pg.w * state.scale}px`, height: `${pg.h * state.scale}px` }" @click="onPage($event, pg)">
           <canvas :data-n="pg.n" :style="{ width: '100%', height: '100%' }" />
           <span v-if="pg.rotated && !readonly" class="rot">страница повёрнута: пометки недоступны</span>

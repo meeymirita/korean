@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import SectionHead from '@/components/korean/SectionHead.vue'
 import { useQueryParam } from '@/composables/useQueryParam'
 import { useProgressStore } from '@/stores/progress'
-import { fetchT } from '@/lib/http'
+import { fetchBytes, fetchT } from '@/lib/http'
 
 interface Material { name: string; type: string; url: string }
 interface Lesson { id: string; num: string; title: string }
@@ -18,6 +18,25 @@ const number = useQueryParam('lesson', '', numbers)
 const lesson = computed(() => current.value?.lessons.find(l => l.num === number.value) ?? current.value?.lessons[0])
 const files = ref<Material[]>([])
 const active = ref<Material>()
+const PdfViewer = defineAsyncComponent(() => import('@/components/cabinet/files/PdfEditor.vue'))
+const pdf = ref<ArrayBuffer>()
+const pdfError = ref(false)
+
+watch(active, async (item, _, onCleanup) => {
+  pdf.value = undefined
+  pdfError.value = false
+  if (item?.type !== 'pdf') return
+  let stale = false
+  onCleanup(() => { stale = true })
+  try {
+    const { bytes, status } = await fetchBytes(item.url)
+    if (status !== 200) throw new Error()
+    if (!stale) pdf.value = bytes
+  } catch {
+    if (!stale) pdfError.value = true
+  }
+})
+
 const loading = ref(true)
 const error = ref('')
 const mediaError = ref(false)
@@ -109,12 +128,16 @@ watch(lesson, openLesson)
         <p v-else-if="!active">Материалы пока не загружены.</p>
         <template v-else>
           <video v-if="active.type === 'mp4'" :key="active.url" :src="active.url" controls playsinline preload="metadata" @error="mediaError = true" />
-          <iframe v-else-if="active.type === 'pdf'" :src="active.url" :title="active.name" />
+          <div v-else-if="active.type === 'pdf'" :key="active.url" class="pdf">
+            <PdfViewer v-if="pdf" :data="pdf" readonly />
+            <p v-else-if="pdfError" role="alert">Не удалось загрузить PDF. <button @click="select({ ...active })">Повторить</button></p>
+            <p v-else role="status">Загружаю PDF…</p>
+          </div>
           <audio v-else :key="active.url" :src="active.url" controls preload="none" @error="mediaError = true" />
           <p v-if="mediaError" role="alert">Не удалось начать воспроизведение. <button @click="openLesson">Обновить ссылки</button></p>
           <a v-if="active.type === 'pdf'" :href="active.url" target="_blank" rel="noopener">Открыть PDF в новой вкладке</a>
           <h3>Материалы урока</h3>
-          <button v-for="file in files" :key="file.url" :aria-pressed="active === file" @click="select(file)">
+          <button v-for="file in files" :key="file.url" :aria-pressed="active.url === file.url" @click="select(file)">
             <small>{{ file.type === 'mp4' ? 'Видео' : file.type === 'pdf' ? 'PDF' : 'Аудио' }}</small>
             {{ file.name }}
           </button>
@@ -148,9 +171,10 @@ section { padding: clamp(14px, 2vw, 26px); }
 h2 { font-size: clamp(19px, 2vw, 25px); margin: 6px 0 18px; line-height: 1.3; }
 h3 { margin: 20px 0 6px; font-size: 16px; }
 section small { min-width: 50px; }
-video, iframe, audio { display: block; width: 100%; border: 0; border-radius: 12px; }
+video, audio { display: block; width: 100%; border: 0; border-radius: 12px; }
 video { background: #141525; aspect-ratio: 16/9; max-height: 60vh; }
-iframe { height: 65vh; margin-bottom: 10px; }
+.pdf { max-height: 65vh; overflow: auto; margin-bottom: 10px; }
+.pdf :deep(.pe-pages) { justify-content: safe center; }
 @media (max-width: 480px) {
   nav { gap: 12px; margin: 16px 0; }
   nav button { gap: 8px; padding: 7px 9px; }
