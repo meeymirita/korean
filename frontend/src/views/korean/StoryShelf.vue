@@ -241,7 +241,7 @@ onMounted(() => {
         <h2>{{ item.title }}</h2>
         <span>{{ item.ko }} · {{ item.pages }} стр.</span>
         <p>{{ item.description }}</p>
-        <strong>Открыть дело →</strong>
+        <strong>Открыть историю →</strong>
       </div>
     </RouterLink>
   </div>

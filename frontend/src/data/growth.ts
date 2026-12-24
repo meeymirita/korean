@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-23",
- "commits": 1517,
+ "generated": "2026-12-24",
+ "commits": 1520,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 149568,
+ "lines": 149926,
  "days": [
   {
    "d": "2026-10-21",
@@ -347,6 +347,13 @@ export const GROWTH: Growth = {
    "cum": 1517,
    "add": 1160,
    "del": 151
+  },
+  {
+   "d": "2026-12-24",
+   "n": 3,
+   "cum": 1520,
+   "add": 411,
+   "del": 28
   }
  ],
  "marks": [
@@ -859,7 +866,7 @@ export const GROWTH: Growth = {
    "title": "Видеокурс в боковом меню",
    "summary": "В разделе «Курс» можно выбрать одну из двух частей и открыть урок по номеру.",
    "items": 2,
-   "cum": 1517
+   "cum": 1520
   }
  ]
 }
