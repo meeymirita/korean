@@ -35,6 +35,7 @@ export const DISK_DIRS = {
   grammar: 'korean_grammar',
   /** страницы купленного учебника Korean Grammar in Use: `<номер страницы книги>.webp` (`/api/kgu`, только владелец) */
   kgu: 'korean_kgu',
+  course: 'korean_course',
   /** файлы кабинета (Word, Excel, PDF): `<id файла>/v<номер> <имя>`, каждая версия отдельным файлом, ничего не стирается */
   files: 'korean_files',
 } as const

@@ -29,6 +29,7 @@
 | `yadisk/`, `video/` | Яндекс.Диск (копии, зеркало картинок), раздача видео 302-ссылкой на Диск (`docs/disk-and-telegram.md`); модуль `pic/` с фото Юны к грамматике удалён 2026-12-11 |
 | `cache/` | общий кэш (`CacheService`, отдельный Redis `redis-cache`, раздел «Кэш» ниже) |
 | `manhwa/` | манхва: список, главы, картинки с Диска и файловый кэш, состояние читалки (`/api/manhwa/_state`, `_prefs`), `docs/manhwa.md` |
+| `video/course.controller.ts` | Только владелец. `GET /api/course` читает две части и при первом обращении создаёт на Диске папку `korean_course`. `GET /api/course/lesson/:id` выдаёт подписанные ссылки на шесть часов. Видео и MP3 идут с Диска, WMA через FFmpeg, PDF открываются на сайте. Без Диска используется `DATA_DIR/course` с той же структурой. |
 | `kgu/` | страницы купленного учебника Korean Grammar in Use (`/api/kgu/pages`, `PUT/GET /api/kgu/pages/<номер страницы книги>`, только владелец; файлы `DATA_DIR/kgu/<номер>.webp`, в git их нет) и отметки «пройдено» с историей закрепления тем (`GET/PUT /api/kgu/state`, `meta.kgu_v1`; `docs/data.md`) |
 | `topik/` | результаты теста слов и пробников TOPIK I (`/api/topik`, только владелец) |
 | `booknotes/` | заметки под графиком уроков (`/api/book-notes`, по одной на книгу 1A–4B, только владелец; `docs/data.md`) |

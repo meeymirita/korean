@@ -132,6 +132,7 @@ const PAGES: Record<string, Seo> = {
   '/korean/story': { title: `Читать историю · ${BRAND}`, description: 'Учебная история на корейском языке с иллюстрациями, уликами и вопросами для самостоятельного расследования.', noindex: true },
   '/korean/manhwa': { title: `Манхва · ${BRAND}`, description: 'Манхва с главами лентой: листай, отмечай прочитанные главы и продолжай с того места, где остановился.', noindex: true },
   '/korean/lesson': { title: `Уроки по темам грамматики · ${BRAND}`, description: 'Уроки к ближайшим темам книги: правило, примеры и задания с разбором ошибок. Подготовка к занятию с учителем.', noindex: true },
+  '/korean/course': { title: `Курс корейского языка · ${BRAND}`, description: 'Видеоуроки корейского языка в двух частях с аудированием, рабочими тетрадями и ответами для самопроверки.', noindex: true },
   '/korean/kgu': { title: `Korean Grammar in Use: содержание · ${BRAND}`, description: 'Содержание учебника Korean Grammar in Use (Beginning): введение, начало, 24 урока и приложение с номерами страниц.', noindex: true },
   '/korean/sites': { title: `Полезные сайты · ${BRAND}`, description: DEFAULT.description, noindex: true },
   '/game/home': { title: `Игры на слова · ${BRAND}`, description: DEFAULT.description, noindex: true },

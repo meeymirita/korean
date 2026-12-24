@@ -60,6 +60,24 @@ await ev(`localStorage.clear(); localStorage.setItem('progress_token', ${JSON.st
 const tmp = mkdtempSync(path.join(tmpdir(), 'about-shots-'))
 const done = []
 for (const [name, to] of list) {
+  // На снимок курса не должны попасть купленные видео и материалы.
+  if (name === 'korean-course') {
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.pathname === '/korean/course') {
+      const original = window.fetch
+      const lessons = ['Знакомство с хангылем', 'Гласные и согласные', 'Правила чтения', 'Приветствие', 'Знакомство', 'В городе', 'В кафе']
+      window.fetch = (input, init) => {
+        const path = new URL(input.url || input, location.href).pathname
+        if (path === '/api/course') return Promise.resolve(Response.json([1, 2].map(part => ({
+          part, docs: [], lessons: lessons.map((title, i) => ({ id: String(i), title, num: part + '.' + (i + 1) }))
+        }))))
+        if (path.startsWith('/api/course/lesson/')) return Promise.resolve(Response.json([
+          { name: 'Произношение', type: 'mp3', url: 'about:blank' },
+          { name: 'Рабочая тетрадь', type: 'pdf', url: 'about:blank#pdf' }
+        ]))
+        return original.call(window, input, init)
+      }
+    }` })
+  }
   await send('Page.navigate', { url: BASE + to })
   await sleep(WAIT)
   // справка игры закрывается, плавающие кнопки и плашки прячутся

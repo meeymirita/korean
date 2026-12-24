@@ -18,7 +18,7 @@ export const MENU_GROUPS: MenuGroup[] = [
   { id: 'learn', name: 'Учёба сегодня', icon: 'sun', ids: ['today', 'game', 'review', 'quick', 'mistakes', 'marks', 'trainers'] },
   { id: 'words', name: 'Слова и правила', icon: 'dict', ids: ['words', 'grammar', 'translate-sets', 'map', 'forms', 'kgu', 'lesson', 'book-plan', 'lab', 'know', 'particles', 'pairs', 'translate', 'syllables', 'pics', 'keyboard'] },
   { id: 'ref', name: 'Справочник', icon: 'book', ids: ['cheat', 'talk', 'expressions', 'hangul', 'alphabet', 'reading', 'sentences', 'numbers'] },
-  { id: 'live', name: 'Живая речь', icon: 'picture', ids: ['vlog', 'vlog-study', 'manhwa', 'story', 'clip', 'culture', 'sites'] },
+  { id: 'live', name: 'Живая речь', icon: 'picture', ids: ['course', 'vlog', 'vlog-study', 'manhwa', 'story', 'clip', 'culture', 'sites'] },
   { id: 'check', name: 'Помощь и проверка', icon: 'speech', ids: ['chat', 'talks', 'exam', 'garden'] },
   { id: 'me', name: 'Я и сервис', icon: 'heart', ids: ['cabinet', 'report', 'services', 'korea-plan'] },
 ]
@@ -28,7 +28,7 @@ export const MENU_GROUPS: MenuGroup[] = [
  * Наведение на значок выдвигает панель **этой страницы** с её подстраницами (`menuKids`); у страницы без подстраниц («Карта», «Слова») панели нет.
  * Группы (`MENU_GROUPS`) остались для касания (телефон, iPad): там наведения нет, и в рейке «Главная» и шесть групп.
  */
-export const MENU_MAIN = ['home', 'cabinet', 'today', 'game', 'words', 'grammar', 'translate-sets', 'map', 'ref', 'review', 'chat', 'garden', 'exam', 'manhwa', 'vlog']
+export const MENU_MAIN = ['home', 'cabinet', 'today', 'game', 'words', 'grammar', 'translate-sets', 'map', 'ref', 'review', 'chat', 'garden', 'exam', 'course', 'manhwa', 'vlog']
 
 
 export interface MenuItem {

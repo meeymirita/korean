@@ -231,6 +231,7 @@ nomail
 NOPART
 noreading
 nosniff
+nostdin
 notetype
 Noto
 notopic

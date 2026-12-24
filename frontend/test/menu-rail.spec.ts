@@ -33,8 +33,10 @@ describe('меню-рейка: данные', () => {
     expect(pageActive('manhwa', '/korean/story', { id: 'demo' })).toBe(true)
   })
 
-  it('рейка заполнена прежними пятнадцатью страницами', () => {
-    expect(MENU_MAIN).toHaveLength(15)
+  it('курс доступен в рейке и в мобильной группе живой речи', () => {
+    expect(MENU_MAIN).toContain('course')
+    expect(MENU_GROUPS.find(g => g.id === 'live')?.ids).toContain('course')
+    expect(menuItem('course')?.owner).toBe(true)
     for (const id of MENU_MAIN) expect(menuItem(id), id).toBeTruthy()
   })
 

@@ -22,6 +22,7 @@ export const CABINET_TABS: Record<string, string> = {
 
 /** Вкладки и режимы страниц, которые переключаются на месте, но записаны в адрес: id страницы → параметр и подписи значений. */
 const PAGE_TABS: Record<string, { param: string; labels: Record<string, string> }> = {
+  course: { param: 'part', labels: { '2': 'Часть 2' } },
   manhwa: { param: 'tab', labels: { stories: 'Истории' } },
   cabinet: { param: 'tab', labels: CABINET_TABS },
   today: { param: 'tab', labels: { list: 'Чек-лист', history: 'История' } },
