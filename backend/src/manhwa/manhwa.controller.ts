@@ -147,17 +147,26 @@ export class ManhwaController {
   /** Закрытая полка историй. Даже документ с разметкой передаётся только внутри JSON. */
   @Owner()
   @Get('_stories/:id')
-  async story(@Param('id') id: string) {
+  async story(@Param('id') id: string, @Res({ passthrough: true }) response?: Response) {
     if (!SLUG.test(id)) throw new NotFoundException()
     const file = id + '.json'
     try {
-      if (!this.disk.configured()) {
-        return JSON.parse(readFileSync(path.join(DATA_DIR, 'stories', file), 'utf8')) as object
+      const read = async () => {
+        if (!this.disk.configured()) return JSON.parse(readFileSync(path.join(DATA_DIR, 'stories', file), 'utf8')) as object
+        const link = await this.diskLink(DISK_DIRS.stories + '/' + file)
+        const res = await fetch(link, { signal: AbortSignal.timeout(60_000) })
+        if (!res.ok) throw new Error(String(res.status))
+        return await res.json() as object
       }
-      const link = await this.diskLink(DISK_DIRS.stories + '/' + file)
-      const res = await fetch(link, { signal: AbortSignal.timeout(30_000) })
-      if (!res.ok) throw new Error(String(res.status))
-      return await res.json() as object
+      // Не кладём старые монолитные книги по 32 МБ в память сервера.
+      const part = /-img-\d+$/.test(id)
+      const ttl = id === 'catalog' ? 120 : part ? 3600 : 600
+      const data = this.disk.configured() && (part || id === 'catalog' || /-(fast|ru)$/.test(id))
+        ? await this.cacheSvc.wrapStale('owner:stories:' + id, ttl, ttl * 2, read)
+        : await read()
+      response?.vary('Authorization')
+      response?.setHeader('Cache-Control', 'private, max-age=' + ttl)
+      return data
     } catch {
       throw new ServiceUnavailableException('История временно недоступна')
     }

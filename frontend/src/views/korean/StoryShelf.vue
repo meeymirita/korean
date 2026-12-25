@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { fetchT, LONG_TIMEOUT } from '@/lib/http'
+import { fetchBytes, LONG_TIMEOUT } from '@/lib/http'
 import { askConfirm } from '@/composables/useConfirm'
 import { useToastStore } from '@/stores/toast'
 import { useProgressStore } from '@/stores/progress'
@@ -57,28 +57,62 @@ const reader = ref<HTMLElement>()
 const dragging = ref(false)
 const frame = ref<HTMLIFrameElement>()
 const imagesReady = ref(false)
+const loaded = ref(0)
+const total = ref(0)
+const stage = ref('Открываю историю')
+const missing = ref(false)
+let generation = 0
+let fastHtml = ''
+
 function picture(n: number) {
-  if (!imagesReady.value) return ''
+  if (!imagesReady.value || !loaded.value) return ''
   const src = frame.value?.contentDocument?.querySelector<HTMLImageElement>('#p' + n + ' img')?.src
-  return src?.startsWith('data:image/jpeg;base64,') ? src : ''
+  return src && /^data:image\/(jpeg|webp);base64,/.test(src) ? src : ''
 }
 const help = ref<HTMLDialogElement>()
 const page = ref(1)
 const prefix = 'manhwa_stories_'
 const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">`
 
-async function load(id: string) {
-  const res = await fetchT('/api/manhwa/_stories/' + encodeURIComponent(id), {
+interface Payload { stories?: Story[]; story?: Story; html?: string; pictures?: string[] }
+
+async function load(id: string, label?: string): Promise<Payload> {
+  const request = generation
+  if (label) {
+    stage.value = label
+    loaded.value = total.value = 0
+  }
+  const { status, bytes } = await fetchBytes('/api/manhwa/_stories/' + encodeURIComponent(id), {
     headers: { Authorization: 'Bearer ' + progress.bearer },
-  }, LONG_TIMEOUT)
-  if (!res.ok) throw new Error(String(res.status))
-  return await res.json() as { stories?: Story[]; html?: string }
+  }, LONG_TIMEOUT, (got, size) => {
+    if (label && request === generation) {
+      loaded.value = got
+      total.value = size
+    }
+  })
+  if (status !== 200) throw new Error(String(status))
+  return JSON.parse(new TextDecoder().decode(bytes)) as Payload
 }
 
 async function getCatalog() {
-  error.value = false
+  const request = ++generation
+  error.value = missing.value = imagesReady.value = false
+  source.value = fastHtml = ''
+  catalog.value = undefined
+  page.value = 1
+  const slug = route.query.id
   try {
-    const data = await load('catalog')
+    if (reading.value && typeof slug === 'string' && /^[a-z0-9-]{1,31}$/.test(slug)) {
+      const first = await load(slug + '-fast', 'Открываю текст и обложку').catch(() => null)
+      if (request !== generation) return
+      if (first?.story?.slug === slug && first.html) {
+        fastHtml = first.html
+        catalog.value = [first.story]
+        return
+      }
+    }
+    const data = await load('catalog', 'Открываю каталог')
+    if (request !== generation) return
     if (!Array.isArray(data.stories)) throw new Error()
     catalog.value = data.stories
     if (!reading.value) {
@@ -86,24 +120,60 @@ async function getCatalog() {
       selectedSeries.value = filters.value.find(item => item.series === saved)?.series ?? ''
     }
   } catch {
-    error.value = true
+    if (request === generation) error.value = true
   }
 }
 
 async function openStory(story?: Story) {
-  imagesReady.value = false
-  source.value = ''
-  error.value = false
-  page.value = 1
   if (!story) return
   notes.value = recall(story.slug + '_notes') ?? ''
   try {
-    const data = await load(story.slug)
-    if (!data.html) throw new Error()
-    if (current.value === story) source.value = '<!doctype html>' + policy + data.html.replace(/^<!doctype html>/i, '')
+    const html = fastHtml || (await load(story.slug, 'Открываю книгу')).html
+    if (!html) throw new Error()
+    if (current.value === story) {
+      loaded.value = total.value = 0
+      source.value = '<!doctype html>' + policy + html.replace(/^<!doctype html>/i, '')
+    }
   } catch {
     if (current.value === story) error.value = true
   }
+}
+
+// Два потока. При переходе через оглавление следующей загружается ближайшая к читателю часть.
+async function illustrations() {
+  const doc = frame.value?.contentDocument
+  const story = current.value
+  if (!doc || !story) return
+  const request = generation
+  const pending = Array.from(doc.images).filter(img => img.dataset.part && !img.hasAttribute('src'))
+  const queue = new Set(pending.map(img => img.dataset.part!))
+  missing.value = false
+  total.value = doc.images.length
+  loaded.value = total.value - pending.length
+  async function worker(slug: string) {
+    while (queue.size && request === generation) {
+      const distance = (img: HTMLImageElement) => Math.abs(Number(img.closest('section')?.id.slice(1)) - page.value)
+      const nearest = pending.filter(img => queue.has(img.dataset.part!)).sort((a, b) => distance(a) - distance(b))[0]
+      if (!nearest?.dataset.part) return
+      const part = nearest.dataset.part
+      queue.delete(part)
+      try {
+        if (!/^\d+$/.test(part)) throw new Error()
+        const { pictures } = await load(slug + '-img-' + part)
+        if (request !== generation) return
+        for (const img of pending.filter(el => el.dataset.part === part)) {
+          const src = pictures?.[Number(img.dataset.index)]
+          if (typeof src !== 'string' || !src.startsWith('data:image/webp;base64,')) throw new Error()
+          img.src = src
+          loaded.value++
+        }
+      } catch {
+        // Остальные части всё равно доступны. Повторно запросим только недостающие.
+      }
+    }
+  }
+  await Promise.all([worker(story.slug), worker(story.slug)])
+  if (request === generation) missing.value = loaded.value < total.value
 }
 
 function remember(key: string, value: string) {
@@ -178,6 +248,7 @@ function ready() {
   style.media = 'screen'
   style.textContent = `
     body { background: white; }
+    img[data-part]:not([src]) { background: #e6eeed; color: #355657; }
     main { max-width: none; }
     main > section { margin: 0; box-shadow: none; }
     main > section + section { border-top: 1px solid #dfe6eb; }
@@ -203,10 +274,14 @@ function ready() {
       remember(key + 'page', String(page.value))
     }
   })
-  jump(Number(recall(key + 'page')) || 1)
+  page.value = Number(recall(key + 'page')) || 1
+  jump(page.value)
+  void illustrations()
 }
 
 watch(current, openStory)
+watch(() => route.query.id, () => { if (reading.value) void getCatalog() })
+onBeforeUnmount(() => { generation++ })
 watch(split, async value => {
   remember('split', String(value))
   // При смене ширины страницы меняют высоту. Сохраняем место внутри текущей.
@@ -236,9 +311,13 @@ onMounted(() => {
   </div>
   <p v-if="error" role="alert">
     Не удалось загрузить {{ current ? 'историю' : 'список историй' }}.
-    <button @click="current ? openStory(current) : getCatalog()">Повторить</button>
+    <button @click="getCatalog">Повторить</button>
   </p>
-  <p v-else-if="!catalog || (current && !source)" role="status">Загружаю…</p>
+  <div v-else-if="!catalog || (current && !source)" class="loading" role="status">
+    <strong>{{ stage }}</strong>
+    <progress :value="total ? loaded : undefined" :max="total || 1" :aria-label="stage" />
+    <small v-if="loaded">{{ Math.ceil(loaded / 1024) }} КБ<span v-if="total"> из {{ Math.ceil(total / 1024) }} КБ</span></small>
+  </div>
   <div v-else-if="current" ref="reader" class="reader" :class="{ dragging }" :style="{ '--split': split + '%' }">
     <iframe ref="frame" :title="current.title" sandbox="allow-same-origin" :srcdoc="source" @load="ready" />
     <div
@@ -251,6 +330,11 @@ onMounted(() => {
     />
     <aside>
       <small>{{ current.series }} · Дело {{ current.number }}</small>
+      <div v-if="loaded < total" class="pictures">
+        <small>Иллюстрации · {{ loaded }} из {{ total }}</small>
+        <progress :value="loaded" :max="total" aria-label="Иллюстрации" />
+        <button v-if="missing" @click="illustrations">Догрузить картинки</button>
+      </div>
       <h2>Описание</h2>
       <p>{{ current.description }}</p>
       <h3>Что выяснить</h3>
@@ -311,6 +395,10 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.loading { display: grid; gap: 12px; margin: 12vh auto; width: min(440px, 100%); box-sizing: border-box; padding: 26px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); }
+progress { display: block; width: 100%; height: 12px; accent-color: #25645d; }
+.pictures { margin-block: 10px; }
+
 .instructions { box-sizing: border-box; width: min(550px, 94vw); max-height: 88dvh; padding: clamp(18px, 4vw, 30px); border: 1px solid #dfe3ef; border-radius: 22px; background: #fff; color: #242b49; line-height: 1.5; font-size: 15px; overscroll-behavior: contain; }
 .instructions::backdrop { background: rgb(17 24 48 / 48%); }
 .instructions small { color: #50628b; }

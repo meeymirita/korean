@@ -84,6 +84,20 @@ describe('ManhwaView', () => {
     again.unmount()
   })
 
+  it('по прямой ссылке показывает текст без скачивания каталога и полной книги', async () => {
+    const slow = fetch
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== '/api/manhwa/_stories/demo-fast') return slow(input, init)
+      return Response.json({ story: { slug: 'demo', title: 'Быстрая книга', pages: 5, questions: [] }, html: '<section id="p1">Завязка</section>' })
+    })
+    const w = await mountSuspended(StoryShelf, { route: '/korean/story?id=demo' })
+    await flushPromises()
+    expect(w.get('h1').text()).toBe('Быстрая книга')
+    expect(w.get('iframe').attributes('srcdoc')).toContain('Завязка')
+    expect(calls.filter(c => c.includes('_stories/'))).toEqual([])
+    w.unmount()
+  })
+
   it('открывает историю без скриптов и меняет ширину с клавиатуры', async () => {
     const w = await mountSuspended(StoryShelf, { route: '/korean/story?id=demo' })
     await flushPromises()

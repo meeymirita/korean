@@ -26,6 +26,24 @@ function book(slug: string, chapters: unknown) {
 }
 
 describe('манхва', () => {
+  it('кэширует части истории за проверкой владельца и разделяет кэш браузера по авторизации', async () => {
+    const link = vi.fn(async () => 'https://example.test/part')
+    const c = new ManhwaController({ configured: () => true, cachedLink: link } as never)
+    const response = { vary: vi.fn(), setHeader: vi.fn() }
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ pictures: ['кадр'] }))
+    try {
+      for (const id of ['catalog', 'demo-fast', 'demo-ru', 'demo-img-1']) {
+        await c.story(id, response as never)
+        expect(await c.story(id, response as never)).toEqual({ pictures: ['кадр'] })
+      }
+      expect(link).toHaveBeenCalledTimes(4)
+      expect(response.vary).toHaveBeenCalledWith('Authorization')
+      expect(response.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, max-age=3600')
+    } finally {
+      request.mockRestore()
+    }
+  })
+
   it('истории читаются из отдельной папки, без произвольных путей', async () => {
     const link = vi.fn(async () => 'https://example.test/story')
     const c = new ManhwaController({ configured: () => true, cachedLink: link } as never)
