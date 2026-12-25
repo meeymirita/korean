@@ -32,7 +32,10 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     calls.push(`${init?.method ?? 'GET'} ${url}`)
-    if (url === '/api/manhwa/_stories/catalog') return Response.json({ stories: [{ slug: 'demo', title: 'История', questions: ['Где?'], pages: 5 }] })
+    if (url === '/api/manhwa/_stories/catalog') return Response.json({ stories: [
+      { slug: 'demo', series: 'Тайны Сеула', title: 'История', questions: ['Где?'], pages: 5 },
+      { slug: 'spring', series: 'Любовь в Сеуле', title: 'Весна', questions: [], pages: 30 },
+    ] })
     if (url === '/api/manhwa/_stories/demo') return Response.json({ html: '<section id="p1">Улика</section>' })
     if (url === '/api/manhwa') return new Response(JSON.stringify({ books: shelfEmpty ? [] : BOOKS }))
     if (url === '/api/manhwa/love-quest') return new Response(JSON.stringify({ chapters: CHAPTERS }))
@@ -50,6 +53,31 @@ describe('ManhwaView', () => {
     expect(w.get('.story').attributes('href')).toContain('/korean/story?id=demo')
     expect(calls).not.toContain('GET /api/manhwa/_stories/demo')
     w.unmount()
+  })
+
+  it('фильтрует истории, помнит выбор и сбрасывает отсутствующую серию', async () => {
+    const shelf = async () => {
+      const w = await mountSuspended(StoryShelf, { route: '/korean/manhwa?tab=stories' })
+      await flushPromises()
+      return w
+    }
+    localStorage.setItem('manhwa_stories_series', 'Архив')
+    const w = await shelf()
+    expect(w.findAll('.story')).toHaveLength(2)
+    const buttons = w.findAll('.genres button')
+    expect(buttons.map(b => b.text())).toEqual(['Все 2', 'Детективы 1', 'Романтика и драма 1'])
+    await buttons[2]!.trigger('click')
+    expect(buttons[2]!.attributes('aria-pressed')).toBe('true')
+    expect(w.findAll('.story h2').map(el => el.text())).toEqual(['Весна'])
+    w.unmount()
+    const again = await shelf()
+    expect(again.findAll('.story h2').map(el => el.text())).toEqual(['Весна'])
+    await again.findAll('.genres button')[1]!.trigger('click')
+    expect(again.findAll('.story h2').map(el => el.text())).toEqual(['История'])
+    await again.findAll('.genres button')[0]!.trigger('click')
+    expect(again.findAll('.story')).toHaveLength(2)
+    expect(calls.filter(url => url.includes('_stories/') && !url.endsWith('catalog'))).toEqual([])
+    again.unmount()
   })
 
   it('открывает историю без скриптов и меняет ширину с клавиатуры', async () => {

@@ -22,6 +22,29 @@ const route = useRoute()
 const progress = useProgressStore()
 const toast = useToastStore()
 const catalog = ref<Story[]>()
+const selectedSeries = ref('')
+const filters = computed(() => {
+  const counts = new Map<string, number>()
+  for (const { series } of catalog.value ?? []) {
+    if (series) counts.set(series, (counts.get(series) ?? 0) + 1)
+  }
+  return [
+    { series: '', label: 'Все', count: catalog.value?.length ?? 0 },
+    ...Array.from(counts, ([series, count]) => ({
+      series, count,
+      label: series === 'Тайны Сеула' ? 'Детективы' : series === 'Любовь в Сеуле' ? 'Романтика и драма' : series,
+    })),
+  ]
+})
+const visibleStories = computed(() => selectedSeries.value
+  ? catalog.value?.filter(item => item.series === selectedSeries.value)
+  : catalog.value)
+
+function selectSeries(series: string) {
+  selectedSeries.value = series
+  remember('series', series)
+}
+
 const reading = computed(() => route.path === '/korean/story')
 const current = computed(() => reading.value ? catalog.value?.find(item => item.slug === route.query.id) : undefined)
 const source = ref('')
@@ -51,6 +74,10 @@ async function getCatalog() {
     const data = await load('catalog')
     if (!Array.isArray(data.stories)) throw new Error()
     catalog.value = data.stories
+    if (!reading.value) {
+      const saved = recall('series')
+      selectedSeries.value = filters.value.find(item => item.series === saved)?.series ?? ''
+    }
   } catch {
     error.value = true
   }
@@ -233,8 +260,14 @@ onMounted(() => {
   </div>
   <p v-else-if="reading" role="status">Такой истории нет на полке.</p>
   <div v-else class="cards">
+    <div v-if="filters.length > 2" class="genres" role="group" aria-label="Жанр истории">
+      <button
+        v-for="filter in filters" :key="filter.series" type="button"
+        :aria-pressed="selectedSeries === filter.series" @click="selectSeries(filter.series)"
+      >{{ filter.label }} <span>{{ filter.count }}</span></button>
+    </div>
     <p v-if="!catalog.length">Здесь появятся учебные истории.</p>
-    <RouterLink v-for="item in catalog" :key="item.slug" class="story" :to="{ path: '/korean/story', query: { id: item.slug } }">
+    <RouterLink v-for="item in visibleStories" :key="item.slug" class="story" :to="{ path: '/korean/story', query: { id: item.slug } }">
       <img :src="item.cover" alt="" />
       <div>
         <small>{{ item.series }} · Дело {{ item.number }}</small>
@@ -271,6 +304,10 @@ onMounted(() => {
 .instructions p { font-size: 14px; }
 .instructions button { width: 100%; margin-top: 8px; background: #e6edff; color: #263d75; border: 1px solid #d0dbf5; font-weight: 700; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(345px, 100%), 1fr)); gap: 18px; }
+.genres { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.genres button { display: inline-flex; gap: 8px; align-items: center; padding: 9px 14px; border-radius: 22px; font-size: 15px; font-weight: 600; }
+.genres button[aria-pressed=true] { background: #354d80; border-color: #354d80; color: white; }
+.genres span { font-size: 13px; font-variant-numeric: tabular-nums; opacity: .85; }
 .story, aside { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; color: inherit; line-height: 1.55; }
 .story { text-decoration: none; transition: transform .18s; }
 .story:hover { transform: translateY(-2px); border-color: var(--gold); }
