@@ -5,6 +5,7 @@ import { fetchT, LONG_TIMEOUT } from '@/lib/http'
 import { askConfirm } from '@/composables/useConfirm'
 import { useToastStore } from '@/stores/toast'
 import { useProgressStore } from '@/stores/progress'
+import StoryRussian from './StoryRussian.vue'
 
 interface Story {
   slug: string
@@ -55,6 +56,12 @@ const split = ref(62)
 const reader = ref<HTMLElement>()
 const dragging = ref(false)
 const frame = ref<HTMLIFrameElement>()
+const imagesReady = ref(false)
+function picture(n: number) {
+  if (!imagesReady.value) return ''
+  const src = frame.value?.contentDocument?.querySelector<HTMLImageElement>('#p' + n + ' img')?.src
+  return src?.startsWith('data:image/jpeg;base64,') ? src : ''
+}
 const help = ref<HTMLDialogElement>()
 const page = ref(1)
 const prefix = 'manhwa_stories_'
@@ -84,6 +91,7 @@ async function getCatalog() {
 }
 
 async function openStory(story?: Story) {
+  imagesReady.value = false
   source.value = ''
   error.value = false
   page.value = 1
@@ -164,6 +172,7 @@ function ready() {
   const doc = frame.value?.contentDocument
   const story = current.value
   if (!doc || !story || !doc.querySelector('#p1')) return
+  imagesReady.value = true
   // Встроенное дело заполняет панель без серых полей печатного макета.
   const style = doc.createElement('style')
   style.media = 'screen'
@@ -249,6 +258,10 @@ onMounted(() => {
       <p class="hint">{{ storageError ? 'Браузер не сохраняет записи.' : 'Ответы, заметки и страница сохраняются в этом браузере.' }}</p>
       <button @click="jump(3)">К уликам</button>
       <button @click="jump(current.pages)">Моя версия</button>
+      <StoryRussian
+        :key="current.slug" :title="current.title" :series="current.series" :page="page" :pages="current.pages"
+        :fetch-book="() => load(String(route.query.id) + '-ru')" :picture="picture"
+      />
       <label class="notes" for="story-notes">Заметки</label>
       <textarea
         id="story-notes" v-model="notes" rows="6"
@@ -287,6 +300,7 @@ onMounted(() => {
         <li><b>Изучи улики.</b> Листай стрелками ← → или прокручивай историю. «К уликам» и «목록» открывают меню на странице 3. Нажми на улику, чтобы перейти к ней.</li>
         <li><b>Пиши прямо на линиях под вопросами.</b> Отвечай по-корейски, сложные выводы можно записать по-русски. Ответы можно менять. Кнопка под заметками стирает все ответы и заметки этого дела после подтверждения.</li>
         <li><b>Нажми «Моя версия».</b> На странице {{ current.pages }} запиши свои выводы. Кнопка только открывает страницу. Автоматической проверки нет. Для самопроверки открой отдельный файл «Ответы» из папки дела.</li>
+        <li><b>«Читать на русском»</b> откроет текущую сцену с пояснениями. Можно вернуться к началу. Развязка скрыта, пока не нажмёшь «Открыть развязку».</li>
       </ol>
       <p v-if="storageError" role="alert">Браузер не сохраняет записи. Скопируй ответы перед выходом.</p>
       <p v-else>«К историям» вернёт на полку. Ответы, заметки и страница сохраняются автоматически только в этом браузере. На сервер они не отправляются.</p>

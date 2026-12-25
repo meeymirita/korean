@@ -37,6 +37,10 @@ beforeEach(() => {
       { slug: 'spring', series: 'Любовь в Сеуле', title: 'Весна', questions: [], pages: 30 },
     ] })
     if (url === '/api/manhwa/_stories/demo') return Response.json({ html: '<section id="p1">Улика</section>' })
+    if (url === '/api/manhwa/_stories/demo-ru') return Response.json({
+      scenes: [{ title: 'Встреча', text: 'Утром <b>пошёл дождь</b>.', hint: '비 — дождь' }],
+      ending: ['Нашли ключ.'],
+    })
     if (url === '/api/manhwa') return new Response(JSON.stringify({ books: shelfEmpty ? [] : BOOKS }))
     if (url === '/api/manhwa/love-quest') return new Response(JSON.stringify({ chapters: CHAPTERS }))
     if (url.startsWith('/api/manhwa/_state') || url.startsWith('/api/manhwa/_prefs')) return new Response('{}')
@@ -90,6 +94,26 @@ describe('ManhwaView', () => {
     expect(handle.attributes('aria-valuenow')).toBe('65')
     await handle.trigger('keydown', { key: 'Home' })
     expect(handle.attributes('aria-valuenow')).toBe('35')
+    w.unmount()
+  })
+
+  it('загружает русский текст по кнопке, не исполняет разметку и скрывает финал', async () => {
+    const w = await mountSuspended(StoryShelf, { route: '/korean/story?id=demo' })
+    await flushPromises()
+    const path = 'GET /api/manhwa/_stories/demo-ru'
+    expect(calls).not.toContain(path)
+    await w.get('.read-ru').trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector<HTMLDialogElement>('dialog[aria-labelledby="ru-title"]')!
+    expect(dialog.open).toBe(true)
+    expect(dialog.querySelector('section p')?.textContent).toContain('<b>пошёл дождь</b>')
+    expect(dialog.querySelector('.words')?.textContent).toContain('дождь')
+    const ending = dialog.querySelector('details.ending')!
+    expect(ending.hasAttribute('open')).toBe(false)
+    expect(ending.textContent).toContain('Нашли ключ')
+    dialog.close()
+    await w.get('.read-ru').trigger('click')
+    expect(calls.filter(c => c === path)).toHaveLength(1)
     w.unmount()
   })
 
