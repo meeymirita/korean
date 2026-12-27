@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import WordsView from '@/views/korean/WordsView.vue'
 import FormsView from '@/views/korean/FormsView.vue'
-import { CONJUGATIONS } from '@/data/korean/conjugation'
+import { DICTIONARY_FORMS } from '@/data/korean/forms-filter'
 import { D } from '@/data/korean/words'
 import { TENSES } from '@/data/korean/tenses'
 import { NEG_KEYS, negSentence } from '@/data/korean/forms-neg'
@@ -25,8 +25,8 @@ beforeEach(() => {
 })
 
 const chip = (w: Awaited<ReturnType<typeof mountSuspended>>, name: string) => w.findAll('.chips .chip').find(c => c.text().includes(name))!
-const verbs = CONJUGATIONS.filter(c => c.kind === 'verb')
-const adjs = CONJUGATIONS.filter(c => c.kind === 'adj')
+const verbs = DICTIONARY_FORMS.filter(c => c.kind === 'verb')
+const adjs = DICTIONARY_FORMS.filter(c => c.kind === 'adj')
 
 describe('формы на странице «Слова»', () => {
   it('«Формы глаголов» это кнопка: показывает только глаголы, адрес остаётся, вида «Все / Глаголы / Прилагательные» внутри нет', async () => {
@@ -80,7 +80,7 @@ describe('формы на странице «Слова»', () => {
   })
 
   it('в формах у слова есть своё предложение в каждой форме (настоящее, прошедшее, будущее, отрицание), а нажатие по строке открывает окно разбора', async () => {
-    expect(CONJUGATIONS.every(c => D.some(d => d.k === c.k) && TENSES[c.k]?.s.length === 3)).toBe(true)
+    expect(DICTIONARY_FORMS.every(c => D.some(d => d.k === c.k) && TENSES[c.k]?.s.length === 3)).toBe(true)
     const w = await mountSuspended(WordsView, { route: '/korean/words' })
     await flushPromises()
     await chip(w, 'Формы глаголов').trigger('click')
@@ -92,11 +92,11 @@ describe('формы на странице «Слова»', () => {
     w.unmount()
   })
 
-  it('предложения с отрицанием: корейское собрано из настоящего, у трёх слов их нет, лишних записей нет', () => {
-    const skipped = CONJUGATIONS.filter(c => !negSentence(c)).map(c => c.k).sort()
-    expect(skipped).toEqual(['모르다', '재미없다', '맛없다'].sort())
-    expect(NEG_KEYS.length).toBe(CONJUGATIONS.length - skipped.length)
-    for (const c of CONJUGATIONS) {
+  it('предложения с отрицанием: корейское собрано из настоящего, исключения указаны явно, лишних записей нет', () => {
+    const skipped = DICTIONARY_FORMS.filter(c => !negSentence(c)).map(c => c.k).sort()
+    expect(skipped).toEqual(['모르다', '재미없다', '맛없다', '어떻다', '아니다', '잘하다', '알맞다', '같다', '미안하다', '반갑다', '실례하다', '오래되다'].sort())
+    expect(NEG_KEYS.length).toBe(DICTIONARY_FORMS.length - skipped.length)
+    for (const c of DICTIONARY_FORMS) {
       const n = negSentence(c)
       if (!n) continue
       expect(n[0], c.k).toContain(c.neg)
@@ -106,7 +106,7 @@ describe('формы на странице «Слова»', () => {
 
   it('отдельная страница «Слово в разных формах» работает как прежде: свой поиск и вид «Все / Глаголы / Прилагательные»', async () => {
     const w = await mountSuspended(FormsView, { route: '/korean/forms' })
-    expect(w.findAll('.fm-tb .row:not(.h)').length).toBe(CONJUGATIONS.length)
+    expect(w.findAll('.fm-tb .row:not(.h)').length).toBe(DICTIONARY_FORMS.length)
     await w.findAll('.chips .chip').find(c => c.text() === 'Прилагательные')!.trigger('click')
     expect(w.findAll('.fm-tb .row:not(.h)').length).toBe(adjs.length)
     w.unmount()

@@ -6,7 +6,8 @@ import { D, SE, parseQuery, score, type Word } from './words'
 import { TRANSLATIONS } from './translations'
 import type { PrivateSearchReply, SearchCategory } from '@/types/search'
 import { fetchT } from '@/lib/http'
-import { CONJUGATIONS, type Conjugation } from './conjugation'
+import type { Conjugation } from './conjugation'
+import { DICTIONARY_FORMS as CONJUGATIONS } from './forms-filter'
 import { ALL_GAMES } from '@/data/games'
 
 /** Кусок текста со страницы справочника. */
@@ -144,7 +145,7 @@ export function searchDocuments(): SearchDocument[] {
       return { id: `sentence:${i}`, category: 'sentence' as const, title: word.s, text: [word.s, translation, word.k, word.r, word.t].filter(Boolean).join(' '), target: `/korean/ref/sentences?q=${encodeURIComponent(word.s)}` }
     }),
     ...ix.letters.map((e, i) => ({ id: `letter:${i}`, category: 'letter' as const, title: e.char, text: e.text, target: '/korean/ref/alphabet' })),
-    ...CONJUGATIONS.map((e, i) => ({ id: `form:${i}`, category: 'form' as const, title: e.k, text: [e.k, e.r, e.t, e.present, e.past, e.neg].join(' '), target: `/korean/forms?q=${encodeURIComponent(e.k)}`, group: e.kind === 'verb' ? 'Глаголы' : 'Прилагательные' })),
+    ...CONJUGATIONS.map((e, i) => ({ id: `form:${i}`, category: 'form' as const, title: e.k, text: [e.k, e.r, e.t, e.present, e.past, e.future, e.neg].join(' '), target: `/korean/forms?q=${encodeURIComponent(e.k)}`, group: e.kind === 'verb' ? 'Глаголы' : 'Прилагательные' })),
     ...ALL_GAMES.map(game => ({ id: `game:${game.id}`, category: 'game' as const, title: game.name, text: `${game.name} ${game.desc}`, target: game.to })),
     ...ix.chunks.map(e => {
       const i = referencePositions[e.tab] ?? 0
@@ -266,7 +267,7 @@ export function search(raw: string): SearchResult | null {
   ix.chunks.filter(c => hasAll(c.text, qs)).forEach(c => (chunks[c.tab] ||= []).push(c))
   const letters = ix.letters.filter(l => hasAll(l.text, qs))
   const sentences = ix.sentences.filter(e => hasAll(e.text, qs))
-  const forms = CONJUGATIONS.filter(e => hasAll([e.k, e.r, e.t, e.present, e.past, e.neg].join(' '), qs))
+  const forms = CONJUGATIONS.filter(e => hasAll([e.k, e.r, e.t, e.present, e.past, e.future, e.neg].join(' '), qs))
   const total =
     words.length +
     grammar.length +

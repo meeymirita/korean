@@ -499,6 +499,22 @@ export function analyze(sentence: string): Segment[] {
         continue
       }
     }
+    // Связка 이다 присоединяется к существительному: 학교일 거예요.
+    if (tokens[i + 1] === '거예요' && tok.endsWith('일') && !LEX.has(tok)) {
+      const noun = LEX.get(tok.slice(0, -1))
+      if (noun?.type === 'word') {
+        out.push(entrySeg(noun.k, noun), { text: '일', type: 'ending', lemma: '이다', gloss: 'форма связки 이다 перед 거예요', g: 'future_my' })
+        continue
+      }
+    }
+    // В сочетании «산책 안 해요» первая часть может быть только в составе 산책하다.
+    if (!LEX.has(tok) && tokens[i + 1] === '안' && tokens[i + 2] === '해요') {
+      const verb = LEX.get(tok + '하다')
+      if (verb) {
+        out.push(entrySeg(tok, { ...verb, r: '' }))
+        continue
+      }
+    }
     const segs = analyzeToken(tok)
     // частица сама по себе (нажали на «에» в тексте собеседника): показываем как частицу, а не «нет в словаре»
     const lone = segs ? undefined : PARTICLES.find(p => p.form === tok)
