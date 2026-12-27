@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-25",
- "commits": 1525,
+ "generated": "2026-12-27",
+ "commits": 1527,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 150332,
+ "lines": 150651,
  "days": [
   {
    "d": "2026-10-21",
@@ -357,10 +357,17 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-25",
-   "n": 3,
-   "cum": 1525,
-   "add": 298,
-   "del": 16
+   "n": 4,
+   "cum": 1526,
+   "add": 530,
+   "del": 56
+  },
+  {
+   "d": "2026-12-27",
+   "n": 1,
+   "cum": 1527,
+   "add": 332,
+   "del": 75
   }
  ],
  "marks": [
@@ -880,7 +887,14 @@ export const GROWTH: Growth = {
    "title": "Истории открываются по частям",
    "summary": "Сначала появляются текст и обложка. Полоска загрузки показывает, сколько иллюстраций уже готово.",
    "items": 2,
-   "cum": 1525
+   "cum": 1526
+  },
+  {
+   "d": "2026-12-27",
+   "title": "Три времени для всего словаря",
+   "summary": "В карточках ещё 49 слов появились формы и примеры с переводом.",
+   "items": 2,
+   "cum": 1527
   }
  ]
 }
