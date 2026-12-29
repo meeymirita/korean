@@ -25,6 +25,8 @@ export const STUDY: Word[] = D.filter(d => !EXTRA.has(d.k))
 /** Примеры «дополнительных» слов (кроме тех, что служат примером и обычному слову): в задания с предложениями не идут. */
 const usual = new Set(STUDY.map(d => d.s))
 export const EXTRA_SENTENCES: ReadonlySet<string> = new Set([
+  // Аудирование 9-1. Готовые реплики с 입니다 и -(으)셨어요 доступны для разбора до изучения этих форм.
+  '여기는 병원입니다.', '어떻게 오셨어요?',
   ...D.filter(d => EXTRA.has(d.k) && d.s && !usual.has(d.s)).map(d => d.s),
   // предложения «трёх времён» у «дополнительных» слов (드시다, 뵙다…): тоже не для заданий
   ...[...EXTRA].flatMap(k => (TENSES[k]?.s ?? []).map(x => x[0])).filter(ko => !usual.has(ko)),

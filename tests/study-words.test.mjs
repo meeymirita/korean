@@ -19,6 +19,15 @@ describe('«дополнительные» слова не идут в зада�
     assert.ok(STUDY.every(d => !EXTRA.has(d.k)))
   })
 
+  test('реплики из аудирования 9-1 доступны с переводом, но не попадают в задания', async () => {
+    const { TRANSLATIONS } = await load('/src/data/korean/translations.ts')
+    for (const ko of ['여기는 병원입니다.', '어떻게 오셨어요?']) {
+      assert.ok(TRANSLATIONS[ko])
+      assert.ok(!(ko in STUDY_TRANSLATIONS))
+    }
+    assert.ok(STUDY_TRANSLATIONS['영화를 보고 싶어요.'])
+  })
+
   test('примеры этих слов убраны из предложений для заданий, остальные на месте', () => {
     assert.ok(EXTRA_SENTENCES.size > 0)
     for (const s of EXTRA_SENTENCES) assert.ok(!(s in STUDY_TRANSLATIONS), s)

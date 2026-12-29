@@ -94,7 +94,8 @@ describe('формы на странице «Слова»', () => {
 
   it('предложения с отрицанием: корейское собрано из настоящего, исключения указаны явно, лишних записей нет', () => {
     const skipped = DICTIONARY_FORMS.filter(c => !negSentence(c)).map(c => c.k).sort()
-    expect(skipped).toEqual(['모르다', '재미없다', '맛없다', '어떻다', '아니다', '잘하다', '알맞다', '같다', '미안하다', '반갑다', '실례하다', '오래되다'].sort())
+    // У вспомогательного 싶다 отрицание относится ко всей конструкции. Отдельное «안 싶어요» не показываем.
+    expect(skipped).toEqual(['싶다', '모르다', '재미없다', '맛없다', '어떻다', '아니다', '잘하다', '알맞다', '같다', '미안하다', '반갑다', '실례하다', '오래되다'].sort())
     expect(NEG_KEYS.length).toBe(DICTIONARY_FORMS.length - skipped.length)
     for (const c of DICTIONARY_FORMS) {
       const n = negSentence(c)
