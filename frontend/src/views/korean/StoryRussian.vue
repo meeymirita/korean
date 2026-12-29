@@ -157,7 +157,7 @@ function closeDetails() {
         </footer>
       </template>
     </dialog>
-    <dialog ref="zoom" class="zoom" aria-label="Иллюстрация" @click="zoom?.close()">
+    <dialog v-if="scene" ref="zoom" class="zoom" aria-label="Иллюстрация" @click="zoom?.close()">
       <button aria-label="Закрыть иллюстрацию"><img v-if="image" :src="image" :alt="scene?.title"></button>
     </dialog>
   </Teleport>
