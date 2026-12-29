@@ -35,7 +35,7 @@ describe('страница грамматики: что впереди', () => {
     const aheadCards = cards.filter(c => c.text().includes('впереди'))
     expect(aheadCards.length).toBe(AHEAD.length)
     expect(aheadCards.every(c => !c.text().includes('ещё рано'))).toBe(true)
-    expect(w.text()).toContain('-고 싶다')
+    expect(w.find('.gbook').text()).toContain('26.12.2026')
   })
 
   it('фильтр «что впереди» оставляет только заглушки', async () => {
@@ -55,7 +55,9 @@ describe('страница грамматики: вкладка 1B', () => {
   it('в книге 1B 32 пункта: у каждого место «1B единица-урок №», заглушки лежат только во вкладке «1B»', () => {
     // по оглавлению 1B: единицы 9–16, 8 единиц × 4 пункта
     expect(B1.length).toBe(32)
-    expect(B1.every(g => /^1B \d+-\d \S$/.test(g.bk!) && g.ahead)).toBe(true)
+    expect(B1.every(g => /^1B \d+-\d \S$/.test(g.bk!))).toBe(true)
+    expect(B1.filter(g => g.st === 'ok').map(g => g.id)).toEqual(['b9_eu', 'next_gosipda'])
+    expect(B1.filter(g => g.ahead)).toHaveLength(30)
     expect(new Set(B1.map(g => g.bk)).size).toBe(B1.length)
   })
   it('вкладка «1B» собирает книгу по порядку, «Мои карточки» без неё', async () => {
@@ -69,6 +71,8 @@ describe('страница грамматики: вкладка 1B', () => {
     await tab.trigger('click')
     await flushPromises()
     const cards = w.findAll('button.gc').filter(c => (c.element as HTMLElement).style.display !== 'none')
+    expect(w.find('.gbook').text()).toContain('Начало книги 서울대 한국어+ 1B')
+    expect(w.find('.gbook-date').text()).toBe('02.01.2027')
     expect(cards.length).toBe(B1.length)
     expect(cards[0]!.text()).toContain('1B · 9-1')
     expect(cards.at(-1)!.text()).toContain('1B · 16-2')

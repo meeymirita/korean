@@ -54,9 +54,9 @@ describe('график уроков с Лерой (data/korean/lessonPlan.ts)', 
     assert.equal(plan.books[5].lessons.filter(l => l.kind === 'pair').length, 17)
   })
 
-  test('пройденное: у 1A все уроки пройдены, у 1B ни одного', () => {
+  test('пройденное: у 1A все уроки пройдены, у 1B пройден только 9-1', () => {
     assert.ok(a.lessons.every(l => !l.planned))
-    assert.ok(b.lessons.every(l => l.planned))
+    assert.deepEqual(b.lessons.filter(l => !l.planned).map(l => l.date), ['2027-01-02'])
     assert.equal(b.lessons.length, 24)
   })
 })

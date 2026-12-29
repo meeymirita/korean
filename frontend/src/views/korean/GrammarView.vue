@@ -175,7 +175,7 @@ onMounted(() => {
     </section>
     <template v-else>
     <p v-if="cur === 3" class="gcourse">
-      Книга 서울대 한국어+ 1B (единицы 9–16): всё, что Лера ещё даст по ней. Пока это заглушки «впереди»: когда тема будет разобрана, карточка заполнится по материалам Леры. Галочка «пройдено» справа скрывает ещё не пройденное: сними её, чтобы увидеть всю книгу.
+      Книга 서울대 한국어+ 1B охватывает разделы 9–16. Чтобы увидеть все темы, сними галочку «пройдено».
     </p>
     <p v-if="cur === 4" class="gcourse">
       Книга 서울대 한국어+ 2A: темы, которые Лера даёт по ней. Карточка появляется после материалов урока; галочка «пройдено» справа скрывает ещё не пройденное: сними её, чтобы увидеть всю книгу.
@@ -193,15 +193,20 @@ onMounted(() => {
         <option v-for="v in VIEWS" :key="v.id" :value="v.id">{{ v.label }}</option>
       </UiSelect>
     </div>
-    <div v-if="cur === 0" class="gbook" role="note">
+    <div v-if="cur === 0 || cur === 3" class="gbook" role="note">
       <div class="gbook-head">
         <span class="gbook-star" aria-hidden="true">✳︎</span>
-        <div class="gbook-text">
+        <div v-if="cur === 0" class="gbook-text">
           <b>Книга 서울대 한국어+ 1A пройдена</b>
           <small>Все темы книги разобраны с Лерой и закреплены</small>
         </div>
-        <NuxtLink class="gbook-link" to="/korean/book-plan">График уроков →</NuxtLink>
-        <span class="gbook-date" aria-label="Дата: 26 декабря 2026">26.12.2026</span>
+        <div v-else class="gbook-text">
+          <b>Начало книги 서울대 한국어+ 1B</b>
+          <small>Первый урок с Лерой · 9-1 · 병원</small>
+        </div>
+        <NuxtLink class="gbook-link" :to="cur === 3 ? '/korean/book-plan?book=1B' : '/korean/book-plan'">График уроков →</NuxtLink>
+        <span v-if="cur === 0" class="gbook-date" aria-label="Дата: 26 декабря 2026">26.12.2026</span>
+        <span v-else class="gbook-date" aria-label="Начало занятий 2 января 2027">02.01.2027</span>
       </div>
     </div>
     <p v-if="!shown.length" class="gempty">Ничего не найдено.</p>

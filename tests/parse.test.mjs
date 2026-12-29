@@ -11,6 +11,14 @@ after(close)
 /** [текст, тип] каждого куска разбора */
 const parts = s => analyze(s).map(x => [x.text, x.type])
 
+test('9-1: желание и соединительное -고 различаются по контексту', () => {
+  for (const s of ['영화를 보고 싶어요.', '에릭 씨가 쇼핑하고 싶어 해요.', '지난주에 캠핑을 하고 싶었어요.']) {
+    assert.equal(analyze(s).find(x => x.text === '고')?.g, 'next_gosipda')
+  }
+  assert.equal(analyze('휴대폰을 끄고 잤어요.').find(x => x.text === '고')?.g, 'next_go')
+  for (const s of ['여기는 병원입니다.', '어떻게 오셨어요?']) assert.ok(analyze(s).every(x => x.type !== 'unknown'))
+})
+
 describe('analyze: частицы по 받침', () => {
   test('после гласной — 는, 가, 를', () => {
     assert.deepEqual(parts('친구는 책을 읽어요'), [['친구', 'word'], ['는', 'particle'], ['책', 'word'], ['을', 'particle'], ['읽어요', 'verb']])

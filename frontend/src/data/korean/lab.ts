@@ -37,6 +37,8 @@ export const DEPS: Record<string, string[]> = {
   past_i: ['iyo', 'past'],
   time_e: ['gada'],
   gosipda: ['ayo'],
+  b9_eu: ['ayo', 'adj', 'past'],
+  next_gosipda: ['ayo', 'past'],
   lkka: ['ayo'],
   psida: ['lkka'],
   mot: ['an'],

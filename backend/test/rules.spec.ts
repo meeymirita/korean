@@ -23,6 +23,9 @@ describe('правила проверки (/api/public/rules)', () => {
   it('checkSentence возвращает находки с правилом и куском текста', () => {
     expect(checkSentence('엄마가 저에게 사과를 줘요.').map(f => f.rule)).toEqual(['no-egae'])
     expect(checkSentence('사과를 한 개 먹어요.')).toEqual([])
+    expect(checkSentence('영화를 보고 싶어요.')).toEqual([])
+    expect(checkSentence('여기는 병원입니다.')).toEqual([])
+    expect(checkSentence('여기는 학교입니다.').map(f => f.rule)).toEqual(['no-formal'])
     expect(checkSentence('', 'Я ходил в школу.')[0]).toMatchObject({ rule: 'ru-gender-i', scope: 'ru' })
   })
 
