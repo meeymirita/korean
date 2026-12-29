@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 interface Scene { title: string; text: string; hint: string }
 interface Book { scenes: Scene[]; ending: string[] }
@@ -10,13 +10,14 @@ const props = defineProps<{
   page: number
   pages: number
   fetchBook: () => Promise<unknown>
+  koreanScene: (page: number) => { title?: string; text: string } | undefined
   picture: (page: number) => string
 }>()
+const emit = defineEmits<{ reading: [active: boolean] }>()
 const dialog = ref<HTMLDialogElement>()
-const article = ref<HTMLElement>()
+const spread = ref<HTMLElement>()
 const book = ref<Book>()
 const failed = ref(false)
-const here = () => Math.min(props.pages - 1, Math.max(4, props.page))
 
 function valid(data: unknown): data is Book {
   const b = data as Partial<Book> | null
@@ -25,103 +26,242 @@ function valid(data: unknown): data is Book {
     && Array.isArray(b.ending) && b.ending.length > 0 && b.ending.every(p => typeof p === 'string')
 }
 
-function go(n: number) {
-  const wrap = article.value
-  if (!wrap) return
-  const scene = wrap.querySelector<HTMLElement>('[data-page="' + n + '"]')
-  wrap.scrollTop = scene?.offsetTop ?? 0
-}
+const index = ref(4)
+const original = ref(false)
+const expanded = ref(false)
+const large = ref(false)
+const zoom = ref<HTMLDialogElement>()
+const last = computed(() => props.pages - 1)
+const scene = computed(() => book.value?.scenes[index.value - 4])
+const korean = computed(() => props.koreanScene(index.value))
+const image = computed(() => props.picture(index.value))
+const thumbnails = computed(() => {
+  const count = Math.min(5, props.pages - 4)
+  const start = Math.max(4, Math.min(index.value - 2, props.pages - count))
+  return Array.from({ length: count }, (_, i) => ({ n: start + i, src: props.picture(start + i) }))
+})
 
-async function open() {
-  if (!dialog.value?.open) dialog.value?.showModal()
-  failed.value = false
-  if (!book.value) {
-    try {
-      const data = await props.fetchBook()
-      if (!valid(data)) throw new Error()
-      book.value = data
-    } catch {
-      failed.value = true
-      return
-    }
-  }
-  await nextTick()
-  go(props.page < 4 ? 0 : here())
+watch(index, () => {
+  if (spread.value) spread.value.scrollTop = 0
+  closeDetails()
+}, { flush: 'post' })
+
+function go(n: number) {
+  index.value = Math.max(4, Math.min(last.value, n))
 }
-function close() {
-  article.value?.querySelectorAll('details').forEach(el => { el.open = false })
+function turn(event: KeyboardEvent) {
+  if (zoom.value?.open || event.target instanceof HTMLInputElement) return
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault()
+    dialog.value?.focus({ preventScroll: true })
+    go(index.value + (event.key === 'ArrowLeft' ? -1 : 1))
+  }
+}
+async function open() {
+  go(props.page)
+  original.value = false
+  expanded.value = false
+  if (!dialog.value?.open) {
+    dialog.value?.showModal()
+    emit('reading', true)
+  }
+  failed.value = false
+  if (book.value) return
+  try {
+    const data = await props.fetchBook()
+    if (!valid(data)) throw new Error()
+    book.value = data
+  } catch {
+    failed.value = true
+  }
+}
+function closeDetails() {
+  dialog.value?.querySelectorAll('details').forEach(el => { el.open = false })
 }
 </script>
 
 <template>
   <button class="read-ru" aria-haspopup="dialog" @click="open">
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-      <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>
-    </svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
     Читать на русском
   </button>
   <Teleport to="body">
-    <dialog ref="dialog" aria-labelledby="ru-title" @close="close" @click.self="dialog?.close()">
+    <dialog ref="dialog" class="translation" :class="{ expanded, large }" aria-labelledby="ru-title"
+      @close="closeDetails(); emit('reading', false)" @click.self="dialog?.close()" @keydown="turn">
       <header>
-        <div><small>{{ series }} · На русском</small><h2 id="ru-title">{{ title }}</h2></div>
-        <button aria-label="Закрыть русскую версию" autofocus @click="dialog?.close()">×</button>
+        <div class="identity">
+          <span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg></span>
+          <div><small>{{ series }}</small><h2 id="ru-title">{{ title }}</h2></div>
+        </div>
+        <nav v-if="scene" aria-label="Язык текста">
+          <button :aria-pressed="!original" @click="original = false">Русский</button>
+          <button lang="ko" :aria-pressed="original" :disabled="!korean" @click="original = true">한국어</button>
+        </nav>
+        <div class="tools">
+          <button aria-label="Крупный текст" :aria-pressed="large" @click="large = !large">Aa</button>
+          <button aria-label="Развернуть на весь экран" :aria-pressed="expanded" @click="expanded = !expanded">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="expanded ? 'M9 4v5H4m11-5v5h5M4 15h5v5m6 0v-5h5' : 'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5'"/></svg>
+          </button>
+          <button aria-label="Закрыть" autofocus @click="dialog?.close()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg>
+          </button>
+        </div>
       </header>
       <div v-if="failed" role="alert">Не удалось открыть русский текст. <button @click="open">Повторить</button></div>
-      <div v-else-if="!book" role="status">Загружаю историю…</div>
+      <div v-else-if="!book || !scene" role="status">Загружаю историю…</div>
       <template v-else>
-        <nav aria-label="Русская версия">
-          <button @click="go(0)">С начала</button>
-          <button v-if="page >= 4" @click="go(here())">К стр. {{ here() }}</button>
-          <button @click="go(pages)">К финалу ↓</button>
-        </nav>
-        <article ref="article" tabindex="0" aria-label="Текст истории">
-          <section v-for="(scene, i) in book.scenes" :key="i" :data-page="i + 4">
-            <img v-if="picture(i + 4)" :src="picture(i + 4)" alt="" loading="lazy" />
-            <small>Стр. {{ i + 4 }}</small>
-            <h3>{{ scene.title }}</h3>
-            <p>{{ scene.text }}</p>
+        <section ref="spread">
+          <div class="gallery">
+            <button v-if="image" class="art" aria-label="Увеличить иллюстрацию" @click="zoom?.showModal()">
+              <img :src="image" :alt="scene.title">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6M7 10h6m-3-3v6"/></svg>
+            </button>
+            <div v-else class="placeholder">{{ scene.title }}</div>
+            <div class="strip">
+              <button v-for="item in thumbnails" :key="item.n" :aria-current="item.n === index ? 'page' : undefined"
+                :aria-label="'Страница ' + item.n" @click="go(item.n)">
+                <img v-if="item.src" :src="item.src" alt="">
+                <b>{{ String(item.n).padStart(2, '0') }}</b>
+              </button>
+            </div>
+          </div>
+          <article>
+            <div class="tag" aria-live="polite">Страница {{ String(index).padStart(2, '0') }}</div>
+            <h3 :lang="original ? 'ko' : 'ru'">{{ original ? korean?.title || scene.title : scene.title }}</h3>
+            <p :key="String(original)" :lang="original ? 'ko' : 'ru'">{{ original && korean ? korean.text : scene.text }}</p>
             <details class="words">
-              <summary>Слова и выражения</summary>
+              <summary>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+                Слова и выражения
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </summary>
               <ul><li v-for="(word, j) in scene.hint.split(' · ')" :key="j">{{ word }}</li></ul>
             </details>
-          </section>
-          <details class="ending" :data-page="pages">
-            <summary>Открыть развязку</summary>
-            <p v-for="(line, i) in book.ending" :key="i">{{ line }}</p>
-          </details>
-          <button class="back" @click="dialog?.close()">Вернуться к корейскому тексту</button>
-        </article>
+            <details v-if="index === last" class="ending">
+              <summary>Открыть развязку на русском</summary>
+              <p v-for="(line, i) in book.ending" :key="i">{{ line }}</p>
+            </details>
+          </article>
+        </section>
+        <footer>
+          <button :disabled="index === 4" @click="go(index - 1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Назад
+          </button>
+          <input type="range" min="4" :max="last" :value="index" aria-label="Страница истории"
+            @input="go(($event.target as HTMLInputElement).valueAsNumber)">
+          <span>{{ index }}　/　{{ pages }}</span>
+          <button class="next" @click="index < last ? go(index + 1) : dialog?.close()">
+            <template v-if="index < last">Дальше<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></template>
+            <template v-else>К книге</template>
+          </button>
+        </footer>
       </template>
+    </dialog>
+    <dialog ref="zoom" class="zoom" aria-label="Иллюстрация" @click="zoom?.close()">
+      <button aria-label="Закрыть иллюстрацию"><img v-if="image" :src="image" :alt="scene?.title"></button>
     </dialog>
   </Teleport>
 </template>
 
 <style scoped>
 button, summary { cursor: pointer; font: inherit; }
-button { border: 0; border-radius: 14px; padding: 8px 13px; color: #275b54; background: #e6f3ee; }
-button:hover { filter: brightness(.95); }
-.read-ru { display: inline-flex; align-items: center; gap: 7px; color: white; background: #23635c; vertical-align: middle; font-weight: 600; }
-dialog { width: min(94vw, 710px); max-width: none; max-height: 91dvh; margin: auto; padding: 0; border: 0; border-radius: 24px; color: #223b38; background: #fffdf8; box-shadow: 0 20px 85px #071a2350; overflow: hidden; --pad: clamp(16px, 5vw, 42px); }
-dialog[open] { display: flex; flex-direction: column; }
-dialog::backdrop { background: rgb(15 29 43 / 60%); backdrop-filter: blur(5px); }
-header, nav { display: flex; align-items: center; gap: 8px; padding: 16px var(--pad); }
-header { background: #153f3d; color: #fffdf8; justify-content: space-between; }
-header button { flex: none; width: 38px; height: 38px; padding: 0; font-size: 26px; border-radius: 50%; }
-small { color: #32695f; font: 600 13px/1.5 system-ui; }
-header small { color: #bbe3d8; }
-h2, h3 { margin: 3px 0 0; font: bold clamp(21px, 4vw, 28px)/1.16 Georgia, serif; }
-nav { flex-wrap: wrap; font-size: 14px; padding-block: 10px; border-bottom: 1px solid #e1e6df; }
-nav button { padding: 6px 10px; }
-nav button:last-child { margin-left: auto; background: transparent; padding-inline: 0; }
-article { position: relative; overflow: auto; overscroll-behavior: contain; padding: 0 var(--pad) 28px; }
-section { padding: 24px 0; border-bottom: 1px solid #e1e6df; }
-img { display: block; width: 100%; aspect-ratio: 2; object-fit: contain; border-radius: 16px; margin-bottom: 16px; }
-p { font: 400 clamp(18px, 3vw, 21px)/1.62 Georgia, serif; margin: 12px 0; }
-summary { color: #276258; font-weight: 600; }
-.words { font-size: 15px; line-height: 1.65; }
-ul { padding-left: 20px; }
-.ending, dialog > div { padding: 20px; }
-.ending { margin: 24px 0; background: #e7f2eb; border-radius: 16px; }
-.back { width: 100%; }
-@media (max-width: 430px) { nav { gap: 4px; font-size: 13px; } nav button { padding: 6px; } }
+button, header, footer, nav, summary, .identity, .tools { display: flex; align-items: center; gap: 10px; }
+button { color: inherit; font: 600 15px/1.45 system-ui; border: 0; background: transparent; padding: 0; justify-content: center; }
+button:disabled { opacity: .46; cursor: default; }
+button:hover:not(:disabled) { filter: brightness(.9); }
+svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.read-ru { display: inline-flex; gap: 7px; color: white; background: #23635c; vertical-align: middle; padding: 8px 13px; border-radius: 14px; }
+.read-ru svg { width: 18px; height: 18px; }
+dialog { border: 0; padding: 0; margin: auto; max-width: none; max-height: none; }
+dialog::backdrop { background: rgb(9 29 49 / 80%); backdrop-filter: blur(16px); }
+.translation {
+  --pad: clamp(18px, 2.5vw, 36px);
+  width: min(93vw, 1320px); max-height: 94dvh; overflow: hidden;
+  color: #142f40; background: #fffcf6; border-radius: 26px; box-shadow: 0 30px 80px #06182666;
+  font: 16px/1.5 system-ui; color-scheme: light;
+}
+.translation[open] { display: flex; flex-direction: column; }
+.translation.expanded { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+header, footer { flex: none; padding: clamp(12px, 2.5vh, 23px) var(--pad); gap: 20px; }
+header { border-bottom: 1px solid #e8e4da; }
+.identity { margin-right: auto; gap: 16px; }
+.logo { display: grid; place-items: center; background: #e2eeea; color: #166967; border-radius: 16px; width: 51px; height: 51px; flex: none; }
+.logo svg { width: 28px; height: 28px; }
+small, .tag { font: bold 12px system-ui; letter-spacing: 2px; color: #29736f; text-transform: uppercase; }
+h2, h3 { font-family: Georgia, 'Noto Serif', serif; color: inherit; margin: 0; line-height: 1.25; }
+h2 { font-size: 23px; }
+nav { background: #f0ede6; border-radius: 30px; padding: 4px; gap: 0; }
+nav button { padding: 10px 24px; border-radius: 30px; white-space: nowrap; }
+nav [aria-pressed=true], .next { background: #12645f; color: white; }
+.tools { border-left: 1px solid #ddd9d2; padding-left: 16px; }
+.tools button { font: 22px Georgia, serif; width: 42px; height: 42px; border-radius: 50%; }
+.tools button:last-child { background: #f2efe9; }
+.tools [aria-pressed=true] { background: #d9eae5; }
+.translation > div { padding: var(--pad); }
+section { flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; display: grid; grid-template-columns: 55% minmax(0, 1fr); gap: 3.4%; padding: var(--pad); }
+.gallery { min-width: 0; align-self: start; }
+.art, .placeholder { position: relative; width: 100%; border-radius: 17px; overflow: hidden; background: #e2eeea; }
+.placeholder { display: grid; place-items: center; aspect-ratio: 2; }
+img { display: block; width: 100%; }
+.art { cursor: zoom-in; }
+.art img { aspect-ratio: 1.75; object-fit: cover; }
+.art svg { position: absolute; bottom: 14px; right: 14px; color: white; background: #0d2937aa; padding: 11px; border-radius: 50%; box-sizing: content-box; }
+.strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 18px 4px 4px; }
+.strip button { position: relative; aspect-ratio: 1.7; background: #e2eeea; border-radius: 9px; }
+.strip img { height: 100%; position: absolute; object-fit: cover; border-radius: inherit; filter: brightness(.76); }
+.strip [aria-current] { outline: 3px solid #12776f; outline-offset: 3px; }
+.strip [aria-current] img { filter: none; }
+.strip b { position: absolute; left: 6px; bottom: 5px; color: white; background: #132b3fbd; font: 600 12px system-ui; padding: 2px 6px; border-radius: 5px; }
+article { display: flex; flex-direction: column; padding: 6px 6px 0 0; overflow-wrap: anywhere; }
+.tag { display: flex; align-items: center; gap: 13px; color: #af503d; }
+.tag::before { content: ''; height: 2px; width: 33px; background: #d67c62; }
+h3 { font-size: clamp(26px, 2.6vw, 37px); letter-spacing: -.025em; margin: 12px 0 16px; }
+p { font: 21px/1.58 Georgia, 'Liberation Serif', serif; color: #223343; white-space: pre-line; margin: 0 0 22px; }
+[lang=ko]:is(p,h3) { font-family: 'Noto Serif CJK KR', serif; word-break: keep-all; }
+p[lang=ko] { font-size: 18px; line-height: 1.8; }
+.large p { font-size: 25px; }
+details { border-radius: 13px; background: #edf3ee; color: #165854; padding: 16px 18px; font-size: 15px; }
+.words { margin-top: auto; }
+summary { font-weight: 600; }
+summary svg:last-child { margin-left: auto; }
+details[open] svg:last-child { transform: rotate(180deg); }
+.ending { margin-top: 12px; background: #f6e8df; }
+.ending p { margin: 14px 0 0; }
+footer { border-top: 1px solid #e8e4da; font-size: 15px; }
+footer button { padding: 12px 20px; border: 1px solid #dcdad1; border-radius: 28px; }
+.next { margin-left: auto; border-color: transparent; }
+input { width: min(22vw, 290px); margin-left: auto; accent-color: #12645f; cursor: pointer; }
+.zoom { background: transparent; }
+.zoom button { cursor: zoom-out; }
+.zoom img { width: auto; max-width: 98vw; max-height: 96dvh; object-fit: contain; }
+@media (max-width: 900px) {
+  header { flex-wrap: wrap; gap: 10px; }
+  .identity { flex: 1; }
+  nav { order: 3; width: 100%; }
+  nav button { flex: 1; padding: 6px; }
+  .tools { padding: 0; gap: 2px; border: none; }
+  .tools button { width: 36px; height: 36px; }
+  .logo { display: none; }
+  h2 { font-size: 18px; }
+  small { font-size: 10px; letter-spacing: 1px; }
+  .translation { width: 97vw; max-height: 97dvh; border-radius: 18px; }
+  section { display: block; }
+  article { padding: 24px 0 0; }
+  .strip { gap: 9px; }
+  .strip b { left: 2px; bottom: 2px; padding: 0 3px; font-size: 10px; }
+  p { font-size: 19px; }
+  header, footer { padding-block: 10px; }
+  footer { gap: 6px; font-size: 13px; justify-content: space-between; }
+  footer button { padding: 9px; gap: 3px; font-size: 13px; }
+  footer svg { width: 16px; }
+  input { display: none; }
+  .next { margin-left: 0; }
+}
+@media (max-height: 500px) {
+  header, footer { padding-block: 4px; }
+  nav { order: 0; width: auto; }
+  .identity, footer svg { display: none; }
+  .tools { margin-left: auto; }
+  nav button { padding: 5px; font-size: 13px; }
+}
 </style>

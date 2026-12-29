@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-27",
- "commits": 1528,
+ "generated": "2026-12-29",
+ "commits": 1530,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 150667,
+ "lines": 150894,
  "days": [
   {
    "d": "2026-10-21",
@@ -364,10 +364,17 @@ export const GROWTH: Growth = {
   },
   {
    "d": "2026-12-27",
-   "n": 2,
-   "cum": 1528,
-   "add": 372,
-   "del": 83
+   "n": 3,
+   "cum": 1529,
+   "add": 496,
+   "del": 189
+  },
+  {
+   "d": "2026-12-29",
+   "n": 1,
+   "cum": 1530,
+   "add": 321,
+   "del": 85
   }
  ],
  "marks": [
@@ -894,7 +901,14 @@ export const GROWTH: Growth = {
    "title": "Точнее переводы в словаре",
    "summary": "Уточнили значения 32 слов и выражений и переводы двух примеров.",
    "items": 2,
-   "cum": 1528
+   "cum": 1529
+  },
+  {
+   "d": "2026-12-29",
+   "title": "Истории на двух языках",
+   "summary": "В окне «Читать на русском» теперь можно листать сцены и переключаться между переводом и оригиналом.",
+   "items": 2,
+   "cum": 1530
   }
  ]
 }

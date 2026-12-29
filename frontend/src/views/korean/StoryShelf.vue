@@ -57,12 +57,29 @@ const reader = ref<HTMLElement>()
 const dragging = ref(false)
 const frame = ref<HTMLIFrameElement>()
 const imagesReady = ref(false)
+let translationOpen = false
 const loaded = ref(0)
 const total = ref(0)
 const stage = ref('Открываю историю')
 const missing = ref(false)
 let generation = 0
 let fastHtml = ''
+
+// Из изолированной книги берём только видимый текст сцены, без заданий и записей.
+function koreanScene(n: number) {
+  if (!imagesReady.value) return
+  const section = frame.value?.contentDocument?.getElementById('p' + n)
+  if (!section) return
+  const title = section.querySelector<HTMLElement>('.row > b')?.innerText.trim()
+  const blocks = section.querySelectorAll<HTMLElement>(':scope > :is(.panel, .night, .paper, .chat, .grid, table)')
+  const text = Array.from(blocks, block => {
+    if (block.matches('.chat')) {
+      return Array.from(block.querySelectorAll('p'), line => line.innerText.trim().replace(/\n+/, '　')).join('\n')
+    }
+    return block.innerText.trim().replace(/\n{2,}/g, '\n').replace(/([.?!])“/g, '$1 “')
+  }).filter(Boolean).join('\n\n')
+  return text ? { title, text } : undefined
+}
 
 function picture(n: number) {
   if (!imagesReady.value || !loaded.value) return ''
@@ -95,6 +112,7 @@ async function load(id: string, label?: string): Promise<Payload> {
 }
 
 async function getCatalog() {
+  translationOpen = false
   const request = ++generation
   error.value = missing.value = imagesReady.value = false
   source.value = fastHtml = ''
@@ -231,6 +249,18 @@ function start(event: PointerEvent) {
   dragging.value = true
 }
 
+// Перевод листается отдельно. При повороте экрана высота страниц под окном меняется.
+function translation(active: boolean) {
+  translationOpen = active
+  if (!active) {
+    const doc = frame.value?.contentDocument
+    const bounds = doc?.getElementById('p' + page.value)?.getBoundingClientRect()
+    if (!doc || !bounds) return
+    const marker = doc.documentElement.clientHeight / 3
+    if (bounds.top > marker || bounds.bottom <= marker) jump(page.value)
+  }
+}
+
 function jump(n: number) {
   const doc = frame.value?.contentDocument
   const target = doc?.getElementById('p' + n)
@@ -268,6 +298,7 @@ function ready() {
   }
   const pages = Array.from(doc.querySelectorAll('section'))
   doc.addEventListener('scroll', () => {
+    if (translationOpen) return
     const index = pages.findIndex(el => el.getBoundingClientRect().bottom > doc.documentElement.clientHeight / 3)
     if (index >= 0 && index + 1 !== page.value) {
       page.value = index + 1
@@ -344,7 +375,7 @@ onMounted(() => {
       <button @click="jump(current.pages)">Моя версия</button>
       <StoryRussian
         :key="current.slug" :title="current.title" :series="current.series" :page="page" :pages="current.pages"
-        :fetch-book="() => load(String(route.query.id) + '-ru')" :picture="picture"
+        :fetch-book="() => load(String(route.query.id) + '-ru')" :picture="picture" :korean-scene="koreanScene" @reading="translation"
       />
       <label class="notes" for="story-notes">Заметки</label>
       <textarea
@@ -384,7 +415,7 @@ onMounted(() => {
         <li><b>Изучи улики.</b> Листай стрелками ← → или прокручивай историю. «К уликам» и «목록» открывают меню на странице 3. Нажми на улику, чтобы перейти к ней.</li>
         <li><b>Пиши прямо на линиях под вопросами.</b> Отвечай по-корейски, сложные выводы можно записать по-русски. Ответы можно менять. Кнопка под заметками стирает все ответы и заметки этого дела после подтверждения.</li>
         <li><b>Нажми «Моя версия».</b> На странице {{ current.pages }} запиши свои выводы. Кнопка только открывает страницу. Автоматической проверки нет. Для самопроверки открой отдельный файл «Ответы» из папки дела.</li>
-        <li><b>«Читать на русском»</b> откроет текущую сцену с пояснениями. Можно вернуться к началу. Развязка скрыта, пока не нажмёшь «Открыть развязку».</li>
+        <li><b>«Читать на русском»</b> откроет текущую сцену с пояснениями. Переключай язык, листай стрелками или выбирай миниатюры. Нажми на картинку, чтобы увеличить её. После закрытия вернёшься к заданиям на прежней странице. Развязка скрыта, пока не нажмёшь «Открыть развязку».</li>
       </ol>
       <p v-if="storageError" role="alert">Браузер не сохраняет записи. Скопируй ответы перед выходом.</p>
       <p v-else>«К историям» вернёт на полку. Ответы, заметки и страница сохраняются автоматически только в этом браузере. На сервер они не отправляются.</p>

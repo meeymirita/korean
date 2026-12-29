@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
+import StoryRussian from '@/views/korean/StoryRussian.vue'
 import StoryShelf from '@/views/korean/StoryShelf.vue'
 import ManhwaView from '@/views/korean/ManhwaView.vue'
 
@@ -128,6 +129,38 @@ describe('ManhwaView', () => {
     dialog.close()
     await w.get('.read-ru').trigger('click')
     expect(calls.filter(c => c === path)).toHaveLength(1)
+    w.unmount()
+  })
+
+  it('листает сцены на двух языках отдельно от заданий и открывает финал только по запросу', async () => {
+    const w = await mountSuspended(StoryRussian, { props: {
+      page: 5, pages: 7, series: 'Истории', title: 'Книга',
+      picture: () => '',
+      koreanScene: n => ({ title: '제목', text: '본문 ' + n }),
+      fetchBook: async () => ({
+        scenes: [4, 5, 6].map(n => ({ title: 'Глава', text: 'Текст ' + n, hint: '비 — дождь' })),
+        ending: ['Финал'],
+      }),
+    } })
+    await w.get('.read-ru').trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector<HTMLDialogElement>('dialog[aria-labelledby="ru-title"]')!
+    const body = () => dialog.querySelector('section p')?.textContent
+    expect(body()).toBe('Текст 5')
+    expect(dialog.querySelector('.ending')).toBeNull()
+    dialog.querySelector<HTMLButtonElement>('nav button[lang="ko"]')!.click()
+    await flushPromises()
+    expect(body()).toBe('본문 5')
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await flushPromises()
+    expect(body()).toBe('본문 6')
+    expect(dialog.querySelector<HTMLDetailsElement>('.ending')?.open).toBe(false)
+    dialog.querySelector<HTMLButtonElement>('.strip button')!.click()
+    await flushPromises()
+    expect(body()).toBe('본문 4')
+    dialog.close()
+    await w.get('.read-ru').trigger('click')
+    expect(body()).toBe('Текст 5')
     w.unmount()
   })
 
