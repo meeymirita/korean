@@ -88,14 +88,26 @@ describe('ManhwaView', () => {
   it('по прямой ссылке показывает текст без скачивания каталога и полной книги', async () => {
     const slow = fetch
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input) !== '/api/manhwa/_stories/demo-fast') return slow(input, init)
-      return Response.json({ story: { slug: 'demo', title: 'Быстрая книга', pages: 5, questions: [] }, html: '<section id="p1">Завязка</section>' })
+      if (String(input) !== '/api/manhwa/_stories/reader/demo-fast') return slow(input, init)
+      return Response.json({ story: { slug: 'demo', series: 'Тест', title: 'Быстрая книга', pages: 5, questions: [] }, html: '<section id="p1">Завязка</section>' })
     })
     const w = await mountSuspended(StoryShelf, { route: '/korean/story?id=demo' })
     await flushPromises()
     expect(w.get('h1').text()).toBe('Быстрая книга')
     expect(w.get('iframe').attributes('srcdoc')).toContain('Завязка')
     expect(calls.filter(c => c.includes('_stories/'))).toEqual([])
+    w.unmount()
+  })
+
+  it('при сбое не начинает загружать полную книгу и повторяет запрос по кнопке', async () => {
+    const request = vi.fn(async () => new Response('', { status: 503 }))
+    vi.stubGlobal('fetch', request)
+    const w = await mountSuspended(StoryShelf, { route: '/korean/story?id=demo' })
+    await flushPromises()
+    expect(request).toHaveBeenCalledTimes(1)
+    await w.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(request).toHaveBeenCalledTimes(2)
     w.unmount()
   })
 

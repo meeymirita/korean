@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { fetchBytes, LONG_TIMEOUT } from '@/lib/http'
+import { fetchBytes, TIMEOUT } from '@/lib/http'
 import { askConfirm } from '@/composables/useConfirm'
 import { useToastStore } from '@/stores/toast'
 import { useProgressStore } from '@/stores/progress'
@@ -64,6 +64,67 @@ const stage = ref('Открываю историю')
 const missing = ref(false)
 let generation = 0
 let fastHtml = ''
+const translatedPage = ref<number>()
+const focus = computed(() => translatedPage.value ?? page.value)
+const files = new Map<string, string>()
+const active = new Set<string>()
+const failures = new Set<string>()
+const imagePattern = /^[a-f0-9]{64}\.(webp|jpg|png)$/
+const root = '/api/manhwa/_stories/'
+const headers = () => ({ Authorization: 'Bearer ' + progress.bearer })
+
+function release() {
+  generation++
+  for (const url of files.values()) URL.revokeObjectURL(url)
+  files.clear()
+  active.clear()
+  failures.clear()
+  translatedPage.value = undefined
+}
+
+async function imageUrl(file: string) {
+  if (!imagePattern.test(file)) throw new Error()
+  const { status, bytes } = await fetchBytes(root + 'reader/images/' + file, { headers: headers() }, TIMEOUT)
+  if (status !== 200 || !bytes.byteLength) throw new Error()
+  const type = file.endsWith('.jpg') ? 'jpeg' : file.split('.').pop()
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'image/' + type }))
+  const check = new Image()
+  check.src = url
+  try {
+    await check.decode()
+    return url
+  } catch (e) {
+    URL.revokeObjectURL(url)
+    throw e
+  }
+}
+
+let covers: IntersectionObserver | undefined
+const vCover = {
+  mounted(el: HTMLImageElement, { value }: { value: string }) {
+    if (!imagePattern.test(value)) {
+      if (value?.startsWith('data:image/')) el.src = value
+      return
+    }
+    el.dataset.file = value
+    covers ??= new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        const img = entry.target as HTMLImageElement
+        covers?.unobserve(img)
+        void imageUrl(img.dataset.file!).then(url => {
+          if (img.isConnected) img.src = url
+          else URL.revokeObjectURL(url)
+        }).catch(() => { img.alt = 'Обложка недоступна' })
+      }
+    }, { rootMargin: '250px' })
+    covers.observe(el)
+  },
+  unmounted(el: HTMLImageElement) {
+    covers?.unobserve(el)
+    if (el.src.startsWith('blob:')) URL.revokeObjectURL(el.src)
+  },
+}
 
 // Из изолированной книги берём только видимый текст сцены, без заданий и записей.
 function koreanScene(n: number) {
@@ -82,38 +143,43 @@ function koreanScene(n: number) {
 }
 
 function picture(n: number) {
-  if (!imagesReady.value || !loaded.value) return ''
+  if (!imagesReady.value) return ''
+  // Изменение src внутри iframe не отслеживается Vue.
+  void loaded.value
   const src = frame.value?.contentDocument?.querySelector<HTMLImageElement>('#p' + n + ' img')?.src
-  return src && /^data:image\/(jpeg|webp);base64,/.test(src) ? src : ''
+  return src && (src.startsWith('blob:') || /^data:image\/(jpeg|webp);base64,/.test(src)) ? src : ''
 }
 const help = ref<HTMLDialogElement>()
 const page = ref(1)
 const prefix = 'manhwa_stories_'
-const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">`
+const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">`
 
 interface Payload { stories?: Story[]; story?: Story; html?: string; pictures?: string[] }
 
-async function load(id: string, label?: string): Promise<Payload> {
+async function load(id: string, label?: string, compact = false): Promise<Payload> {
   const request = generation
   if (label) {
     stage.value = label
     loaded.value = total.value = 0
   }
-  const { status, bytes } = await fetchBytes('/api/manhwa/_stories/' + encodeURIComponent(id), {
-    headers: { Authorization: 'Bearer ' + progress.bearer },
-  }, LONG_TIMEOUT, (got, size) => {
+  const url = root + (compact ? 'reader/' : '') + encodeURIComponent(id)
+  const { status, bytes } = await fetchBytes(url, { headers: headers() }, TIMEOUT, (got, size) => {
     if (label && request === generation) {
       loaded.value = got
       total.value = size
     }
   })
+  if (request !== generation) throw new Error()
+  if (status === 404 && compact) return load(id, label)
+  if (status === 404 && id.endsWith('-fast')) return {}
   if (status !== 200) throw new Error(String(status))
   return JSON.parse(new TextDecoder().decode(bytes)) as Payload
 }
 
 async function getCatalog() {
   translationOpen = false
-  const request = ++generation
+  release()
+  const request = generation
   error.value = missing.value = imagesReady.value = false
   source.value = fastHtml = ''
   catalog.value = undefined
@@ -121,7 +187,7 @@ async function getCatalog() {
   const slug = route.query.id
   try {
     if (reading.value && typeof slug === 'string' && /^[a-z0-9-]{1,31}$/.test(slug)) {
-      const first = await load(slug + '-fast', 'Открываю текст и обложку').catch(() => null)
+      const first = await load(slug + '-fast', 'Открываю текст', true)
       if (request !== generation) return
       if (first?.story?.slug === slug && first.html) {
         fastHtml = first.html
@@ -129,7 +195,7 @@ async function getCatalog() {
         return
       }
     }
-    const data = await load('catalog', 'Открываю каталог')
+    const data = await load('catalog', 'Открываю каталог', true)
     if (request !== generation) return
     if (!Array.isArray(data.stories)) throw new Error()
     catalog.value = data.stories
@@ -157,42 +223,57 @@ async function openStory(story?: Story) {
   }
 }
 
-// Два потока. При переходе через оглавление следующей загружается ближайшая к читателю часть.
-async function illustrations() {
+// В обоих режимах выбираем только ближайшие страницы. У старых книг один запрос даёт до четырёх кадров.
+function illustrations(retry = false) {
   const doc = frame.value?.contentDocument
   const story = current.value
-  if (!doc || !story) return
+  if (!doc || !story || !imagesReady.value) return
   const request = generation
-  const pending = Array.from(doc.images).filter(img => img.dataset.part && !img.hasAttribute('src'))
-  const queue = new Set(pending.map(img => img.dataset.part!))
-  missing.value = false
-  total.value = doc.images.length
-  loaded.value = total.value - pending.length
-  async function worker(slug: string) {
-    while (queue.size && request === generation) {
-      const distance = (img: HTMLImageElement) => Math.abs(Number(img.closest('section')?.id.slice(1)) - page.value)
-      const nearest = pending.filter(img => queue.has(img.dataset.part!)).sort((a, b) => distance(a) - distance(b))[0]
-      if (!nearest?.dataset.part) return
-      const part = nearest.dataset.part
-      queue.delete(part)
-      try {
-        if (!/^\d+$/.test(part)) throw new Error()
-        const { pictures } = await load(slug + '-img-' + part)
-        if (request !== generation) return
-        for (const img of pending.filter(el => el.dataset.part === part)) {
-          const src = pictures?.[Number(img.dataset.index)]
-          if (typeof src !== 'string' || !src.startsWith('data:image/webp;base64,')) throw new Error()
-          img.src = src
-          loaded.value++
-        }
-      } catch {
-        // Остальные части всё равно доступны. Повторно запросим только недостающие.
+  const distance = (img: HTMLImageElement) => Math.abs(Number(img.closest('section')?.id.slice(1)) - focus.value)
+  const key = (img: HTMLImageElement) => img.dataset.file || 'part-' + img.dataset.part
+  const near = Array.from(doc.images).filter(img => distance(img) <= 1 && (img.dataset.file || img.dataset.part))
+    .sort((a, b) => distance(a) - distance(b))
+  if (retry) failures.clear()
+  const pending = near.filter(img => !img.hasAttribute('src'))
+  total.value = near.length
+  loaded.value = near.length - pending.length
+  missing.value = pending.some(img => failures.has(key(img)))
+  for (const img of pending) {
+    if (active.size >= 2) break
+    const id = key(img)
+    if (active.has(id) || failures.has(id)) continue
+    active.add(id)
+    void fill(img).catch(() => {
+      if (request === generation) failures.add(id)
+    }).finally(() => {
+      if (request !== generation) return
+      active.delete(id)
+      illustrations()
+    })
+  }
+
+  async function fill(img: HTMLImageElement) {
+    const { file, part } = img.dataset
+    if (file) {
+      const url = files.get(file) ?? await imageUrl(file)
+      if (request !== generation) return URL.revokeObjectURL(url)
+      files.set(file, url)
+      for (const el of Array.from(doc!.images)) if (el.dataset.file === file) el.src = url
+    } else {
+      if (!part || !/^\d+$/.test(part)) throw new Error()
+      const { pictures } = await load(story!.slug + '-img-' + part)
+      if (request !== generation) return
+      for (const el of Array.from(doc!.images)) {
+        if (el.dataset.part !== part) continue
+        const src = pictures?.[Number(el.dataset.index)]
+        if (typeof src !== 'string' || !src.startsWith('data:image/webp;base64,')) throw new Error()
+        el.src = src
       }
     }
   }
-  await Promise.all([worker(story.slug), worker(story.slug)])
-  if (request === generation) missing.value = loaded.value < total.value
 }
+
+watch(focus, () => illustrations())
 
 function remember(key: string, value: string) {
   try {
@@ -253,6 +334,7 @@ function start(event: PointerEvent) {
 function translation(active: boolean) {
   translationOpen = active
   if (!active) {
+    translatedPage.value = undefined
     const doc = frame.value?.contentDocument
     const bounds = doc?.getElementById('p' + page.value)?.getBoundingClientRect()
     if (!doc || !bounds) return
@@ -278,7 +360,7 @@ function ready() {
   style.media = 'screen'
   style.textContent = `
     body { background: white; }
-    img[data-part]:not([src]) { background: #e6eeed; color: #355657; }
+    img:is([data-part],[data-file]):not([src]) { background: #e6eeed; color: #355657; }
     main { max-width: none; }
     main > section { margin: 0; box-shadow: none; }
     main > section + section { border-top: 1px solid #dfe6eb; }
@@ -307,12 +389,12 @@ function ready() {
   })
   page.value = Number(recall(key + 'page')) || 1
   jump(page.value)
-  void illustrations()
+  illustrations()
 }
 
 watch(current, openStory)
 watch(() => route.query.id, () => { if (reading.value) void getCatalog() })
-onBeforeUnmount(() => { generation++ })
+onBeforeUnmount(() => { release(); covers?.disconnect() })
 watch(split, async value => {
   remember('split', String(value))
   // При смене ширины страницы меняют высоту. Сохраняем место внутри текущей.
@@ -364,7 +446,7 @@ onMounted(() => {
       <div v-if="loaded < total" class="pictures">
         <small>Иллюстрации · {{ loaded }} из {{ total }}</small>
         <progress :value="loaded" :max="total" aria-label="Иллюстрации" />
-        <button v-if="missing" @click="illustrations">Догрузить картинки</button>
+        <button v-if="missing" @click="illustrations(true)">Догрузить картинки</button>
       </div>
       <h2>Описание</h2>
       <p>{{ current.description }}</p>
@@ -375,7 +457,7 @@ onMounted(() => {
       <button @click="jump(current.pages)">Моя версия</button>
       <StoryRussian
         :key="current.slug" :title="current.title" :series="current.series" :page="page" :pages="current.pages"
-        :fetch-book="() => load(String(route.query.id) + '-ru')" :picture="picture" :korean-scene="koreanScene" @reading="translation"
+        :fetch-book="() => load(String(route.query.id) + '-ru')" :picture="picture" :korean-scene="koreanScene" @reading="translation" @scene="translatedPage = $event" :missing="missing" @retry="illustrations(true)"
       />
       <label class="notes" for="story-notes">Заметки</label>
       <textarea
@@ -396,7 +478,7 @@ onMounted(() => {
     </div>
     <p v-if="!catalog.length">Здесь появятся учебные истории.</p>
     <RouterLink v-for="item in visibleStories" :key="item.slug" class="story" :to="{ path: '/korean/story', query: { id: item.slug } }">
-      <img :src="item.cover" alt="" />
+      <img v-cover="item.cover" loading="lazy" decoding="async" alt="" />
       <div>
         <small>{{ item.series }} · Дело {{ item.number }}</small>
         <h2>{{ item.title }}</h2>

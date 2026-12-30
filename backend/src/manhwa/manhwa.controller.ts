@@ -144,6 +144,48 @@ export class ManhwaController {
     return { books }
   }
 
+  /** Компактная копия без картинок. Старые книги остаются на прежних адресах. */
+  @Owner()
+  @Get('_stories/reader/:id')
+  async reader(@Param('id') id: string, @Res({ passthrough: true }) response: Response) {
+    if (id !== 'catalog' && !/^[a-z0-9][a-z0-9-]{0,30}-fast$/.test(id)) throw new NotFoundException()
+    const file = 'reader/' + id + '.json'
+    const ttl = id === 'catalog' ? 120 : 600
+    const read = async () => {
+      if (!this.disk.configured()) {
+        const local = path.join(DATA_DIR, 'stories', file)
+        return existsSync(local) ? JSON.parse(readFileSync(local, 'utf8')) as object : null
+      }
+      const remote = DISK_DIRS.stories + '/' + file
+      if (!await this.disk.exists(remote)) return null
+      const res = await fetch(await this.disk.link(remote), { signal: AbortSignal.timeout(15_000) })
+      if (!res.ok) throw new Error(String(res.status))
+      return await res.json() as object
+    }
+    const data = this.disk.configured()
+      ? await this.cacheSvc.wrapStale('owner:reader:' + id, ttl, 604800, read)
+      : await read()
+    response.vary('Authorization')
+    response.setHeader('Cache-Control', 'private, max-age=' + ttl)
+    if (!data) throw new NotFoundException()
+    return data
+  }
+
+  @Owner()
+  @Get('_stories/reader/images/:file')
+  async storyImage(@Param('file') file: string, @Res() res: Response) {
+    if (!/^[a-f0-9]{64}\.(jpg|webp|png)$/.test(file)) throw new NotFoundException()
+    const key = 'reader/images/' + file
+    const local = this.disk.configured()
+      ? cacheGet('_stories/' + key) ?? await cacheFill('_stories/' + key, () => this.diskLink(DISK_DIRS.stories + '/' + key))
+      : path.join(DATA_DIR, 'stories', key)
+    if (!local || !existsSync(local)) throw new ServiceUnavailableException()
+    res.vary('Authorization')
+    res.setHeader('Cache-Control', 'private, max-age=604800, immutable')
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.sendFile(local)
+  }
+
   /** Закрытая полка историй. Даже документ с разметкой передаётся только внутри JSON. */
   @Owner()
   @Get('_stories/:id')
@@ -167,7 +209,8 @@ export class ManhwaController {
       response?.vary('Authorization')
       response?.setHeader('Cache-Control', 'private, max-age=' + ttl)
       return data
-    } catch {
+    } catch (e) {
+      if (id.endsWith('-fast') && e instanceof Error && (e.message === 'yadisk: файла нет' || 'code' in e && e.code === 'ENOENT')) throw new NotFoundException()
       throw new ServiceUnavailableException('История временно недоступна')
     }
   }

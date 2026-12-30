@@ -44,6 +44,24 @@ describe('манхва', () => {
     }
   })
 
+  it('отдаёт лёгкую книгу и закрытые картинки только по допустимым именам', async () => {
+    const link = vi.fn(async () => 'https://example.test/text')
+    const c = new ManhwaController({ configured: () => true, exists: async () => true, link } as never)
+    const response = { ...res(), vary: vi.fn() }
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ html: 'Текст' }))
+    try {
+      await expect(c.reader('../demo-fast', response as never)).rejects.toThrow()
+      await expect(c.storyImage('../cover.webp', response as never)).rejects.toThrow()
+      await expect(c.storyImage('a'.repeat(64) + '.html', response as never)).rejects.toThrow()
+      for (let i = 0; i < 2; i++) expect(await c.reader('demo-fast', response as never)).toEqual({ html: 'Текст' })
+      expect(link).toHaveBeenCalledWith('korean_stories/reader/demo-fast.json')
+      expect(request).toHaveBeenCalledTimes(1)
+      expect(response.vary).toHaveBeenCalledWith('Authorization')
+    } finally {
+      request.mockRestore()
+    }
+  })
+
   it('истории читаются из отдельной папки, без произвольных путей', async () => {
     const link = vi.fn(async () => 'https://example.test/story')
     const c = new ManhwaController({ configured: () => true, cachedLink: link } as never)

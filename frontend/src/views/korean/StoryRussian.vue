@@ -11,9 +11,10 @@ const props = defineProps<{
   pages: number
   fetchBook: () => Promise<unknown>
   koreanScene: (page: number) => { title?: string; text: string } | undefined
+  missing?: boolean
   picture: (page: number) => string
 }>()
-const emit = defineEmits<{ reading: [active: boolean] }>()
+const emit = defineEmits<{ reading: [active: boolean]; scene: [page: number]; retry: [] }>()
 const dialog = ref<HTMLDialogElement>()
 const spread = ref<HTMLElement>()
 const book = ref<Book>()
@@ -42,6 +43,7 @@ const thumbnails = computed(() => {
 })
 
 watch(index, () => {
+  if (dialog.value?.open) emit('scene', index.value)
   if (spread.value) spread.value.scrollTop = 0
   closeDetails()
 }, { flush: 'post' })
@@ -59,6 +61,7 @@ function turn(event: KeyboardEvent) {
 }
 async function open() {
   go(props.page)
+  emit('scene', index.value)
   original.value = false
   expanded.value = false
   if (!dialog.value?.open) {
@@ -117,6 +120,7 @@ function closeDetails() {
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6M7 10h6m-3-3v6"/></svg>
             </button>
             <div v-else class="placeholder">{{ scene.title }}</div>
+            <button v-if="missing" @click="emit('retry')">Догрузить картинки</button>
             <div class="strip">
               <button v-for="item in thumbnails" :key="item.n" :aria-current="item.n === index ? 'page' : undefined"
                 :aria-label="'Страница ' + item.n" @click="go(item.n)">
