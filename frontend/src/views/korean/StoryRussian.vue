@@ -33,6 +33,42 @@ function valid(data: unknown): data is Book {
 const index = ref(4)
 const original = ref(false)
 const expanded = ref(false)
+const splitKey = 'manhwa_stories_reading_split'
+const defaultSplit = 55
+const minSplit = 35
+const maxSplit = 78
+const split = ref(defaultSplit)
+const drag = ref<{ id: number; x: number; start: number; width: number }>()
+
+function resize(value: number) {
+  split.value = Math.max(minSplit, Math.min(maxSplit, Math.round(value)))
+}
+
+watch(split, value => {
+  try {
+    localStorage.setItem(splitKey, String(value))
+  } catch {
+    // Без доступа к хранилищу пропорции сохраняются только в открытой книге.
+  }
+})
+
+function startResize(event: PointerEvent) {
+  const panel = spread.value
+  if (!panel || event.button !== 0 || !event.isPrimary) return
+  const handle = event.currentTarget as HTMLElement
+  const style = getComputedStyle(panel)
+  const width = panel.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - handle.offsetWidth
+  if (width <= 0) return
+  handle.setPointerCapture(event.pointerId)
+  drag.value = { id: event.pointerId, x: event.clientX, start: split.value, width }
+}
+
+function moveResize(event: PointerEvent) {
+  const origin = drag.value
+  if (!origin || event.pointerId !== origin.id) return
+  resize(origin.start + 100 * (event.clientX - origin.x) / origin.width)
+}
+
 const sizeKey = 'manhwa_stories_font_size'
 const defaultSize = 22
 const minSize = 16
@@ -77,6 +113,8 @@ function turn(event: KeyboardEvent) {
 }
 async function open() {
   try {
+    const ratio = Number(localStorage.getItem(splitKey))
+    if (Number.isInteger(ratio) && ratio >= minSplit && ratio <= maxSplit) split.value = ratio
     const saved = Number(localStorage.getItem(sizeKey))
     if (Number.isInteger(saved) && saved >= minSize && saved <= maxSize) fontSize.value = saved
   } catch {
@@ -134,7 +172,7 @@ function closeDetails() {
       <div v-if="failed" role="alert">Не удалось открыть русский текст. <button @click="open()">Повторить</button></div>
       <div v-else-if="!book || !scene" role="status">Загружаю историю…</div>
       <template v-else>
-        <section ref="spread">
+        <section ref="spread" :class="{ resizing: drag }" :style="{ '--photo': split + 'fr', '--text': (100 - split) + 'fr' }">
           <div class="gallery">
             <button v-if="image" class="art" aria-label="Увеличить иллюстрацию" @click="zoom?.showModal()">
               <img :src="image" :alt="scene.title">
@@ -153,6 +191,15 @@ function closeDetails() {
               </button>
             </div>
           </div>
+          <div
+            role="separator" aria-label="Ширина иллюстрации" aria-orientation="vertical" tabindex="0"
+            :aria-valuenow="split" :aria-valuemin="minSplit" :aria-valuemax="maxSplit" :aria-valuetext="split + '%'"
+            title="Потяни, чтобы изменить ширину. Двойной щелчок вернёт исходный размер"
+            @pointerdown="startResize" @pointermove="moveResize" @lostpointercapture="drag = undefined"
+            @dblclick="resize(defaultSplit)"
+            @keydown.left.stop.prevent="resize(split - 3)" @keydown.right.stop.prevent="resize(split + 3)"
+            @keydown.home.prevent="resize(minSplit)" @keydown.end.prevent="resize(maxSplit)"
+          />
           <article>
             <div class="tag" aria-live="polite">Страница {{ String(index).padStart(2, '0') }}</div>
             <h3 :lang="original ? 'ko' : 'ru'">{{ original ? korean?.title || scene.title : scene.title }}</h3>
@@ -234,7 +281,11 @@ nav [aria-pressed=true], .next { background: #12645f; color: white; }
 .tools button:last-child { background: #f2efe9; }
 .tools [aria-pressed=true] { background: #d9eae5; }
 .translation > div { padding: var(--pad); }
-section { flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; display: grid; grid-template-columns: 55% minmax(0, 1fr); gap: 3.4%; padding: var(--pad); }
+section { flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, var(--photo)) 32px minmax(0, var(--text)); padding: var(--pad); }
+[role=separator] { cursor: col-resize; touch-action: none; }
+[role=separator]::before { content: ''; display: block; position: sticky; top: 24dvh; width: 5px; height: 74px; margin: 0 auto; border-radius: 6px; background: #91aaa6; }
+[role=separator]:is(:hover, :focus-visible)::before, .resizing [role=separator]::before { background: #12645f; }
+.resizing { user-select: none; }
 .download { display: block; margin-top: 8px; color: #355657; }
 .gallery { min-width: 0; align-self: start; }
 .art, .placeholder { position: relative; width: 100%; border-radius: 17px; overflow: hidden; background: #e2eeea; }
@@ -287,6 +338,7 @@ footer input { flex: 1; min-width: 0; height: 32px; margin: 0; accent-color: #12
   small { font-size: 10px; letter-spacing: 1px; }
   .translation { width: 97vw; max-height: 97dvh; border-radius: 18px; }
   section { display: block; }
+  [role=separator] { display: none; }
   article { padding: 24px 0 0; }
   .strip { gap: 9px; }
   .strip b { left: 2px; bottom: 2px; padding: 0 3px; font-size: 10px; }

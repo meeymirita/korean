@@ -188,6 +188,21 @@ describe('ManhwaView', () => {
     const body = () => dialog.querySelector('section p')?.textContent
     expect(body()).toBe('Текст 5')
     expect(dialog.querySelector('.ending')).toBeNull()
+    const divider = dialog.querySelector<HTMLElement>('[role="separator"]')!
+    const adjust = async (key: string) => {
+      divider.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+      await flushPromises()
+      return divider.getAttribute('aria-valuenow')
+    }
+    expect(await adjust('ArrowLeft')).toBe('52')
+    expect(await adjust('ArrowRight')).toBe('55')
+    expect(await adjust('End')).toBe('78')
+    expect(await adjust('Home')).toBe('35')
+    expect(localStorage.getItem('manhwa_stories_reading_split')).toBe('35')
+    expect(body()).toBe('Текст 5')
+    divider.dispatchEvent(new MouseEvent('dblclick'))
+    await flushPromises()
+    expect(divider.getAttribute('aria-valuenow')).toBe('55')
     const size = dialog.querySelector<HTMLInputElement>('input[aria-label="Размер текста"]')!
     size.value = '34'
     size.dispatchEvent(new Event('input'))
