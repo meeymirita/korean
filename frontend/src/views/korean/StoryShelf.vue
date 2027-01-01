@@ -279,6 +279,9 @@ function illustrations(retry = false) {
   const key = (img: HTMLImageElement) => img.dataset.file || 'part-' + img.dataset.part
   const near = Array.from(doc.images).filter(img => distance(img) <= 1 && (img.dataset.file || img.dataset.part))
     .sort((a, b) => distance(a) - distance(b))
+  // Обложка нужна в боковой панели даже при возврате к середине книги.
+  const cover = photos.value[0]
+  if (cover && (cover.dataset.file || cover.dataset.part) && !near.includes(cover)) near.push(cover)
   if (retry) failures.clear()
   const pending = near.filter(img => !img.hasAttribute('src'))
   total.value = near.length
@@ -390,6 +393,14 @@ function translation(active: boolean) {
   }
 }
 
+function updateAnswer(id: string, value: string) {
+  const field = frame.value?.contentDocument?.getElementById(id)
+  if (field?.tagName !== 'TEXTAREA' || !/^q\d+$/.test(id)) return
+  const area = field as HTMLTextAreaElement
+  area.value = value
+  area.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
 function fields() {
   const doc = frame.value?.contentDocument
   return Array.from(doc?.querySelectorAll<HTMLTextAreaElement>('section textarea[id]') ?? [], el => ({
@@ -489,7 +500,7 @@ onMounted(() => {
           @reading="translation" @scene="translatedPage = $event" :missing="missing" @retry="illustrations(true)"
         />
         <button :disabled="!photos.length" aria-haspopup="dialog" @click="album">Фото</button>
-        <StoryCheck :key="current.slug + '-check'" :page="page" :fetch-check="() => load(current!.slug + '-check').catch(() => load(current!.slug + '-ru'))" :fields="fields" />
+        <StoryCheck :key="current.slug + '-check'" :page="page" :fetch-check="() => load(current!.slug + '-check').catch(() => load(current!.slug + '-ru'))" :fields="fields" @answer="updateAnswer" />
       </nav>
       <button class="how" aria-haspopup="dialog" @click="help?.showModal()">Как пользоваться</button>
       <button :disabled="page <= 1" aria-label="Предыдущая страница" @click="jump(page - 1)">←</button>
@@ -516,27 +527,47 @@ onMounted(() => {
       @dblclick="resize(62)" @keydown.left.prevent="resize(split - 3)" @keydown.right.prevent="resize(split + 3)"
       @keydown.home.prevent="resize(35)" @keydown.end.prevent="resize(78)"
     />
-    <aside>
-      <small>{{ current.series }} · Дело {{ current.number }}</small>
-      <div v-if="loaded < total" class="pictures">
-        <small>Иллюстрации · {{ loaded }} из {{ total }}</small>
-        <progress :value="loaded" :max="total" aria-label="Иллюстрации" />
-        <button v-if="missing" @click="illustrations(true)">Догрузить картинки</button>
+    <aside aria-label="Об истории">
+      <button class="book-cover" aria-label="Открыть обложку" :disabled="!photos.length" @click="showPhoto(0)">
+        <img v-if="picture(1)" :src="picture(1)" alt="">
+        <span>
+          <small>{{ current.series }} · {{ current.series === 'Тайны Сеула' ? 'Дело' : 'История' }} {{ current.number }}</small>
+          <strong lang="ko">{{ current.ko }}</strong>
+        </span>
+      </button>
+      <div class="notebook">
+        <div v-if="loaded < total" class="pictures">
+          <small>Иллюстрации · {{ loaded }} из {{ total }}</small>
+          <progress :value="loaded" :max="total" aria-label="Иллюстрации" />
+          <button v-if="missing" @click="illustrations(true)">Догрузить картинки</button>
+        </div>
+        <p class="synopsis">{{ current.description }}</p>
+        <h2>Что выяснить</h2>
+        <ol>
+          <li v-for="(question, i) in current.questions" :key="question">
+            <span aria-hidden="true">{{ String(i + 1).padStart(2, '0') }}</span>
+            {{ question }}
+          </li>
+        </ol>
+        <button class="version" @click="jump(current.pages)">
+          Моя версия
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+        </button>
+        <label class="notes" for="story-notes">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l4 4M4 20l5-1L21 7a3 3 0 0 0-4-4L5 15z"/></svg>
+          Заметки
+        </label>
+        <textarea
+          id="story-notes" v-model="notes" rows="4"
+          placeholder="Новые слова, детали и догадки…"
+          @input="remember(current.slug + '_notes', ($event.target as HTMLTextAreaElement).value)"
+        />
+        <p class="hint">{{ storageError ? 'Браузер не сохраняет записи.' : 'Ответы, заметки и страница сохраняются в этом браузере.' }}</p>
+        <button class="clear-writing" @click="clearWriting">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15m-8 4v7m4-7v7"/></svg>
+          Очистить ответы и заметки
+        </button>
       </div>
-      <h2>Описание</h2>
-      <p>{{ current.description }}</p>
-      <h3>Что выяснить</h3>
-      <ol><li v-for="question in current.questions" :key="question">{{ question }}</li></ol>
-      <p class="hint">{{ storageError ? 'Браузер не сохраняет записи.' : 'Ответы, заметки и страница сохраняются в этом браузере.' }}</p>
-
-      <button @click="jump(current.pages)">Моя версия</button>
-      <label class="notes" for="story-notes">Заметки</label>
-      <textarea
-        id="story-notes" v-model="notes" rows="6"
-        placeholder="Записывай улики, новые слова и свои догадки…"
-        @input="remember(current.slug + '_notes', ($event.target as HTMLTextAreaElement).value)"
-      />
-      <button class="clear-writing" @click="clearWriting">Очистить ответы и заметки</button>
     </aside>
   </div>
   <p v-else-if="reading" role="status">Такой истории нет на полке.</p>
@@ -582,21 +613,31 @@ onMounted(() => {
         <img :key="photoIndex" :class="{ fullSize }" :src="illustration" :alt="photo?.alt">
       </button>
     </dialog>
-    <dialog v-if="current" ref="help" class="instructions" aria-labelledby="story-help">
-      <small>{{ current.title }} · Дело {{ current.number }}</small>
-      <h2 id="story-help">Как расследовать дело</h2>
-      <ol>
-        <li><b>Прочитай завязку на странице 2.</b> Вопросы из блока «Что выяснить» помогут понять, какие детали искать.</li>
-        <li><b>Изучи улики.</b> Листай стрелками ← → или прокручивай историю. «Сцены» и «목록» открывают меню на странице 3. Нажми на улику, чтобы перейти к ней.</li>
-        <li>Нажми на рисунок, чтобы открыть его на весь экран. Кнопка «100%» покажет исходный размер.</li>
-        <li><b>Пиши прямо на линиях под вопросами.</b> Отвечай по-корейски, сложные выводы можно записать по-русски. Ответы можно менять. Кнопка под заметками стирает все ответы и заметки этого дела после подтверждения.</li>
-        <li><b>Нажми «Моя версия».</b> На странице {{ current.pages }} запиши свои выводы. Кнопка только открывает страницу. Автоматической проверки нет. В «Самопроверке» можно посмотреть подсказки, свериться с переводом и открыть готовый ответ, если он есть.</li>
-        <li><b>«Читать на русском»</b> откроет текущую сцену с пояснениями. Переключай язык, листай стрелками или выбирай миниатюры. Нажми на картинку, чтобы увеличить её. После закрытия вернёшься к заданиям на прежней странице. Развязка скрыта, пока не нажмёшь «Открыть развязку».</li>
-      </ol>
-      <p v-if="storageError" role="alert">Браузер не сохраняет записи. Скопируй ответы перед выходом.</p>
-      <p v-else>«К историям» вернёт на полку. Ответы, заметки и страница сохраняются автоматически только в этом браузере. На сервер они не отправляются.</p>
-      <p class="resize-tip">Потяни разделитель между панелями, чтобы изменить их ширину. Двойной щелчок вернёт исходный размер.</p>
-      <button autofocus @click="help?.close()">Вернуться к делу</button>
+    <dialog v-if="current" ref="help" class="instructions" aria-labelledby="story-help"
+      @click.self="help?.close()">
+      <div class="guide">
+        <div class="artwork">
+          <img v-if="picture(1)" :src="picture(1)" alt="">
+          <strong>{{ current.title }}</strong>
+        </div>
+        <div class="steps">
+          <header>
+            <h2 id="story-help">Как пользоваться</h2>
+            <button aria-label="Закрыть" autofocus @click="help?.close()">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+            </button>
+          </header>
+          <ol>
+            <li><b>Сцены</b>Начни со второй страницы. В оглавлении на третьей выбери сцену или листай книгу стрелками.</li>
+            <li><b>Читать</b>Выбери «한국어» для оригинала или «Русский» для перевода. Кнопка «Aa» увеличит текст.</li>
+            <li><b>Фото</b>Нажми на иллюстрацию. Листай стрелками, выбери «100%» для увеличения или «Вписать», чтобы увидеть весь кадр.</li>
+            <li><b>Самопроверка</b>Пиши ответ в самопроверке или под вопросом в книге. Посмотри подсказки, открой перевод или сверься с ключом, если он есть.</li>
+          </ol>
+          <p class="resize-tip">Потяни разделитель между книгой и заметками. Двойной щелчок вернёт исходную ширину.</p>
+          <p class="save">{{ storageError ? 'Браузер не сохраняет записи. Скопируй ответы перед выходом.' : 'Страница, ответы и заметки сохраняются только в этом браузере.' }}</p>
+          <button class="back" @click="help?.close()">Вернуться к книге</button>
+        </div>
+      </div>
     </dialog>
   </Teleport>
 </template>
@@ -639,12 +680,31 @@ onMounted(() => {
 progress { display: block; width: 100%; height: 12px; accent-color: #25645d; }
 .pictures { margin-block: 10px; }
 
-.instructions { box-sizing: border-box; width: min(550px, 94vw); max-height: 88dvh; padding: clamp(18px, 4vw, 30px); border: 1px solid #dfe3ef; border-radius: 22px; background: #fff; color: #242b49; line-height: 1.5; font-size: 15px; overscroll-behavior: contain; }
-.instructions::backdrop { background: rgb(17 24 48 / 48%); }
-.instructions small { color: #50628b; }
-.instructions ol { margin: 16px 0; }
-.instructions p { font-size: 14px; }
-.instructions button { width: 100%; margin-top: 8px; background: #e6edff; color: #263d75; border: 1px solid #d0dbf5; font-weight: 700; }
+.instructions { width: min(94vw, 940px); max-width: none; max-height: 92dvh; padding: 0; margin: auto; border: 0; border-radius: 24px; background: #fffefa; color: #203839; font: 16px/1.48 system-ui, sans-serif; overscroll-behavior: contain; }
+.instructions::backdrop { background: #122930a8; backdrop-filter: blur(7px); }
+.guide { display: grid; grid-template-columns: 36% 1fr; }
+.artwork { position: relative; background: #235d59; }
+.artwork img { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: center 32%; }
+.artwork strong { position: absolute; inset: auto 0 0; padding: 76px 26px 26px; font-size: 24px; line-height: 1.2; color: white; background: linear-gradient(transparent, #0d252be6); }
+.steps { padding: clamp(18px, 3vw, 34px); }
+.steps header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.steps h2 { font-size: clamp(20px, 3vw, 28px); letter-spacing: -.035em; }
+.steps header button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: #edf3ee; }
+.steps svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.steps ol { padding: 0; margin: 20px 0; list-style: none; counter-reset: step; }
+.steps li { position: relative; margin-bottom: 15px; padding-left: 46px; }
+.steps li::before { counter-increment: step; content: counter(step, decimal-leading-zero); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: #e4f1eb; color: #1c625a; font-size: 14px; font-weight: 700; }
+.steps b { display: block; color: #155950; font-size: 17px; }
+.steps p { font-size: 14px; color: #475f60; }
+.steps .save { background: #f5f3e9; padding: 12px 16px; border-radius: 14px; }
+.steps .back { border: none; background: #1b625b; color: white; width: 100%; padding: 12px; font-weight: 600; }
+.steps button:hover { filter: brightness(.93); }
+@media (max-width: 740px) {
+  .guide { grid-template-columns: 1fr; }
+  .artwork { height: 170px; }
+  .artwork img { object-position: center 26%; }
+  .artwork strong { font-size: 20px; padding: 48px 18px 14px; }
+}
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(345px, 100%), 1fr)); gap: 18px; }
 .genres { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 .genres button { display: inline-flex; gap: 8px; align-items: center; padding: 9px 14px; border-radius: 22px; font-size: 15px; font-weight: 600; }
@@ -654,12 +714,11 @@ progress { display: block; width: 100%; height: 12px; accent-color: #25645d; }
 .story { text-decoration: none; transition: transform .18s; }
 .story:hover { transform: translateY(-2px); border-color: var(--gold); }
 .story img { width: 100%; aspect-ratio: 1.6; display: block; object-fit: cover; object-position: center 26%; }
-.story div, aside { padding: clamp(14px, 2vw, 26px); }
+.story div { padding: clamp(14px, 2vw, 26px); }
 small, .story span, .hint { color: var(--muted); font-size: 13px; }
 h2 { font-size: 23px; margin: 6px 0; line-height: 1.2; }
 p, li { margin: 10px 0; }
 ol { padding-left: 22px; }
-.actions :deep(.read-ko) { padding: 7px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font: inherit; }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .toolbar { flex-wrap: wrap; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .toolbar h1 { margin: 0 auto 0 12px; font-size: clamp(18px, 2vw, 26px); line-height: 1.25; }
@@ -667,12 +726,27 @@ ol { padding-left: 22px; }
 button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font: inherit; cursor: pointer; color: inherit; }
 button:hover { border-color: var(--gold); }
 button:disabled { opacity: .4; }
-aside button { margin: 4px; }
-.clear-writing { margin: 12px 0 0; width: 100%; font-size: 14px; }
-.clear-writing:hover { border-color: #b74350; }
-.notes { display: block; margin: 18px 0 8px; font-size: 17px; font-weight: 700; }
-#story-notes { display: block; box-sizing: border-box; width: 100%; min-height: 120px; resize: vertical; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; line-height: 1.55; }
-#story-notes:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+.book-cover { position: relative; display: block; width: 100%; min-height: 156px; aspect-ratio: 2.15; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: #20534f; text-align: left; cursor: zoom-in; }
+.book-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 26%; }
+.book-cover span { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; position: absolute; inset: 0; padding: 16px 6%; color: white; background: linear-gradient(transparent 27%, #10252bdf); }
+.book-cover small { font-size: 13px; font-weight: 600; color: white; }
+.book-cover strong { font-size: clamp(18px, 2vw, 26px); line-height: 1.25; word-break: keep-all; }
+.book-cover:focus-visible { outline: 3px solid #73d5c2; outline-offset: -4px; }
+.notebook { padding: 0 6% 20px; }
+.synopsis { margin: 0 0 18px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.notebook h2, .notes { font-size: 20px; letter-spacing: -.025em; font-weight: 700; }
+.notebook ol { list-style: none; padding: 0; margin: 16px 0 20px; }
+.notebook li { display: flex; gap: 12px; align-items: baseline; margin: 12px 0; line-height: 1.45; }
+.notebook li span { flex: none; width: 31px; border-radius: 10px; text-align: center; background: #e4f2ec; color: #15574e; font: 650 13px/31px system-ui, sans-serif; }
+.version, .notes, .clear-writing { display: flex; align-items: center; gap: 9px; }
+.notebook svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.version { width: 100%; justify-content: space-between; padding: 11px 18px; background: #1b625b; color: white; border: 0; font-weight: 600; }
+.version:hover { background: #134e48; }
+.notes { margin: 24px 0 10px; }
+#story-notes { display: block; box-sizing: border-box; width: 100%; min-height: 120px; resize: vertical; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, currentColor 3%, transparent); color: inherit; font: inherit; line-height: 1.55; }
+#story-notes:focus { outline: 2px solid #6ab4a5; outline-offset: 1px; }
+.clear-writing { width: 100%; justify-content: center; padding: 12px 0; margin-top: 16px; border: 0; border-top: 1px solid var(--line); border-radius: 0; font-size: 14px; color: color-mix(in srgb, #cc5252 70%, currentColor); background: transparent; }
+.clear-writing:hover { text-decoration: underline; }
 .reader { display: grid; grid-template-columns: minmax(0, var(--split)) 24px minmax(0, 1fr); height: calc(100dvh - 92px); min-height: 380px; }
 iframe { width: 100%; height: 100%; border: 0; border-radius: 16px; background: white; }
 aside { overflow: auto; overflow-wrap: anywhere; }

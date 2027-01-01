@@ -130,6 +130,7 @@ describe('ManhwaView', () => {
     await flushPromises()
     const path = 'GET /api/manhwa/_stories/demo-ru'
     expect(calls).not.toContain(path)
+    expect(w.get('.read-ru').text()).toBe('Читать')
     await w.get('.read-ru').trigger('click')
     await flushPromises()
     const dialog = document.querySelector<HTMLDialogElement>('dialog[aria-labelledby="ru-title"]')!
@@ -157,7 +158,14 @@ describe('ManhwaView', () => {
     await w.get('button').trigger('click')
     await flushPromises()
     const dialog = document.querySelector('dialog[aria-label="Самопроверка"]')!
-    expect(dialog.textContent).toContain('Твой ответ — Сегодня')
+    const response = dialog.querySelector('textarea')!
+    expect(response.value).toBe('Сегодня')
+    response.value = 'Завтра'
+    response.dispatchEvent(new Event('input'))
+    expect(w.emitted('answer')?.[0]).toEqual(['q1', 'Завтра'])
+    dialog.querySelector<HTMLButtonElement>('[role="combobox"]')!.click()
+    await flushPromises()
+    expect(dialog.querySelectorAll('[role="option"]')).toHaveLength(2)
     expect(dialog.querySelector('details')?.open).toBe(false)
     expect(dialog.querySelector('details')?.textContent).toContain('Сегодня вечером')
     expect(dialog.textContent).not.toContain('Финал')
@@ -192,7 +200,7 @@ describe('ManhwaView', () => {
     expect(body()).toBe('본문 4')
     dialog.close()
     await w.get('.read-ru').trigger('click')
-    expect(body()).toBe('Текст 5')
+    expect(body()).toBe('본문 5')
     w.unmount()
   })
 

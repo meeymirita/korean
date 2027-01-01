@@ -59,10 +59,9 @@ function turn(event: KeyboardEvent) {
     go(index.value + (event.key === 'ArrowLeft' ? -1 : 1))
   }
 }
-async function open(inKorean = false) {
+async function open() {
   go(props.page)
   emit('scene', index.value)
-  original.value = inKorean
   expanded.value = false
   if (!dialog.value?.open) {
     dialog.value?.showModal()
@@ -84,10 +83,9 @@ function closeDetails() {
 </script>
 
 <template>
-  <button class="read-ko" aria-haspopup="dialog" @click="open(true)">Читать на корейском</button>
   <button class="read-ru" aria-haspopup="dialog" @click="open()">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
-    Читать на русском
+    Читать
   </button>
   <Teleport to="body">
     <dialog ref="dialog" class="translation" :class="{ expanded, large }" aria-labelledby="ru-title"
@@ -111,7 +109,7 @@ function closeDetails() {
           </button>
         </div>
       </header>
-      <div v-if="failed" role="alert">Не удалось открыть русский текст. <button @click="open(original)">Повторить</button></div>
+      <div v-if="failed" role="alert">Не удалось открыть русский текст. <button @click="open()">Повторить</button></div>
       <div v-else-if="!book || !scene" role="status">Загружаю историю…</div>
       <template v-else>
         <section ref="spread">
