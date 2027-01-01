@@ -188,6 +188,14 @@ describe('ManhwaView', () => {
     const body = () => dialog.querySelector('section p')?.textContent
     expect(body()).toBe('Текст 5')
     expect(dialog.querySelector('.ending')).toBeNull()
+    const size = dialog.querySelector<HTMLInputElement>('input[aria-label="Размер текста"]')!
+    size.value = '34'
+    size.dispatchEvent(new Event('input'))
+    size.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    await flushPromises()
+    expect(body()).toBe('Текст 5')
+    expect(dialog.style.getPropertyValue('--story-size')).toBe('34px')
+    expect(localStorage.getItem('manhwa_stories_font_size')).toBe('34')
     dialog.querySelector<HTMLButtonElement>('nav button[lang="ko"]')!.click()
     await flushPromises()
     expect(body()).toBe('본문 5')
@@ -201,6 +209,7 @@ describe('ManhwaView', () => {
     dialog.close()
     await w.get('.read-ru').trigger('click')
     expect(body()).toBe('본문 5')
+    expect(size.value).toBe('34')
     w.unmount()
   })
 

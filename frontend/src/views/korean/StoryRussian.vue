@@ -33,7 +33,20 @@ function valid(data: unknown): data is Book {
 const index = ref(4)
 const original = ref(false)
 const expanded = ref(false)
-const large = ref(false)
+const sizeKey = 'manhwa_stories_font_size'
+const defaultSize = 22
+const minSize = 16
+const maxSize = 40
+const fontSize = ref(defaultSize)
+
+function changeSize(size: number) {
+  fontSize.value = size
+  try {
+    localStorage.setItem(sizeKey, String(size))
+  } catch {
+    // Без доступа к хранилищу настройка действует до закрытия книги.
+  }
+}
 const zoom = ref<HTMLDialogElement>()
 const last = computed(() => props.pages - 1)
 const scene = computed(() => book.value?.scenes[index.value - 4])
@@ -63,6 +76,12 @@ function turn(event: KeyboardEvent) {
   }
 }
 async function open() {
+  try {
+    const saved = Number(localStorage.getItem(sizeKey))
+    if (Number.isInteger(saved) && saved >= minSize && saved <= maxSize) fontSize.value = saved
+  } catch {
+    // В приватном режиме сохраняем текущий размер.
+  }
   go(props.page)
   emit('scene', index.value)
   expanded.value = false
@@ -91,7 +110,7 @@ function closeDetails() {
     Читать
   </button>
   <Teleport to="body">
-    <dialog ref="dialog" class="translation" :class="{ expanded, large }" aria-labelledby="ru-title"
+    <dialog ref="dialog" class="translation" :class="{ expanded }" :style="{ '--story-size': fontSize + 'px' }" aria-labelledby="ru-title"
       @close="closeDetails(); emit('reading', false)" @click.self="dialog?.close()" @keydown="turn">
       <header>
         <div class="identity">
@@ -103,7 +122,7 @@ function closeDetails() {
           <button lang="ko" :aria-pressed="original" :disabled="!korean" @click="original = true">한국어</button>
         </nav>
         <div class="tools">
-          <button aria-label="Крупный текст" :aria-pressed="large" @click="large = !large">Aa</button>
+          <button aria-label="Крупный текст" :aria-pressed="fontSize >= 28" @click="changeSize(fontSize >= 28 ? defaultSize : 28)">Aa</button>
           <button aria-label="Развернуть на весь экран" :aria-pressed="expanded" @click="expanded = !expanded">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="expanded ? 'M9 4v5H4m11-5v5h5M4 15h5v5m6 0v-5h5' : 'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5'"/></svg>
           </button>
@@ -156,9 +175,17 @@ function closeDetails() {
           <button :disabled="index === 4" @click="go(index - 1)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Назад
           </button>
-          <input type="range" min="4" :max="last" :value="index" aria-label="Страница истории"
-            @input="go(($event.target as HTMLInputElement).valueAsNumber)">
-          <span>{{ index }}　/　{{ pages }}</span>
+          <label class="page-control">
+            <input type="range" min="4" :max="last" :value="index" aria-label="Страница истории"
+              @input="go(($event.target as HTMLInputElement).valueAsNumber)">
+            <span>{{ index }} / {{ pages }}</span>
+          </label>
+          <label class="size-control">
+            <span>Текст</span>
+            <input type="range" :min="minSize" :max="maxSize" :value="fontSize" aria-label="Размер текста"
+              :aria-valuetext="fontSize + ' px'" @input="changeSize(($event.target as HTMLInputElement).valueAsNumber)">
+            <span>{{ fontSize }} px</span>
+          </label>
           <button class="next" @click="index < last ? go(index + 1) : dialog?.close()">
             <template v-if="index < last">Дальше<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></template>
             <template v-else>К книге</template>
@@ -226,10 +253,10 @@ article { display: flex; flex-direction: column; padding: 6px 6px 0 0; overflow-
 .tag { display: flex; align-items: center; gap: 13px; color: #af503d; }
 .tag::before { content: ''; height: 2px; width: 33px; background: #d67c62; }
 h3 { font-size: clamp(26px, 2.6vw, 37px); letter-spacing: -.025em; margin: 12px 0 16px; }
-p { font: 21px/1.58 Georgia, 'Liberation Serif', serif; color: #223343; white-space: pre-line; margin: 0 0 22px; }
+p { font: var(--story-size)/1.58 Georgia, 'Liberation Serif', serif; color: #223343; white-space: pre-line; margin: 0 0 22px; }
 [lang=ko]:is(p,h3) { font-family: 'Noto Serif CJK KR', serif; word-break: keep-all; }
-p[lang=ko] { font-size: 18px; line-height: 1.8; }
-.large p { font-size: 25px; }
+p[lang=ko] { line-height: 1.75; }
+.words ul { font-size: max(16px, calc(var(--story-size) * .85)); }
 details { border-radius: 13px; background: #edf3ee; color: #165854; padding: 16px 18px; font-size: 15px; }
 .words { margin-top: auto; }
 summary { font-weight: 600; }
@@ -240,7 +267,11 @@ details[open] svg:last-child { transform: rotate(180deg); }
 footer { border-top: 1px solid #e8e4da; font-size: 15px; }
 footer button { padding: 12px 20px; border: 1px solid #dcdad1; border-radius: 28px; }
 .next { margin-left: auto; border-color: transparent; }
-input { width: min(22vw, 290px); margin-left: auto; accent-color: #12645f; cursor: pointer; }
+footer label { display: flex; align-items: center; gap: 12px; min-width: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.page-control { flex: 1.2; margin-left: auto; }
+.size-control { flex: 1; padding-left: 20px; border-left: 1px solid #ddd9d2; color: #155d57; font-weight: 600; }
+.size-control span:last-child { min-width: 3em; }
+footer input { flex: 1; min-width: 0; height: 32px; margin: 0; accent-color: #12645f; cursor: pointer; }
 .zoom { background: transparent; }
 .zoom button { cursor: zoom-out; }
 .zoom img { width: auto; max-width: 98vw; max-height: 96dvh; object-fit: contain; }
@@ -259,13 +290,18 @@ input { width: min(22vw, 290px); margin-left: auto; accent-color: #12645f; curso
   article { padding: 24px 0 0; }
   .strip { gap: 9px; }
   .strip b { left: 2px; bottom: 2px; padding: 0 3px; font-size: 10px; }
-  p { font-size: 19px; }
   header, footer { padding-block: 10px; }
   footer { gap: 6px; font-size: 13px; justify-content: space-between; }
   footer button { padding: 9px; gap: 3px; font-size: 13px; }
   footer svg { width: 16px; }
-  input { display: none; }
+  footer { flex-wrap: wrap; }
+  .page-control { margin: 0 6px; gap: 8px; }
+  .size-control { order: -1; flex: 0 0 100%; padding: 0; border: 0; font-size: 15px; }
   .next { margin-left: 0; }
+}
+@media (max-width: 440px) {
+  footer button svg { display: none; }
+  .page-control input { width: 0; }
 }
 @media (max-height: 500px) {
   header, footer { padding-block: 4px; }
