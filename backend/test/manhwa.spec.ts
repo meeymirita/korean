@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { cacheDrop } from '../src/manhwa/manhwa.cache'
 import { TOKEN } from '../src/config'
 import { ManhwaController, MANHWA_DIR } from '../src/manhwa/manhwa.controller'
 import { signPath, verifySigned } from '../src/music/music.util'
@@ -26,6 +27,35 @@ function book(slug: string, chapters: unknown) {
 }
 
 describe('манхва', () => {
+  it('готовит только файлы опубликованной истории и повторно отдаёт их без Диска', async () => {
+    const file = 'ba'.repeat(32) + '.webp'
+    const key = '_stories/reader/images/' + file
+    const link = vi.fn(async (name: string) => 'https://example.test/' + name)
+    const controller = new ManhwaController({ configured: () => true, exists: async () => true, link, cachedLink: link } as never)
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = String(input)
+      if (url.endsWith('catalog.json')) return Response.json({ stories: [{ slug: 'demo' }, { slug: '../other' }] })
+      if (url.endsWith('demo-fast.json')) return Response.json({ html: `<img data-file="${file}"><img data-file="${file}"><img data-file="../bad">` })
+      if (url.endsWith('demo-ru.json')) return Response.json({ scenes: [] })
+      return new Response(new Uint8Array(JPG))
+    })
+    cacheDrop(key)
+    try {
+      controller.onApplicationBootstrap()
+      await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(4))
+      const response = { ...res(), vary: vi.fn() }
+      await controller.storyImage(file, response as never)
+      await controller.story('demo-ru')
+      expect(request).toHaveBeenCalledTimes(4)
+      expect(response.vary).toHaveBeenCalledWith('Authorization')
+      expect(response.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, max-age=31536000, immutable')
+      expect(response.sendFile).toHaveBeenCalledOnce()
+    } finally {
+      request.mockRestore()
+      cacheDrop(key)
+    }
+  })
+
   it('кэширует части истории за проверкой владельца и разделяет кэш браузера по авторизации', async () => {
     const link = vi.fn(async () => 'https://example.test/part')
     const c = new ManhwaController({ configured: () => true, cachedLink: link } as never)

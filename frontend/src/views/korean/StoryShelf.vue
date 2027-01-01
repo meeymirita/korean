@@ -73,6 +73,8 @@ const focus = computed(() => Number(photo.value?.closest('section')?.id.slice(1)
 const files = new Map<string, string>()
 const active = new Set<string>()
 const failures = new Set<string>()
+const retried = new Set<string>()
+const waiting = new Set<string>()
 const imagePattern = /^[a-f0-9]{64}\.(webp|jpg|png)$/
 const root = '/api/manhwa/_stories/'
 const headers = () => ({ Authorization: 'Bearer ' + progress.bearer })
@@ -87,6 +89,7 @@ const fullSize = ref(false)
 
 function release() {
   preview.value?.close()
+  translationRequest = undefined
   photos.value = []
   photoIndex.value = -1
   generation++
@@ -94,6 +97,8 @@ function release() {
   files.clear()
   active.clear()
   failures.clear()
+  retried.clear()
+  waiting.clear()
   translatedPage.value = undefined
 }
 
@@ -155,6 +160,10 @@ function koreanScene(n: number) {
     return block.innerText.trim().replace(/\n{2,}/g, '\n').replace(/([.?!])“/g, '$1 “')
   }).filter(Boolean).join('\n\n')
   return text ? { title, text } : undefined
+}
+
+function hasPicture(n: number) {
+  return imagesReady.value && !!frame.value?.contentDocument?.querySelector('#p' + n + ' img')
 }
 
 function picture(n: number) {
@@ -222,6 +231,17 @@ async function load(id: string, label?: string, compact = false): Promise<Payloa
   return JSON.parse(new TextDecoder().decode(bytes)) as Payload
 }
 
+// Кнопка «Читать» использует уже начатый запрос. После ошибки разрешаем повтор.
+let translationRequest: Promise<Payload> | undefined
+function fetchTranslation() {
+  const request = generation
+  translationRequest ??= load(current.value!.slug + '-ru').catch((err: unknown) => {
+    if (generation === request) translationRequest = undefined
+    throw err
+  })
+  return translationRequest
+}
+
 async function getCatalog() {
   translationOpen = false
   release()
@@ -262,6 +282,7 @@ async function openStory(story?: Story) {
     if (!html) throw new Error()
     if (current.value === story) {
       loaded.value = total.value = 0
+      void fetchTranslation().catch(() => undefined)
       source.value = '<!doctype html>' + policy + html.replace(/^<!doctype html>/i, '')
     }
   } catch {
@@ -269,31 +290,47 @@ async function openStory(story?: Story) {
   }
 }
 
-// В обоих режимах выбираем только ближайшие страницы. У старых книг один запрос даёт до четырёх кадров.
+// У старых книг один запрос даёт до четырёх кадров.
 function illustrations(retry = false) {
   const doc = frame.value?.contentDocument
   const story = current.value
   if (!doc || !story || !imagesReady.value) return
   const request = generation
-  const distance = (img: HTMLImageElement) => Math.abs(Number(img.closest('section')?.id.slice(1)) - focus.value)
+  // При смене страницы сначала обслуживаем открытый кадр. Остальные файлы
+  // продолжают загружаться в фоне даже без прокрутки.
   const key = (img: HTMLImageElement) => img.dataset.file || 'part-' + img.dataset.part
-  const near = Array.from(doc.images).filter(img => distance(img) <= 1 && (img.dataset.file || img.dataset.part))
-    .sort((a, b) => distance(a) - distance(b))
-  // Обложка нужна в боковой панели даже при возврате к середине книги.
-  const cover = photos.value[0]
-  if (cover && (cover.dataset.file || cover.dataset.part) && !near.includes(cover)) near.push(cover)
+  const pageOf = (img: HTMLImageElement) => Number(img.closest('section')?.id.slice(1))
+  const priority = (img: HTMLImageElement) => {
+    const n = pageOf(img)
+    if (n === focus.value) return 0
+    if (n === 1 || (focus.value < 4 && n === 4)) return 1
+    return 2 + Math.abs(n - focus.value)
+  }
   if (retry) failures.clear()
-  const pending = near.filter(img => !img.hasAttribute('src'))
-  total.value = near.length
-  loaded.value = near.length - pending.length
+  const pending = photos.value.filter(img => !img.hasAttribute('src') && (img.dataset.file || img.dataset.part))
+    .sort((a, b) => priority(a) - priority(b))
+  total.value = photos.value.length
+  loaded.value = total.value - pending.length
   missing.value = pending.some(img => failures.has(key(img)))
   for (const img of pending) {
-    if (active.size >= 2) break
+    // Пятое место оставляем для перехода к ещё не загруженной сцене.
+    if (active.size >= (priority(img) === 0 ? 5 : 4)) break
     const id = key(img)
-    if (active.has(id) || failures.has(id)) continue
+    if (active.has(id) || failures.has(id) || waiting.has(id)) continue
     active.add(id)
     void fill(img).catch(() => {
-      if (request === generation) failures.add(id)
+      if (request !== generation) return
+      if (retried.has(id)) {
+        failures.add(id)
+        return
+      }
+      retried.add(id)
+      waiting.add(id)
+      setTimeout(() => {
+        if (request !== generation) return
+        waiting.delete(id)
+        illustrations()
+      }, 1500)
     }).finally(() => {
       if (request !== generation) return
       active.delete(id)
@@ -441,7 +478,13 @@ function ready() {
   `
   doc.head.append(style)
   photos.value = Array.from(doc.querySelectorAll<HTMLImageElement>('section img'))
-  photos.value.forEach(bindPicture)
+  photos.value.forEach((img, i) => {
+    if (img.dataset.file || img.dataset.part) {
+      img.loading = 'lazy'
+      img.decoding = 'async'
+    }
+    bindPicture(img, i)
+  })
   const key = story.slug + '_'
   for (const field of doc.querySelectorAll<HTMLTextAreaElement>('textarea[id]')) {
     if (!/^q\d+$/.test(field.id)) continue
@@ -496,11 +539,14 @@ onMounted(() => {
         <button @click="jump(3)">Сцены</button>
         <StoryRussian
           :key="current.slug" :title="current.title" :series="current.series" :page="page" :pages="current.pages"
-          :fetch-book="() => load(String(route.query.id) + '-ru')" :picture="picture" :korean-scene="koreanScene"
+          :fetch-book="fetchTranslation" :picture="picture" :korean-scene="koreanScene"
+          :has-picture="hasPicture" :loaded="loaded" :total="total"
           @reading="translation" @scene="translatedPage = $event" :missing="missing" @retry="illustrations(true)"
         />
-        <button :disabled="!photos.length" aria-haspopup="dialog" @click="album">Фото</button>
-        <StoryCheck :key="current.slug + '-check'" :page="page" :fetch-check="() => load(current!.slug + '-check').catch(() => load(current!.slug + '-ru'))" :fields="fields" @answer="updateAnswer" />
+        <button :disabled="!photos.length" aria-haspopup="dialog" @click="album">
+          Фото<span v-if="imagesReady && total" class="count"> {{ loaded }}/{{ total }}</span>
+        </button>
+        <StoryCheck :key="current.slug + '-check'" :page="page" :fetch-check="() => load(current!.slug + '-check').catch(fetchTranslation)" :fields="fields" @answer="updateAnswer" />
       </nav>
       <button class="how" aria-haspopup="dialog" @click="help?.showModal()">Как пользоваться</button>
       <button :disabled="page <= 1" aria-label="Предыдущая страница" @click="jump(page - 1)">←</button>
@@ -719,6 +765,7 @@ small, .story span, .hint { color: var(--muted); font-size: 13px; }
 h2 { font-size: 23px; margin: 6px 0; line-height: 1.2; }
 p, li { margin: 10px 0; }
 ol { padding-left: 22px; }
+.count { font-size: .85em; font-variant-numeric: tabular-nums; }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .toolbar { flex-wrap: wrap; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .toolbar h1 { margin: 0 auto 0 12px; font-size: clamp(18px, 2vw, 26px); line-height: 1.25; }

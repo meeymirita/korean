@@ -96,7 +96,7 @@ describe('ManhwaView', () => {
     await flushPromises()
     expect(w.get('h1').text()).toBe('Быстрая книга')
     expect(w.get('iframe').attributes('srcdoc')).toContain('Завязка')
-    expect(calls.filter(c => c.includes('_stories/'))).toEqual([])
+    expect(calls.filter(c => c.includes('_stories/'))).toEqual(['GET /api/manhwa/_stories/demo-ru'])
     w.unmount()
   })
 
@@ -125,11 +125,11 @@ describe('ManhwaView', () => {
     w.unmount()
   })
 
-  it('загружает русский текст по кнопке, не исполняет разметку и скрывает финал', async () => {
+  it('заранее загружает русский текст, не исполняет разметку и скрывает финал', async () => {
     const w = await mountSuspended(StoryShelf, { route: '/korean/story?id=demo' })
     await flushPromises()
     const path = 'GET /api/manhwa/_stories/demo-ru'
-    expect(calls).not.toContain(path)
+    expect(calls.filter(c => c === path)).toHaveLength(1)
     expect(w.get('.read-ru').text()).toBe('Читать')
     await w.get('.read-ru').trigger('click')
     await flushPromises()

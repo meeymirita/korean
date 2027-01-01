@@ -13,6 +13,9 @@ const props = defineProps<{
   koreanScene: (page: number) => { title?: string; text: string } | undefined
   missing?: boolean
   picture: (page: number) => string
+  hasPicture?: (page: number) => boolean
+  loaded?: number
+  total?: number
 }>()
 const emit = defineEmits<{ reading: [active: boolean]; scene: [page: number]; retry: [] }>()
 const dialog = ref<HTMLDialogElement>()
@@ -118,7 +121,10 @@ function closeDetails() {
               <img :src="image" :alt="scene.title">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6M7 10h6m-3-3v6"/></svg>
             </button>
-            <div v-else class="placeholder">{{ scene.title }}</div>
+            <div v-else class="placeholder">
+              {{ hasPicture && !hasPicture(index) ? 'Сцена без иллюстрации' : missing ? 'Фото пока недоступно' : 'Загружаю фото…' }}
+            </div>
+            <small v-if="total && loaded !== total" class="download">Фото {{ loaded }} из {{ total }}</small>
             <button v-if="missing" @click="emit('retry')">Догрузить картинки</button>
             <div class="strip">
               <button v-for="item in thumbnails" :key="item.n" :aria-current="item.n === index ? 'page' : undefined"
@@ -202,6 +208,7 @@ nav [aria-pressed=true], .next { background: #12645f; color: white; }
 .tools [aria-pressed=true] { background: #d9eae5; }
 .translation > div { padding: var(--pad); }
 section { flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; display: grid; grid-template-columns: 55% minmax(0, 1fr); gap: 3.4%; padding: var(--pad); }
+.download { display: block; margin-top: 8px; color: #355657; }
 .gallery { min-width: 0; align-self: start; }
 .art, .placeholder { position: relative; width: 100%; border-radius: 17px; overflow: hidden; background: #e2eeea; }
 .placeholder { display: grid; place-items: center; aspect-ratio: 2; }

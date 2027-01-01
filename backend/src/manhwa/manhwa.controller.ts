@@ -14,6 +14,8 @@ import { cacheDrop, cacheFill, cacheGet } from './manhwa.cache.js'
 /** Папка манхвы на сервере, если Яндекс.Диск не подключён (локальная проверка): `data/manhwa/<манхва>/<глава>/<NNN>.<расширение>` и `data/manhwa/<манхва>/index.json`. */
 export const MANHWA_DIR = path.join(DATA_DIR, 'manhwa')
 /** Папка манхвы: латиница, цифры и «-» (попадает в адрес). */
+const READER_IMAGE = /^[a-f0-9]{64}\.(jpg|webp|png)$/
+const READER_BOOK = /^[a-z0-9][a-z0-9-]{0,30}-fast$/
 const SLUG = /^[a-z0-9][a-z0-9-]{0,40}$/
 const CHAPTER = /^\d{1,3}$/
 const FILE = /^(\d{3}\.(webp|jpe?g|png)|cover\.jpg)$/
@@ -144,11 +146,7 @@ export class ManhwaController {
     return { books }
   }
 
-  /** Компактная копия без картинок. Старые книги остаются на прежних адресах. */
-  @Owner()
-  @Get('_stories/reader/:id')
-  async reader(@Param('id') id: string, @Res({ passthrough: true }) response: Response) {
-    if (id !== 'catalog' && !/^[a-z0-9][a-z0-9-]{0,30}-fast$/.test(id)) throw new NotFoundException()
+  private async readerData(id: string) {
     const file = 'reader/' + id + '.json'
     const ttl = id === 'catalog' ? 120 : 600
     const read = async () => {
@@ -162,9 +160,73 @@ export class ManhwaController {
       if (!res.ok) throw new Error(String(res.status))
       return await res.json() as object
     }
-    const data = this.disk.configured()
+    return this.disk.configured()
       ? await this.cacheSvc.wrapStale('owner:reader:' + id, ttl, 604800, read)
       : await read()
+  }
+
+  private async imagePath(file: string) {
+    if (!READER_IMAGE.test(file)) throw new NotFoundException()
+    const key = 'reader/images/' + file
+    return this.disk.configured()
+      ? cacheGet('_stories/' + key) ?? await cacheFill('_stories/' + key, () => this.diskLink(DISK_DIRS.stories + '/' + key))
+      : path.join(DATA_DIR, 'stories', key)
+  }
+
+  private warming = false
+  private nextWarm = 0
+
+  onApplicationBootstrap() {
+    this.scheduleWarm()
+  }
+
+  // Не задерживаем запуск сервера и ответы владельцу. Повторный обход нужен
+  // после публикации выпусков без перезапуска приложения.
+  private scheduleWarm() {
+    if (!this.disk.configured() || this.warming || Date.now() < this.nextWarm) return
+    this.warming = true
+    this.nextWarm = Date.now() + 30 * 60_000
+    void this.warmStories().catch(() => {
+      this.nextWarm = Date.now() + 60_000
+      this.log.warn('Не удалось подготовить каталог историй')
+    }).finally(() => { this.warming = false })
+  }
+
+  private async warmStories() {
+    const catalog = await this.readerData('catalog') as { stories?: { slug?: string }[] } | null
+    if (!Array.isArray(catalog?.stories)) return
+    const files = new Set<string>()
+    let failed = 0
+    for (const { slug } of [...catalog.stories].reverse()) {
+      if (typeof slug !== 'string' || !READER_BOOK.test(slug + '-fast')) continue
+      const book = await this.readerData(slug + '-fast').catch(() => null) as { html?: string } | null
+      if (typeof book?.html !== 'string') {
+        failed++
+        continue
+      }
+      for (const [, file] of book.html.matchAll(/data-file="([^"]+)"/g)) {
+        if (file && READER_IMAGE.test(file)) files.add(file)
+      }
+      await this.story(slug + '-ru').catch(() => { failed++ })
+    }
+    const queue = files.values()
+    const worker = async () => {
+      for (const file of queue) {
+        if (!await this.imagePath(file).catch(() => null)) failed++
+      }
+    }
+    await Promise.all([worker(), worker()])
+    this.log.log(`Кэш историй: изображений ${files.size}, ошибок ${failed}`)
+  }
+
+  /** Компактная копия без картинок. Старые книги остаются на прежних адресах. */
+  @Owner()
+  @Get('_stories/reader/:id')
+  async reader(@Param('id') id: string, @Res({ passthrough: true }) response: Response) {
+    if (id !== 'catalog' && !READER_BOOK.test(id)) throw new NotFoundException()
+    const data = await this.readerData(id)
+    if (id === 'catalog') this.scheduleWarm()
+    const ttl = id === 'catalog' ? 120 : 600
     response.vary('Authorization')
     response.setHeader('Cache-Control', 'private, max-age=' + ttl)
     if (!data) throw new NotFoundException()
@@ -174,14 +236,10 @@ export class ManhwaController {
   @Owner()
   @Get('_stories/reader/images/:file')
   async storyImage(@Param('file') file: string, @Res() res: Response) {
-    if (!/^[a-f0-9]{64}\.(jpg|webp|png)$/.test(file)) throw new NotFoundException()
-    const key = 'reader/images/' + file
-    const local = this.disk.configured()
-      ? cacheGet('_stories/' + key) ?? await cacheFill('_stories/' + key, () => this.diskLink(DISK_DIRS.stories + '/' + key))
-      : path.join(DATA_DIR, 'stories', key)
+    const local = await this.imagePath(file)
     if (!local || !existsSync(local)) throw new ServiceUnavailableException()
     res.vary('Authorization')
-    res.setHeader('Cache-Control', 'private, max-age=604800, immutable')
+    res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.sendFile(local)
   }
@@ -203,8 +261,8 @@ export class ManhwaController {
       // Не кладём старые монолитные книги по 32 МБ в память сервера.
       const part = /-img-\d+$/.test(id)
       const ttl = id === 'catalog' ? 120 : part ? 3600 : 600
-      const data = this.disk.configured() && (part || id === 'catalog' || /-(fast|ru)$/.test(id))
-        ? await this.cacheSvc.wrapStale('owner:stories:' + id, ttl, ttl * 2, read)
+      const data = this.disk.configured() && (part || id === 'catalog' || /-(fast|ru|check)$/.test(id))
+        ? await this.cacheSvc.wrapStale('owner:stories:' + id, ttl, id.endsWith('-ru') ? 604800 : ttl * 2, read)
         : await read()
       response?.vary('Authorization')
       response?.setHeader('Cache-Control', 'private, max-age=' + ttl)
