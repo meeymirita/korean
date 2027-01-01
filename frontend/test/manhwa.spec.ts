@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import StoryRussian from '@/views/korean/StoryRussian.vue'
+import StoryCheck from '@/views/korean/StoryCheck.vue'
 import StoryShelf from '@/views/korean/StoryShelf.vue'
 import ManhwaView from '@/views/korean/ManhwaView.vue'
 
@@ -141,6 +142,25 @@ describe('ManhwaView', () => {
     dialog.close()
     await w.get('.read-ru').trigger('click')
     expect(calls.filter(c => c === path)).toHaveLength(1)
+    w.unmount()
+  })
+
+  it('показывает ответ читателя и скрывает ключ до раскрытия', async () => {
+    const w = await mountSuspended(StoryCheck, { props: {
+      page: 4,
+      fields: () => [{ page: 4, id: 'q1', question: 'Когда?', answer: 'Сегодня' }],
+      fetchCheck: async () => ({
+        scenes: [{ title: 'Встреча', hint: '오늘 — сегодня', text: 'Сегодня.' }],
+        ending: ['Финал'], answers: { q1: 'Сегодня вечером' },
+      }),
+    } })
+    await w.get('button').trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector('dialog[aria-label="Самопроверка"]')!
+    expect(dialog.textContent).toContain('Твой ответ — Сегодня')
+    expect(dialog.querySelector('details')?.open).toBe(false)
+    expect(dialog.querySelector('details')?.textContent).toContain('Сегодня вечером')
+    expect(dialog.textContent).not.toContain('Финал')
     w.unmount()
   })
 

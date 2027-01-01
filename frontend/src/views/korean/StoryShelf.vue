@@ -6,6 +6,7 @@ import { askConfirm } from '@/composables/useConfirm'
 import { useToastStore } from '@/stores/toast'
 import { useProgressStore } from '@/stores/progress'
 import StoryRussian from './StoryRussian.vue'
+import StoryCheck from './StoryCheck.vue'
 
 interface Story {
   slug: string
@@ -65,7 +66,10 @@ const missing = ref(false)
 let generation = 0
 let fastHtml = ''
 const translatedPage = ref<number>()
-const focus = computed(() => translatedPage.value ?? page.value)
+const photos = ref<HTMLImageElement[]>([])
+const photoIndex = ref(-1)
+const photo = computed(() => photos.value[photoIndex.value])
+const focus = computed(() => Number(photo.value?.closest('section')?.id.slice(1)) || translatedPage.value || page.value)
 const files = new Map<string, string>()
 const active = new Set<string>()
 const failures = new Set<string>()
@@ -73,7 +77,18 @@ const imagePattern = /^[a-f0-9]{64}\.(webp|jpg|png)$/
 const root = '/api/manhwa/_stories/'
 const headers = () => ({ Authorization: 'Bearer ' + progress.bearer })
 
+const preview = ref<HTMLDialogElement>()
+const pictureRevision = ref(0)
+const illustration = computed(() => {
+  void pictureRevision.value
+  return safePicture(photo.value?.src)
+})
+const fullSize = ref(false)
+
 function release() {
+  preview.value?.close()
+  photos.value = []
+  photoIndex.value = -1
   generation++
   for (const url of files.values()) URL.revokeObjectURL(url)
   files.clear()
@@ -145,9 +160,40 @@ function koreanScene(n: number) {
 function picture(n: number) {
   if (!imagesReady.value) return ''
   // Изменение src внутри iframe не отслеживается Vue.
-  void loaded.value
+  void pictureRevision.value
   const src = frame.value?.contentDocument?.querySelector<HTMLImageElement>('#p' + n + ' img')?.src
-  return src && (src.startsWith('blob:') || /^data:image\/(jpeg|webp);base64,/.test(src)) ? src : ''
+  return safePicture(src)
+}
+
+function safePicture(src?: string) {
+  return src && (src.startsWith('blob:') || /^data:image\/(jpeg|webp|png);base64,/.test(src)) ? src : ''
+}
+
+function showPhoto(index: number) {
+  if (!photos.value[index]) return
+  fullSize.value = false
+  photoIndex.value = index
+  preview.value?.showModal()
+}
+
+function album() {
+  const index = photos.value.findIndex(img => Number(img.closest('section')?.id.slice(1)) >= page.value)
+  showPhoto(index < 0 ? 0 : index)
+}
+
+function bindPicture(img: HTMLImageElement, index: number) {
+  if (img.closest('a, button')) return
+  img.tabIndex = 0
+  img.setAttribute('role', 'button')
+  img.setAttribute('aria-haspopup', 'dialog')
+  img.setAttribute('aria-label', 'Увеличить иллюстрацию ' + img.alt)
+  const show = () => showPhoto(index)
+  img.addEventListener('click', show)
+  img.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    show()
+  })
 }
 const help = ref<HTMLDialogElement>()
 const page = ref(1)
@@ -270,6 +316,7 @@ function illustrations(retry = false) {
         el.src = src
       }
     }
+    pictureRevision.value++
   }
 }
 
@@ -343,6 +390,16 @@ function translation(active: boolean) {
   }
 }
 
+function fields() {
+  const doc = frame.value?.contentDocument
+  return Array.from(doc?.querySelectorAll<HTMLTextAreaElement>('section textarea[id]') ?? [], el => ({
+    page: Number(el.closest('section')?.id.slice(1)),
+    id: el.id,
+    question: el.closest('label')?.innerText.trim().replace(/^(\d{2})(?=\D)/, '$1 · ') || el.getAttribute('aria-label') || el.id,
+    answer: el.value,
+  }))
+}
+
 function jump(n: number) {
   const doc = frame.value?.contentDocument
   const target = doc?.getElementById('p' + n)
@@ -361,11 +418,19 @@ function ready() {
   style.textContent = `
     body { background: white; }
     img:is([data-part],[data-file]):not([src]) { background: #e6eeed; color: #355657; }
+    main img[width][height], main .below img { max-width: 100%; height: auto; object-fit: contain; }
+    main img[role="button"][src] { cursor: zoom-in; }
+    main img[role="button"]:focus-visible { outline: 3px solid #227876; outline-offset: 3px; }
+    @media (min-width: 691px) {
+      main .below { grid-template-columns: min(39%, 512px) minmax(0, 1fr); }
+    }
     main { max-width: none; }
     main > section { margin: 0; box-shadow: none; }
     main > section + section { border-top: 1px solid #dfe6eb; }
   `
   doc.head.append(style)
+  photos.value = Array.from(doc.querySelectorAll<HTMLImageElement>('section img'))
+  photos.value.forEach(bindPicture)
   const key = story.slug + '_'
   for (const field of doc.querySelectorAll<HTMLTextAreaElement>('textarea[id]')) {
     if (!/^q\d+$/.test(field.id)) continue
@@ -416,6 +481,16 @@ onMounted(() => {
     <RouterLink to="/korean/manhwa?tab=stories">← К историям</RouterLink>
     <h1 v-if="current">{{ current.title }}</h1>
     <template v-if="source && current">
+      <nav class="actions" aria-label="Чтение">
+        <button @click="jump(3)">Сцены</button>
+        <StoryRussian
+          :key="current.slug" :title="current.title" :series="current.series" :page="page" :pages="current.pages"
+          :fetch-book="() => load(String(route.query.id) + '-ru')" :picture="picture" :korean-scene="koreanScene"
+          @reading="translation" @scene="translatedPage = $event" :missing="missing" @retry="illustrations(true)"
+        />
+        <button :disabled="!photos.length" aria-haspopup="dialog" @click="album">Фото</button>
+        <StoryCheck :key="current.slug + '-check'" :page="page" :fetch-check="() => load(current!.slug + '-check').catch(() => load(current!.slug + '-ru'))" :fields="fields" />
+      </nav>
       <button class="how" aria-haspopup="dialog" @click="help?.showModal()">Как пользоваться</button>
       <button :disabled="page <= 1" aria-label="Предыдущая страница" @click="jump(page - 1)">←</button>
       <span>{{ page }} / {{ current.pages }}</span>
@@ -453,12 +528,8 @@ onMounted(() => {
       <h3>Что выяснить</h3>
       <ol><li v-for="question in current.questions" :key="question">{{ question }}</li></ol>
       <p class="hint">{{ storageError ? 'Браузер не сохраняет записи.' : 'Ответы, заметки и страница сохраняются в этом браузере.' }}</p>
-      <button @click="jump(3)">К уликам</button>
+
       <button @click="jump(current.pages)">Моя версия</button>
-      <StoryRussian
-        :key="current.slug" :title="current.title" :series="current.series" :page="page" :pages="current.pages"
-        :fetch-book="() => load(String(route.query.id) + '-ru')" :picture="picture" :korean-scene="koreanScene" @reading="translation" @scene="translatedPage = $event" :missing="missing" @retry="illustrations(true)"
-      />
       <label class="notes" for="story-notes">Заметки</label>
       <textarea
         id="story-notes" v-model="notes" rows="6"
@@ -489,14 +560,30 @@ onMounted(() => {
     </RouterLink>
   </div>
   <Teleport to="body">
+    <dialog ref="preview" class="story-preview" aria-label="Иллюстрация" @close="photoIndex = -1"
+      @keydown.left.prevent="showPhoto(photoIndex - 1)" @keydown.right.prevent="showPhoto(photoIndex + 1)">
+      <div>
+        <button aria-label="Предыдущее фото" :disabled="photoIndex <= 0" @click="showPhoto(photoIndex - 1)">←</button>
+        <span>{{ photoIndex + 1 }} / {{ photos.length }}</span>
+        <button aria-label="Следующее фото" :disabled="photoIndex >= photos.length - 1" @click="showPhoto(photoIndex + 1)">→</button>
+        <button :aria-pressed="fullSize" @click="fullSize = !fullSize">{{ fullSize ? 'Вписать' : '100%' }}</button>
+        <button autofocus @click="preview?.close()">Закрыть</button>
+      </div>
+      <button v-if="missing && !illustration" @click="illustrations(true)">Загрузить ещё раз</button>
+      <p v-else-if="!illustration" role="status">Загружаю фото…</p>
+      <button v-else class="canvas" aria-label="Закрыть иллюстрацию" @click="preview?.close()">
+        <img :key="photoIndex" :class="{ fullSize }" :src="illustration" :alt="photo?.alt">
+      </button>
+    </dialog>
     <dialog v-if="current" ref="help" class="instructions" aria-labelledby="story-help">
       <small>{{ current.title }} · Дело {{ current.number }}</small>
       <h2 id="story-help">Как расследовать дело</h2>
       <ol>
         <li><b>Прочитай завязку на странице 2.</b> Вопросы из блока «Что выяснить» помогут понять, какие детали искать.</li>
-        <li><b>Изучи улики.</b> Листай стрелками ← → или прокручивай историю. «К уликам» и «목록» открывают меню на странице 3. Нажми на улику, чтобы перейти к ней.</li>
+        <li><b>Изучи улики.</b> Листай стрелками ← → или прокручивай историю. «Сцены» и «목록» открывают меню на странице 3. Нажми на улику, чтобы перейти к ней.</li>
+        <li>Нажми на рисунок, чтобы открыть его на весь экран. Кнопка «100%» покажет исходный размер.</li>
         <li><b>Пиши прямо на линиях под вопросами.</b> Отвечай по-корейски, сложные выводы можно записать по-русски. Ответы можно менять. Кнопка под заметками стирает все ответы и заметки этого дела после подтверждения.</li>
-        <li><b>Нажми «Моя версия».</b> На странице {{ current.pages }} запиши свои выводы. Кнопка только открывает страницу. Автоматической проверки нет. Для самопроверки открой отдельный файл «Ответы» из папки дела.</li>
+        <li><b>Нажми «Моя версия».</b> На странице {{ current.pages }} запиши свои выводы. Кнопка только открывает страницу. Автоматической проверки нет. В «Самопроверке» можно посмотреть подсказки, свериться с переводом и открыть готовый ответ, если он есть.</li>
         <li><b>«Читать на русском»</b> откроет текущую сцену с пояснениями. Переключай язык, листай стрелками или выбирай миниатюры. Нажми на картинку, чтобы увеличить её. После закрытия вернёшься к заданиям на прежней странице. Развязка скрыта, пока не нажмёшь «Открыть развязку».</li>
       </ol>
       <p v-if="storageError" role="alert">Браузер не сохраняет записи. Скопируй ответы перед выходом.</p>
@@ -508,6 +595,13 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.story-preview { border: 0; padding: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; background: #10222b; }
+.story-preview[open] { display: flex; flex-direction: column; }
+.story-preview span, .story-preview p { color: white; text-align: center; }
+.story-preview > div { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 10px; }
+.story-preview .canvas { display: flex; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border: 0; padding: 0; border-radius: 0; background: transparent; cursor: zoom-out; }
+.story-preview img { flex: none; margin: auto; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
+.story-preview img.fullSize { max-width: none; max-height: none; }
 .loading { display: grid; gap: 12px; margin: 12vh auto; width: min(440px, 100%); box-sizing: border-box; padding: 26px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); }
 progress { display: block; width: 100%; height: 12px; accent-color: #25645d; }
 .pictures { margin-block: 10px; }
@@ -532,7 +626,9 @@ small, .story span, .hint { color: var(--muted); font-size: 13px; }
 h2 { font-size: 23px; margin: 6px 0; line-height: 1.2; }
 p, li { margin: 10px 0; }
 ol { padding-left: 22px; }
-.toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.actions :deep(.read-ko) { padding: 7px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font: inherit; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.toolbar { flex-wrap: wrap; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .toolbar h1 { margin: 0 auto 0 12px; font-size: clamp(18px, 2vw, 26px); line-height: 1.25; }
 .toolbar a { color: inherit; }
 button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font: inherit; cursor: pointer; color: inherit; }
@@ -554,6 +650,8 @@ aside { overflow: auto; overflow-wrap: anywhere; }
 .dragging iframe { pointer-events: none; }
 @media (max-width: 760px) {
   .toolbar { flex-wrap: wrap; }
+  .actions { order: 3; width: 100%; }
+  .actions :deep(button) { font-size: 13px; padding: 7px 9px; }
   .toolbar .how { order: 2; font-size: 14px; }
   .resize-tip { display: none; }
   .toolbar h1 { order: 1; width: 100%; margin: 4px 0; }

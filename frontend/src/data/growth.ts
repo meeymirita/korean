@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-30",
- "commits": 1536,
+ "generated": "2026-12-31",
+ "commits": 1538,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 151258,
+ "lines": 151492,
  "days": [
   {
    "d": "2026-10-21",
@@ -382,6 +382,13 @@ export const GROWTH: Growth = {
    "cum": 1536,
    "add": 10,
    "del": 3
+  },
+  {
+   "d": "2026-12-31",
+   "n": 2,
+   "cum": 1538,
+   "add": 331,
+   "del": 60
   }
  ],
  "marks": [
@@ -923,6 +930,13 @@ export const GROWTH: Growth = {
    "summary": "Начать читать можно, пока загружаются иллюстрации.",
    "items": 2,
    "cum": 1536
+  },
+  {
+   "d": "2027-01-01",
+   "title": "Иллюстрации в историях можно увеличить",
+   "summary": "Нажми на рисунок в книге, чтобы рассмотреть его на весь экран.",
+   "items": 3,
+   "cum": 1538
   }
  ]
 }

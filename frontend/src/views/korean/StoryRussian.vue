@@ -59,10 +59,10 @@ function turn(event: KeyboardEvent) {
     go(index.value + (event.key === 'ArrowLeft' ? -1 : 1))
   }
 }
-async function open() {
+async function open(inKorean = false) {
   go(props.page)
   emit('scene', index.value)
-  original.value = false
+  original.value = inKorean
   expanded.value = false
   if (!dialog.value?.open) {
     dialog.value?.showModal()
@@ -84,7 +84,8 @@ function closeDetails() {
 </script>
 
 <template>
-  <button class="read-ru" aria-haspopup="dialog" @click="open">
+  <button class="read-ko" aria-haspopup="dialog" @click="open(true)">Читать на корейском</button>
+  <button class="read-ru" aria-haspopup="dialog" @click="open()">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
     Читать на русском
   </button>
@@ -110,7 +111,7 @@ function closeDetails() {
           </button>
         </div>
       </header>
-      <div v-if="failed" role="alert">Не удалось открыть русский текст. <button @click="open">Повторить</button></div>
+      <div v-if="failed" role="alert">Не удалось открыть русский текст. <button @click="open(original)">Повторить</button></div>
       <div v-else-if="!book || !scene" role="status">Загружаю историю…</div>
       <template v-else>
         <section ref="spread">
@@ -208,7 +209,7 @@ section { flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; display:
 .placeholder { display: grid; place-items: center; aspect-ratio: 2; }
 img { display: block; width: 100%; }
 .art { cursor: zoom-in; }
-.art img { aspect-ratio: 1.75; object-fit: cover; }
+.art img { height: auto; max-height: 60dvh; object-fit: contain; }
 .art svg { position: absolute; bottom: 14px; right: 14px; color: white; background: #0d2937aa; padding: 11px; border-radius: 50%; box-sizing: content-box; }
 .strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 18px 4px 4px; }
 .strip button { position: relative; aspect-ratio: 1.7; background: #e2eeea; border-radius: 9px; }
