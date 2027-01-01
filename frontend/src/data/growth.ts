@@ -4,13 +4,13 @@ export interface GrowthMark { d: string; title: string; summary: string; items: 
 export interface Growth { generated: string; commits: number; first: { d: string; subject: string } | null; lines: number; days: GrowthDay[]; marks: GrowthMark[] }
 
 export const GROWTH: Growth = {
- "generated": "2026-12-31",
- "commits": 1538,
+ "generated": "2027-01-02",
+ "commits": 1539,
  "first": {
   "d": "2026-10-21",
   "subject": "Add files via upload"
  },
- "lines": 151492,
+ "lines": 151614,
  "days": [
   {
    "d": "2026-10-21",
@@ -389,6 +389,13 @@ export const GROWTH: Growth = {
    "cum": 1538,
    "add": 331,
    "del": 60
+  },
+  {
+   "d": "2027-01-02",
+   "n": 1,
+   "cum": 1539,
+   "add": 264,
+   "del": 19
   }
  ],
  "marks": [

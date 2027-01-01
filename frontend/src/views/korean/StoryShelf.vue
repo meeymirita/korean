@@ -562,12 +562,19 @@ onMounted(() => {
   <Teleport to="body">
     <dialog ref="preview" class="story-preview" aria-label="Иллюстрация" @close="photoIndex = -1"
       @keydown.left.prevent="showPhoto(photoIndex - 1)" @keydown.right.prevent="showPhoto(photoIndex + 1)">
-      <div>
-        <button aria-label="Предыдущее фото" :disabled="photoIndex <= 0" @click="showPhoto(photoIndex - 1)">←</button>
-        <span>{{ photoIndex + 1 }} / {{ photos.length }}</span>
-        <button aria-label="Следующее фото" :disabled="photoIndex >= photos.length - 1" @click="showPhoto(photoIndex + 1)">→</button>
+      <div class="photo-tools" role="group" aria-label="Просмотр фото">
+        <button class="arrow" aria-label="Предыдущее фото" :disabled="photoIndex <= 0" @click="showPhoto(photoIndex - 1)">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <span aria-live="polite">{{ photoIndex + 1 }} / {{ photos.length }}</span>
+        <button class="arrow" aria-label="Следующее фото" :disabled="photoIndex >= photos.length - 1" @click="showPhoto(photoIndex + 1)">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
         <button :aria-pressed="fullSize" @click="fullSize = !fullSize">{{ fullSize ? 'Вписать' : '100%' }}</button>
-        <button autofocus @click="preview?.close()">Закрыть</button>
+        <button class="dismiss" aria-label="Закрыть" autofocus @click="preview?.close()">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg>
+          <span>Закрыть</span>
+        </button>
       </div>
       <button v-if="missing && !illustration" @click="illustrations(true)">Загрузить ещё раз</button>
       <p v-else-if="!illustration" role="status">Загружаю фото…</p>
@@ -597,8 +604,34 @@ onMounted(() => {
 <style scoped>
 .story-preview { border: 0; padding: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; background: #10222b; }
 .story-preview[open] { display: flex; flex-direction: column; }
-.story-preview span, .story-preview p { color: white; text-align: center; }
-.story-preview > div { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 10px; }
+/* Окно вынесено за пределы темы читалки через Teleport. */
+.story-preview { color: #f5fafb; font: 600 15px/1.3 system-ui, sans-serif; text-align: center; }
+.photo-tools {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  gap: 10px; padding: max(10px, env(safe-area-inset-top)) 8px 10px;
+  background: #162f39; border-bottom: 1px solid #37515a;
+}
+.photo-tools > span { min-width: 62px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.story-preview button:not(.canvas) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; min-width: 44px; padding: 0 15px; border-radius: 22px;
+  border: 1px solid #64808a; background: #284853; color: #fff;
+}
+.story-preview button:is(.arrow, .dismiss) { padding: 0; }
+.story-preview .dismiss span { padding-right: 14px; }
+.story-preview .dismiss svg { margin-left: 12px; }
+.photo-tools svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.story-preview button[aria-pressed="true"] { background: #a4e7da; border-color: #a4e7da; color: #112f30; }
+.story-preview button:not(.canvas):enabled:hover { background: #416773; color: white; }
+.story-preview button:focus-visible { outline: 2px solid #96ebd5; outline-offset: 2px; }
+.story-preview > button:not(.canvas) { align-self: center; margin: 20px; }
+@media (max-width: 430px) {
+  .photo-tools { gap: 6px; font-size: 14px; }
+  .photo-tools > span { min-width: 54px; }
+  .story-preview .dismiss span { display: none; }
+  .story-preview .dismiss svg { margin: 0; }
+  .story-preview button[aria-pressed] { padding: 0 10px; }
+}
 .story-preview .canvas { display: flex; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border: 0; padding: 0; border-radius: 0; background: transparent; cursor: zoom-out; }
 .story-preview img { flex: none; margin: auto; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
 .story-preview img.fullSize { max-width: none; max-height: none; }
